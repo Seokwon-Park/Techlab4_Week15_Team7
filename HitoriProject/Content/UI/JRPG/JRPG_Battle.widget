@@ -746,6 +746,488 @@
                 }
             },
             {
+                "Class": "UBorder",
+                "Children": [
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.01,
+                                "Y": 0.14,
+                                "Z": 0.14,
+                                "W": 0.86
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApLabel",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.95,
+                                "G": 0.85,
+                                "B": 0.56,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 18.0,
+                            "Justification": 1,
+                            "Text": "AP"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.15,
+                                "Y": 0.06,
+                                "Z": 0.245,
+                                "W": 0.94
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApDiamond",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApDiamond.png"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.15,
+                                "Y": 0.12,
+                                "Z": 0.245,
+                                "W": 0.88
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApNum",
+                            "ZOrder": 3,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 20.0,
+                            "Justification": 1,
+                            "Text": "1"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.255,
+                                "Y": 0.16,
+                                "Z": 0.36,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApMaxText",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.78,
+                                "G": 0.82,
+                                "B": 0.88,
+                                "A": 0.92
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 16.0,
+                            "Justification": 0,
+                            "Text": "/ 5"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.4,
+                                "Y": 0.16,
+                                "Z": 0.475,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApPip1_Off",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 0.85
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.4,
+                                "Y": 0.16,
+                                "Z": 0.475,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApPip1_On",
+                            "ZOrder": 3,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.515,
+                                "Y": 0.16,
+                                "Z": 0.59,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApPip2_Off",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 0.85
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.515,
+                                "Y": 0.16,
+                                "Z": 0.59,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "SharedApPip2_On",
+                            "ZOrder": 3,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.63,
+                                "Y": 0.16,
+                                "Z": 0.705,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApPip3_Off",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 0.85
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.63,
+                                "Y": 0.16,
+                                "Z": 0.705,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "SharedApPip3_On",
+                            "ZOrder": 3,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.745,
+                                "Y": 0.16,
+                                "Z": 0.82,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApPip4_Off",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 0.85
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.745,
+                                "Y": 0.16,
+                                "Z": 0.82,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "SharedApPip4_On",
+                            "ZOrder": 3,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.86,
+                                "Y": 0.16,
+                                "Z": 0.935,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "SharedApPip5_Off",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 0.85
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.86,
+                                "Y": 0.16,
+                                "Z": 0.935,
+                                "W": 0.84
+                            },
+                            "Offsets": {
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "SharedApPip5_On",
+                            "ZOrder": 3,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
+                        }
+                    }
+                ],
+                "Properties": {
+                    "AlignmentX": 0.0,
+                    "AlignmentY": 0.0,
+                    "Anchors": {
+                        "X": 0.72,
+                        "Y": 0.736,
+                        "Z": 0.982,
+                        "W": 0.794
+                    },
+                    "Offsets": {
+                        "X": 0,
+                        "Y": 0,
+                        "Z": 0,
+                        "W": 0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 3,
+                    "WidgetName": "SharedApPanel",
+                    "ZOrder": 4,
+                    "bAutoSize": false,
+                    "BrushColor": {
+                        "R": 0.06,
+                        "G": 0.08,
+                        "B": 0.12,
+                        "A": 0.88
+                    },
+                    "Padding": {
+                        "X": 12.0,
+                        "Y": 6.0,
+                        "Z": 12.0,
+                        "W": 6.0
+                    },
+                    "TexturePath": ""
+                }
+            },
+            {
                 "Class": "UImage",
                 "Properties": {
                     "AlignmentX": 0.0,
@@ -1067,75 +1549,10 @@
                     "AlignmentX": 0.0,
                     "AlignmentY": 0.0,
                     "Anchors": {
-                        "X": 0.662,
-                        "Y": 0.868,
-                        "Z": 0.703,
-                        "W": 0.893
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyMpText1",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.94,
-                        "G": 0.94,
-                        "B": 0.94,
-                        "A": 0.96
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 14.5,
-                    "Justification": 2,
-                    "Text": "45/45"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.704,
-                        "Y": 0.872,
-                        "Z": 0.716,
-                        "W": 0.892
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyChargeIcon1",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.95,
-                        "G": 0.92,
-                        "B": 0.85,
-                        "A": 0.92
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ChargeIcon.png"
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
                         "X": 0.648,
-                        "Y": 0.896,
+                        "Y": 0.908,
                         "Z": 0.715,
-                        "W": 0.92
+                        "W": 0.934
                     },
                     "Offsets": {
                         "X": 0,
@@ -1167,15 +1584,15 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.615,
-                        "Y": 0.924,
+                        "Y": 0.948,
                         "Z": 0.714,
-                        "W": 0.924
+                        "W": 0.948
                     },
                     "Offsets": {
                         "X": 0.0,
-                        "Y": -4.0,
+                        "Y": -5.0,
                         "Z": 0.0,
-                        "W": 8.0
+                        "W": 10.0
                     },
                     "RenderOpacity": 1.0,
                     "Visibility": 3,
@@ -1186,7 +1603,7 @@
                     "MinValue": 0.0,
                     "MaxValue": 1.0,
                     "StepSize": 0.0,
-                    "BarThickness": 7.0,
+                    "BarThickness": 9.0,
                     "HandleSize": 0.0,
                     "BarColor": {
                         "R": 0.14,
@@ -1206,381 +1623,6 @@
                         "B": 1,
                         "A": 0
                     }
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.61,
-                        "Y": 0.929,
-                        "Z": 0.632,
-                        "W": 0.968
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyApDiamond1",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApDiamond.png"
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.61,
-                        "Y": 0.933,
-                        "Z": 0.632,
-                        "W": 0.9640000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyApNum1",
-                    "ZOrder": 6,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 16.0,
-                    "Justification": 1,
-                    "Text": "3"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.635,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.649352,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip1_1_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.635,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.649352,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip1_1_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.6506,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.664952,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip1_2_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.6506,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.664952,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip1_2_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.6662,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.680552,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip1_3_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.6662,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.680552,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip1_3_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.6818,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.696152,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip1_4_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.6818,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.696152,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 1,
-                    "WidgetName": "PartyPip1_4_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.6974,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.711752,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip1_5_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.6974,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.711752,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 1,
-                    "WidgetName": "PartyPip1_5_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -1948,75 +1990,10 @@
                     "AlignmentX": 0.0,
                     "AlignmentY": 0.0,
                     "Anchors": {
-                        "X": 0.791,
-                        "Y": 0.868,
-                        "Z": 0.832,
-                        "W": 0.893
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyMpText2",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.94,
-                        "G": 0.94,
-                        "B": 0.94,
-                        "A": 0.96
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 14.5,
-                    "Justification": 2,
-                    "Text": "50/50"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.833,
-                        "Y": 0.872,
-                        "Z": 0.845,
-                        "W": 0.892
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyChargeIcon2",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.95,
-                        "G": 0.92,
-                        "B": 0.85,
-                        "A": 0.92
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ChargeIcon.png"
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
                         "X": 0.777,
-                        "Y": 0.896,
+                        "Y": 0.908,
                         "Z": 0.844,
-                        "W": 0.92
+                        "W": 0.934
                     },
                     "Offsets": {
                         "X": 0,
@@ -2048,15 +2025,15 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.744,
-                        "Y": 0.924,
+                        "Y": 0.948,
                         "Z": 0.843,
-                        "W": 0.924
+                        "W": 0.948
                     },
                     "Offsets": {
                         "X": 0.0,
-                        "Y": -4.0,
+                        "Y": -5.0,
                         "Z": 0.0,
-                        "W": 8.0
+                        "W": 10.0
                     },
                     "RenderOpacity": 1.0,
                     "Visibility": 3,
@@ -2067,7 +2044,7 @@
                     "MinValue": 0.0,
                     "MaxValue": 1.0,
                     "StepSize": 0.0,
-                    "BarThickness": 7.0,
+                    "BarThickness": 9.0,
                     "HandleSize": 0.0,
                     "BarColor": {
                         "R": 0.14,
@@ -2087,381 +2064,6 @@
                         "B": 1,
                         "A": 0
                     }
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.739,
-                        "Y": 0.929,
-                        "Z": 0.761,
-                        "W": 0.968
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyApDiamond2",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApDiamond.png"
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.739,
-                        "Y": 0.933,
-                        "Z": 0.761,
-                        "W": 0.9640000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyApNum2",
-                    "ZOrder": 6,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 16.0,
-                    "Justification": 1,
-                    "Text": "3"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.764,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.778352,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip2_1_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.764,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.778352,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip2_1_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.7796,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.793952,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip2_2_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.7796,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.793952,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip2_2_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.7952,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.809552,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip2_3_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.7952,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.809552,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip2_3_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.8108,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.825152,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip2_4_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.8108,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.825152,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 1,
-                    "WidgetName": "PartyPip2_4_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.8264,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.840752,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip2_5_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.8264,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.840752,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 1,
-                    "WidgetName": "PartyPip2_5_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -2829,75 +2431,10 @@
                     "AlignmentX": 0.0,
                     "AlignmentY": 0.0,
                     "Anchors": {
-                        "X": 0.92,
-                        "Y": 0.868,
-                        "Z": 0.961,
-                        "W": 0.893
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyMpText3",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.94,
-                        "G": 0.94,
-                        "B": 0.94,
-                        "A": 0.96
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 14.5,
-                    "Justification": 2,
-                    "Text": "55/55"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.962,
-                        "Y": 0.872,
-                        "Z": 0.974,
-                        "W": 0.892
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyChargeIcon3",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.95,
-                        "G": 0.92,
-                        "B": 0.85,
-                        "A": 0.92
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ChargeIcon.png"
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
                         "X": 0.906,
-                        "Y": 0.896,
+                        "Y": 0.908,
                         "Z": 0.973,
-                        "W": 0.92
+                        "W": 0.934
                     },
                     "Offsets": {
                         "X": 0,
@@ -2929,15 +2466,15 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.873,
-                        "Y": 0.924,
+                        "Y": 0.948,
                         "Z": 0.972,
-                        "W": 0.924
+                        "W": 0.948
                     },
                     "Offsets": {
                         "X": 0.0,
-                        "Y": -4.0,
+                        "Y": -5.0,
                         "Z": 0.0,
-                        "W": 8.0
+                        "W": 10.0
                     },
                     "RenderOpacity": 1.0,
                     "Visibility": 3,
@@ -2948,7 +2485,7 @@
                     "MinValue": 0.0,
                     "MaxValue": 1.0,
                     "StepSize": 0.0,
-                    "BarThickness": 7.0,
+                    "BarThickness": 9.0,
                     "HandleSize": 0.0,
                     "BarColor": {
                         "R": 0.14,
@@ -2968,381 +2505,6 @@
                         "B": 1,
                         "A": 0
                     }
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.868,
-                        "Y": 0.929,
-                        "Z": 0.89,
-                        "W": 0.968
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyApDiamond3",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApDiamond.png"
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.868,
-                        "Y": 0.933,
-                        "Z": 0.89,
-                        "W": 0.9640000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyApNum3",
-                    "ZOrder": 6,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 16.0,
-                    "Justification": 1,
-                    "Text": "3"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.893,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.907352,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip3_1_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.893,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.907352,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip3_1_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.9086,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.922952,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip3_2_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.9086,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.922952,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip3_2_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.9242,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.938552,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip3_3_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.9242,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.938552,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip3_3_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.9398,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.954152,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip3_4_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.9398,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.954152,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 1,
-                    "WidgetName": "PartyPip3_4_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.9554,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.9697520000000001,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "PartyPip3_5_Off",
-                    "ZOrder": 4,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.85
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
-                }
-            },
-            {
-                "Class": "UImage",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.9554,
-                        "Y": 0.9420000000000001,
-                        "Z": 0.9697520000000001,
-                        "W": 0.9580000000000001
-                    },
-                    "Offsets": {
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0,
-                        "W": 0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 1,
-                    "WidgetName": "PartyPip3_5_On",
-                    "ZOrder": 5,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -3398,9 +2560,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.05,
-                                "Y": 0.025,
+                                "Y": 0.04,
                                 "Z": 0.97,
-                                "W": 0.115
+                                "W": 0.16
                             },
                             "Offsets": {
                                 "X": 0,
@@ -3468,9 +2630,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.05,
-                                "Y": 0.19,
+                                "Y": 0.27,
                                 "Z": 0.95,
-                                "W": 0.19
+                                "W": 0.27
                             },
                             "Offsets": {
                                 "X": 0.0,
@@ -3546,9 +2708,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.05,
-                                "Y": 0.33,
+                                "Y": 0.47,
                                 "Z": 0.95,
-                                "W": 0.33
+                                "W": 0.47
                             },
                             "Offsets": {
                                 "X": 0.0,
@@ -3624,9 +2786,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.05,
-                                "Y": 0.47,
+                                "Y": 0.67,
                                 "Z": 0.95,
-                                "W": 0.47
+                                "W": 0.67
                             },
                             "Offsets": {
                                 "X": 0.0,
@@ -3681,162 +2843,6 @@
                                     },
                                     "RenderOpacity": 1.0,
                                     "Visibility": 3,
-                                    "WidgetName": "LblGuard",
-                                    "ZOrder": 1,
-                                    "bAutoSize": false,
-                                    "ColorAndOpacity": {
-                                        "R": 0.88,
-                                        "G": 0.96,
-                                        "B": 0.9,
-                                        "A": 1.0
-                                    },
-                                    "FontPath": "Engine/Fonts/Pretendard.json",
-                                    "FontSize": 18.0,
-                                    "Justification": 0,
-                                    "Text": "[3]  방어  (피해↓ · MP+10)"
-                                }
-                            }
-                        ],
-                        "Properties": {
-                            "AlignmentX": 0.0,
-                            "AlignmentY": 0.0,
-                            "Anchors": {
-                                "X": 0.05,
-                                "Y": 0.61,
-                                "Z": 0.95,
-                                "W": 0.61
-                            },
-                            "Offsets": {
-                                "X": 0.0,
-                                "Y": -18.0,
-                                "Z": 0.0,
-                                "W": 36.0
-                            },
-                            "RenderOpacity": 1.0,
-                            "Visibility": 0,
-                            "WidgetName": "BtnGuard",
-                            "ZOrder": 5,
-                            "bAutoSize": false,
-                            "NormalColor": {
-                                "R": 0.08,
-                                "G": 0.12,
-                                "B": 0.11,
-                                "A": 0.86
-                            },
-                            "HoveredColor": {
-                                "R": 0.18,
-                                "G": 0.34,
-                                "B": 0.28,
-                                "A": 0.96
-                            },
-                            "PressedColor": {
-                                "R": 0.76,
-                                "G": 0.56,
-                                "B": 0.2,
-                                "A": 1.0
-                            }
-                        }
-                    },
-                    {
-                        "Class": "UButton",
-                        "Children": [
-                            {
-                                "Class": "UTextBlock",
-                                "Properties": {
-                                    "AlignmentX": 0.0,
-                                    "AlignmentY": 0.0,
-                                    "Anchors": {
-                                        "X": 0.0,
-                                        "Y": 0.0,
-                                        "Z": 1.0,
-                                        "W": 1.0
-                                    },
-                                    "Offsets": {
-                                        "X": 14.0,
-                                        "Y": 0.0,
-                                        "Z": 14.0,
-                                        "W": 0.0
-                                    },
-                                    "RenderOpacity": 1.0,
-                                    "Visibility": 3,
-                                    "WidgetName": "LblPotion",
-                                    "ZOrder": 1,
-                                    "bAutoSize": false,
-                                    "ColorAndOpacity": {
-                                        "R": 0.98,
-                                        "G": 0.92,
-                                        "B": 0.78,
-                                        "A": 1.0
-                                    },
-                                    "FontPath": "Engine/Fonts/Pretendard.json",
-                                    "FontSize": 18.0,
-                                    "Justification": 0,
-                                    "Text": "[4]  포션  (남은 수량: 3)"
-                                }
-                            }
-                        ],
-                        "Properties": {
-                            "AlignmentX": 0.0,
-                            "AlignmentY": 0.0,
-                            "Anchors": {
-                                "X": 0.05,
-                                "Y": 0.75,
-                                "Z": 0.95,
-                                "W": 0.75
-                            },
-                            "Offsets": {
-                                "X": 0.0,
-                                "Y": -18.0,
-                                "Z": 0.0,
-                                "W": 36.0
-                            },
-                            "RenderOpacity": 1.0,
-                            "Visibility": 0,
-                            "WidgetName": "BtnPotion",
-                            "ZOrder": 5,
-                            "bAutoSize": false,
-                            "NormalColor": {
-                                "R": 0.12,
-                                "G": 0.1,
-                                "B": 0.07,
-                                "A": 0.86
-                            },
-                            "HoveredColor": {
-                                "R": 0.38,
-                                "G": 0.28,
-                                "B": 0.12,
-                                "A": 0.96
-                            },
-                            "PressedColor": {
-                                "R": 0.76,
-                                "G": 0.56,
-                                "B": 0.2,
-                                "A": 1.0
-                            }
-                        }
-                    },
-                    {
-                        "Class": "UButton",
-                        "Children": [
-                            {
-                                "Class": "UTextBlock",
-                                "Properties": {
-                                    "AlignmentX": 0.0,
-                                    "AlignmentY": 0.0,
-                                    "Anchors": {
-                                        "X": 0.0,
-                                        "Y": 0.0,
-                                        "Z": 1.0,
-                                        "W": 1.0
-                                    },
-                                    "Offsets": {
-                                        "X": 14.0,
-                                        "Y": 0.0,
-                                        "Z": 14.0,
-                                        "W": 0.0
-                                    },
-                                    "RenderOpacity": 1.0,
-                                    "Visibility": 3,
                                     "WidgetName": "LblSwitch",
                                     "ZOrder": 1,
                                     "bAutoSize": false,
@@ -3858,9 +2864,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.05,
-                                "Y": 0.89,
+                                "Y": 0.87,
                                 "Z": 0.95,
-                                "W": 0.89
+                                "W": 0.87
                             },
                             "Offsets": {
                                 "X": 0.0,
@@ -3899,7 +2905,7 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.02,
-                        "Y": 0.54,
+                        "Y": 0.635,
                         "Z": 0.295,
                         "W": 0.898
                     },
@@ -5068,9 +4074,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.039,
-                                "Y": 0.57,
+                                "Y": 0.6,
                                 "Z": 0.321,
-                                "W": 0.63
+                                "W": 0.67
                             },
                             "Offsets": {
                                 "X": 0,
@@ -5102,9 +4108,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.039,
-                                "Y": 0.655,
+                                "Y": 0.71,
                                 "Z": 0.321,
-                                "W": 0.655
+                                "W": 0.71
                             },
                             "Offsets": {
                                 "X": 0,
@@ -5133,88 +4139,6 @@
                                 "R": 0.9,
                                 "G": 0.25,
                                 "B": 0.3,
-                                "A": 1.0
-                            },
-                            "HandleColor": {
-                                "R": 1,
-                                "G": 1,
-                                "B": 1,
-                                "A": 0
-                            }
-                        }
-                    },
-                    {
-                        "Class": "UTextBlock",
-                        "Properties": {
-                            "AlignmentX": 0.0,
-                            "AlignmentY": 0.0,
-                            "Anchors": {
-                                "X": 0.039,
-                                "Y": 0.68,
-                                "Z": 0.321,
-                                "W": 0.73
-                            },
-                            "Offsets": {
-                                "X": 0,
-                                "Y": 0,
-                                "Z": 0,
-                                "W": 0
-                            },
-                            "RenderOpacity": 1.0,
-                            "Visibility": 3,
-                            "WidgetName": "SwapResMpText1",
-                            "ZOrder": 3,
-                            "bAutoSize": false,
-                            "ColorAndOpacity": {
-                                "R": 0.66,
-                                "G": 0.86,
-                                "B": 1.0,
-                                "A": 1.0
-                            },
-                            "FontPath": "Engine/Fonts/Pretendard.json",
-                            "FontSize": 15.0,
-                            "Justification": 0,
-                            "Text": "MP 75 / 75"
-                        }
-                    },
-                    {
-                        "Class": "USlider",
-                        "Properties": {
-                            "AlignmentX": 0.0,
-                            "AlignmentY": 0.0,
-                            "Anchors": {
-                                "X": 0.039,
-                                "Y": 0.755,
-                                "Z": 0.321,
-                                "W": 0.755
-                            },
-                            "Offsets": {
-                                "X": 0,
-                                "Y": -5,
-                                "Z": 0,
-                                "W": 10
-                            },
-                            "RenderOpacity": 1.0,
-                            "Visibility": 3,
-                            "WidgetName": "SwapResMpBar1",
-                            "ZOrder": 3,
-                            "bAutoSize": false,
-                            "Value": 1.0,
-                            "MinValue": 0.0,
-                            "MaxValue": 1.0,
-                            "StepSize": 0.0,
-                            "BarThickness": 8.5,
-                            "HandleSize": 0.0,
-                            "BarColor": {
-                                "R": 0.08,
-                                "G": 0.1,
-                                "B": 0.16,
-                                "A": 0.95
-                            },
-                            "FillColor": {
-                                "R": 0.28,
-                                "G": 0.6,
-                                "B": 0.96,
                                 "A": 1.0
                             },
                             "HandleColor": {
@@ -5375,9 +4299,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.359,
-                                "Y": 0.57,
+                                "Y": 0.6,
                                 "Z": 0.641,
-                                "W": 0.63
+                                "W": 0.67
                             },
                             "Offsets": {
                                 "X": 0,
@@ -5409,9 +4333,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.359,
-                                "Y": 0.655,
+                                "Y": 0.71,
                                 "Z": 0.641,
-                                "W": 0.655
+                                "W": 0.71
                             },
                             "Offsets": {
                                 "X": 0,
@@ -5440,88 +4364,6 @@
                                 "R": 0.9,
                                 "G": 0.25,
                                 "B": 0.3,
-                                "A": 1.0
-                            },
-                            "HandleColor": {
-                                "R": 1,
-                                "G": 1,
-                                "B": 1,
-                                "A": 0
-                            }
-                        }
-                    },
-                    {
-                        "Class": "UTextBlock",
-                        "Properties": {
-                            "AlignmentX": 0.0,
-                            "AlignmentY": 0.0,
-                            "Anchors": {
-                                "X": 0.359,
-                                "Y": 0.68,
-                                "Z": 0.641,
-                                "W": 0.73
-                            },
-                            "Offsets": {
-                                "X": 0,
-                                "Y": 0,
-                                "Z": 0,
-                                "W": 0
-                            },
-                            "RenderOpacity": 1.0,
-                            "Visibility": 3,
-                            "WidgetName": "SwapResMpText2",
-                            "ZOrder": 3,
-                            "bAutoSize": false,
-                            "ColorAndOpacity": {
-                                "R": 0.66,
-                                "G": 0.86,
-                                "B": 1.0,
-                                "A": 1.0
-                            },
-                            "FontPath": "Engine/Fonts/Pretendard.json",
-                            "FontSize": 15.0,
-                            "Justification": 0,
-                            "Text": "MP 70 / 70"
-                        }
-                    },
-                    {
-                        "Class": "USlider",
-                        "Properties": {
-                            "AlignmentX": 0.0,
-                            "AlignmentY": 0.0,
-                            "Anchors": {
-                                "X": 0.359,
-                                "Y": 0.755,
-                                "Z": 0.641,
-                                "W": 0.755
-                            },
-                            "Offsets": {
-                                "X": 0,
-                                "Y": -5,
-                                "Z": 0,
-                                "W": 10
-                            },
-                            "RenderOpacity": 1.0,
-                            "Visibility": 3,
-                            "WidgetName": "SwapResMpBar2",
-                            "ZOrder": 3,
-                            "bAutoSize": false,
-                            "Value": 1.0,
-                            "MinValue": 0.0,
-                            "MaxValue": 1.0,
-                            "StepSize": 0.0,
-                            "BarThickness": 8.5,
-                            "HandleSize": 0.0,
-                            "BarColor": {
-                                "R": 0.08,
-                                "G": 0.1,
-                                "B": 0.16,
-                                "A": 0.95
-                            },
-                            "FillColor": {
-                                "R": 0.28,
-                                "G": 0.6,
-                                "B": 0.96,
                                 "A": 1.0
                             },
                             "HandleColor": {
@@ -5682,9 +4524,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.679,
-                                "Y": 0.57,
+                                "Y": 0.6,
                                 "Z": 0.961,
-                                "W": 0.63
+                                "W": 0.67
                             },
                             "Offsets": {
                                 "X": 0,
@@ -5716,9 +4558,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.679,
-                                "Y": 0.655,
+                                "Y": 0.71,
                                 "Z": 0.961,
-                                "W": 0.655
+                                "W": 0.71
                             },
                             "Offsets": {
                                 "X": 0,
@@ -5747,88 +4589,6 @@
                                 "R": 0.9,
                                 "G": 0.25,
                                 "B": 0.3,
-                                "A": 1.0
-                            },
-                            "HandleColor": {
-                                "R": 1,
-                                "G": 1,
-                                "B": 1,
-                                "A": 0
-                            }
-                        }
-                    },
-                    {
-                        "Class": "UTextBlock",
-                        "Properties": {
-                            "AlignmentX": 0.0,
-                            "AlignmentY": 0.0,
-                            "Anchors": {
-                                "X": 0.679,
-                                "Y": 0.68,
-                                "Z": 0.961,
-                                "W": 0.73
-                            },
-                            "Offsets": {
-                                "X": 0,
-                                "Y": 0,
-                                "Z": 0,
-                                "W": 0
-                            },
-                            "RenderOpacity": 1.0,
-                            "Visibility": 3,
-                            "WidgetName": "SwapResMpText3",
-                            "ZOrder": 3,
-                            "bAutoSize": false,
-                            "ColorAndOpacity": {
-                                "R": 0.66,
-                                "G": 0.86,
-                                "B": 1.0,
-                                "A": 1.0
-                            },
-                            "FontPath": "Engine/Fonts/Pretendard.json",
-                            "FontSize": 15.0,
-                            "Justification": 0,
-                            "Text": "MP 65 / 65"
-                        }
-                    },
-                    {
-                        "Class": "USlider",
-                        "Properties": {
-                            "AlignmentX": 0.0,
-                            "AlignmentY": 0.0,
-                            "Anchors": {
-                                "X": 0.679,
-                                "Y": 0.755,
-                                "Z": 0.961,
-                                "W": 0.755
-                            },
-                            "Offsets": {
-                                "X": 0,
-                                "Y": -5,
-                                "Z": 0,
-                                "W": 10
-                            },
-                            "RenderOpacity": 1.0,
-                            "Visibility": 3,
-                            "WidgetName": "SwapResMpBar3",
-                            "ZOrder": 3,
-                            "bAutoSize": false,
-                            "Value": 1.0,
-                            "MinValue": 0.0,
-                            "MaxValue": 1.0,
-                            "StepSize": 0.0,
-                            "BarThickness": 8.5,
-                            "HandleSize": 0.0,
-                            "BarColor": {
-                                "R": 0.08,
-                                "G": 0.1,
-                                "B": 0.16,
-                                "A": 0.95
-                            },
-                            "FillColor": {
-                                "R": 0.28,
-                                "G": 0.6,
-                                "B": 0.96,
                                 "A": 1.0
                             },
                             "HandleColor": {
