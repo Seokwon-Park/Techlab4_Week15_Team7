@@ -138,7 +138,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 1,
-                            "Text": "제4원정대 3인이 모두 쓰러졌습니다... 다시 일어나세요!"
+                            "Text": "출전 파티가 모두 쓰러졌습니다... 직전 체크포인트에서 다시 도전하세요."
                         }
                     },
                     {
@@ -175,7 +175,7 @@
                                     "FontPath": "Engine/Fonts/Pretendard.json",
                                     "FontSize": 26.0,
                                     "Justification": 1,
-                                    "Text": "▶  보스전 / 직전 체크포인트에서 재도전  [R / Enter]"
+                                    "Text": "▶  재도전  (직전 체크포인트)  [R / Enter]"
                                 }
                             }
                         ],
