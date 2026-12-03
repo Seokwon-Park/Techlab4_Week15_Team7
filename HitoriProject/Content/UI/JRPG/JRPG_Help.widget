@@ -1,0 +1,553 @@
+{
+    "Version": 2,
+    "ParentClass": "UUserWidget",
+    "DesignSize": [
+        1920,
+        1080
+    ],
+    "Root": {
+        "Class": "UCanvasPanel",
+        "Children": [
+            {
+                "Class": "UImage",
+                "Properties": {
+                    "AlignmentX": 0.0,
+                    "AlignmentY": 0.0,
+                    "Anchors": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 1.0,
+                        "W": 1.0
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 0.0,
+                        "W": 0.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 0,
+                    "WidgetName": "HelpDim",
+                    "ZOrder": 0,
+                    "bAutoSize": false,
+                    "ColorAndOpacity": {
+                        "R": 0.01,
+                        "G": 0.02,
+                        "B": 0.05,
+                        "A": 0.76
+                    },
+                    "TexturePath": ""
+                }
+            },
+            {
+                "Class": "UBorder",
+                "Children": [
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 1.0,
+                                "W": 0.0
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 6.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpGoldBar",
+                            "ZOrder": 1,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.95,
+                                "G": 0.75,
+                                "B": 0.25,
+                                "A": 1.0
+                            },
+                            "TexturePath": ""
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.08,
+                                "Z": 0.5,
+                                "W": 0.08
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 1100.0,
+                                "W": 62.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpTitle",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 0.88,
+                                "B": 0.42,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/CookieRun.json",
+                            "FontSize": 44.0,
+                            "Justification": 1,
+                            "Text": "HOW TO PLAY  ·  3인 파티 조작 안내"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.19,
+                                "Z": 0.95,
+                                "W": 0.19
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 38.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpSec1",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.58,
+                                "G": 0.88,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 27.0,
+                            "Justification": 0,
+                            "Text": "■ 필드 탐험 & 3인 파티 리더 교체"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.26,
+                                "Z": 0.95,
+                                "W": 0.26
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 36.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpLine1",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.95,
+                                "G": 0.96,
+                                "B": 0.98,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 23.0,
+                            "Justification": 0,
+                            "Text": "   이동: W / A / S / D  또는  바닥 좌클릭 이동  |  카메라 회전: 휠버튼 드래그  |  상호작용: E"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.33,
+                                "Z": 0.95,
+                                "W": 0.33
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 36.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpLine2",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.84,
+                                "G": 0.96,
+                                "B": 0.88,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 23.0,
+                            "Justification": 0,
+                            "Text": "   파티 편성: 출전 3인 + 대기 2인(리나·브람)! 필드에서 카드 클릭 또는 [Q]로 대기 멤버와 교체"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.44,
+                                "Z": 0.95,
+                                "W": 0.44
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 38.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpSec2",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 0.72,
+                                "B": 0.48,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 27.0,
+                            "Justification": 0,
+                            "Text": "■ 3인 턴제 전투 · 대기 파티원 교체 투입 · 타이밍 액션 커맨드"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.51,
+                                "Z": 0.95,
+                                "W": 0.51
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 36.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpLine3",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.95,
+                                "G": 0.96,
+                                "B": 0.98,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 23.0,
+                            "Justification": 0,
+                            "Text": "   명령: [1] 공격  [2] 고유 스킬  [3] 방어  [4] 포션  [5 / Q] 대기 파티원(리나·브람) 교체 투입!"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.58,
+                                "Z": 0.95,
+                                "W": 0.58
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 36.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpLine4",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 0.94,
+                                "B": 0.56,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 23.0,
+                            "Justification": 0,
+                            "Text": "   타이밍 입력: 공격/스킬 시 움직이는 게이지가 중앙 황금 구간에 올 때 SPACE / ENTER / 클릭! (x1.5)"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.69,
+                                "Z": 0.95,
+                                "W": 0.69
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 38.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpSec3",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.68,
+                                "G": 0.96,
+                                "B": 0.72,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 27.0,
+                            "Justification": 0,
+                            "Text": "■ 전체 5인 로스터 (출전 3인 + 대기 2인) & 시연용 단축키"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.76,
+                                "Z": 0.95,
+                                "W": 0.76
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 34.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpLine5",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.84,
+                                "G": 0.9,
+                                "B": 0.96,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 22.0,
+                            "Justification": 0,
+                            "Text": "   아론(전사) · 세라(마법사) · 카이(성기사/전체힐)  |  대기: 리나(암살자/치명타) · 브람(버서커/강타+방어)"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.05,
+                                "Y": 0.83,
+                                "Z": 0.95,
+                                "W": 0.83
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 34.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "HelpLine6",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 0.86,
+                                "B": 0.62,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 23.0,
+                            "Justification": 0,
+                            "Text": "   시연 단축키:  [F1 / H] 조작법   |   [Tab] 컷씬 스킵   |   [F9] 보스방 직행   |   [ESC] 종료"
+                        }
+                    },
+                    {
+                        "Class": "UButton",
+                        "Children": [
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.0,
+                                    "AlignmentY": 0.0,
+                                    "Anchors": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 1.0,
+                                        "W": 1.0
+                                    },
+                                    "Offsets": {
+                                        "X": 12.0,
+                                        "Y": 0.0,
+                                        "Z": 12.0,
+                                        "W": 0.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "LblCloseHelp",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.98,
+                                        "G": 0.98,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Engine/Fonts/Pretendard.json",
+                                    "FontSize": 26.0,
+                                    "Justification": 1,
+                                    "Text": "닫기  [F1 / Enter / 클릭]"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.93,
+                                "Z": 0.5,
+                                "W": 0.93
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 380.0,
+                                "W": 62.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 0,
+                            "WidgetName": "BtnCloseHelp",
+                            "ZOrder": 6,
+                            "bAutoSize": false,
+                            "NormalColor": {
+                                "R": 0.16,
+                                "G": 0.28,
+                                "B": 0.5,
+                                "A": 0.95
+                            },
+                            "HoveredColor": {
+                                "R": 0.26,
+                                "G": 0.44,
+                                "B": 0.74,
+                                "A": 0.98
+                            },
+                            "PressedColor": {
+                                "R": 0.85,
+                                "G": 0.62,
+                                "B": 0.18,
+                                "A": 1.0
+                            }
+                        }
+                    }
+                ],
+                "Properties": {
+                    "AlignmentX": 0.5,
+                    "AlignmentY": 0.5,
+                    "Anchors": {
+                        "X": 0.5,
+                        "Y": 0.5,
+                        "Z": 0.5,
+                        "W": 0.5
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 1380.0,
+                        "W": 820.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 0,
+                    "WidgetName": "HelpCard",
+                    "ZOrder": 2,
+                    "bAutoSize": false,
+                    "BrushColor": {
+                        "R": 0.05,
+                        "G": 0.07,
+                        "B": 0.15,
+                        "A": 0.96
+                    },
+                    "Padding": {
+                        "X": 28.0,
+                        "Y": 22.0,
+                        "Z": 28.0,
+                        "W": 22.0
+                    },
+                    "TexturePath": ""
+                }
+            }
+        ],
+        "Properties": {
+            "AlignmentX": 0.0,
+            "AlignmentY": 0.0,
+            "Anchors": {
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 1.0,
+                "W": 1.0
+            },
+            "Offsets": {
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0,
+                "W": 0.0
+            },
+            "RenderOpacity": 1.0,
+            "Visibility": 0,
+            "WidgetName": "Root",
+            "ZOrder": 0,
+            "bAutoSize": false
+        }
+    }
+}
