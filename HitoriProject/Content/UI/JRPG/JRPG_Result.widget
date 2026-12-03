@@ -104,7 +104,7 @@
                             "FontPath": "Engine/Fonts/CookieRun.json",
                             "FontSize": 48.0,
                             "Justification": 1,
-                            "Text": "EXPEDITION CLEAR  ·  결과 리포트"
+                            "Text": "BATTLE CLEAR  ·  전투 결과"
                         }
                     },
                     {
@@ -138,7 +138,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 0,
-                            "Text": "클리어 타임:  00:00"
+                            "Text": "클리어 시간:  00:00"
                         }
                     },
                     {
@@ -160,7 +160,7 @@
                             },
                             "RenderOpacity": 1.0,
                             "Visibility": 3,
-                            "WidgetName": "StatTurns",
+                            "WidgetName": "StatParry",
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
@@ -172,7 +172,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 0,
-                            "Text": "총 전투 턴 수:  0턴"
+                            "Text": "쳐내기 성공:  0회"
                         }
                     },
                     {
@@ -206,7 +206,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 0,
-                            "Text": "받은 누적 데미지:  0 DMG"
+                            "Text": "받은 피해:  0 DMG"
                         }
                     },
                     {
@@ -240,7 +240,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 0,
-                            "Text": "타이밍 PERFECT 횟수:  0회"
+                            "Text": "공격 PERFECT:  0회"
                         }
                     },
                     {
@@ -262,7 +262,7 @@
                             },
                             "RenderOpacity": 1.0,
                             "Visibility": 3,
-                            "WidgetName": "StatGold",
+                            "WidgetName": "StatDodge",
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
@@ -274,7 +274,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 0,
-                            "Text": "획득 골드:  0 G"
+                            "Text": "회피 성공:  0회"
                         }
                     },
                     {
@@ -308,7 +308,7 @@
                             "FontPath": "Engine/Fonts/CookieRun.json",
                             "FontSize": 38.0,
                             "Justification": 0,
-                            "Text": "FINAL SCORE :  0 pts"
+                            "Text": "RANK SCORE :  0 pts"
                         }
                     },
                     {
@@ -345,7 +345,7 @@
                                     "FontPath": "Engine/Fonts/Pretendard.json",
                                     "FontSize": 26.0,
                                     "Justification": 1,
-                                    "Text": "FINAL RANK"
+                                    "Text": "BATTLE RANK"
                                 }
                             },
                             {
@@ -413,7 +413,7 @@
                                     "FontPath": "Engine/Fonts/Pretendard.json",
                                     "FontSize": 26.0,
                                     "Justification": 1,
-                                    "Text": "전설의 정글 원정대"
+                                    "Text": "크래프톤 정글 7팀"
                                 }
                             }
                         ],
@@ -486,7 +486,7 @@
                                     "FontPath": "Engine/Fonts/Pretendard.json",
                                     "FontSize": 26.0,
                                     "Justification": 1,
-                                    "Text": "타이틀로 돌아가기  [Press ENTER / SPACE / Click]"
+                                    "Text": "계속하기  [SPACE / ENTER / 클릭]"
                                 }
                             }
                         ],
