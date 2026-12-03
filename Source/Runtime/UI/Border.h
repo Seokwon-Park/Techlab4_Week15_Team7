@@ -14,6 +14,10 @@ class UBorder : public UPanelWidget
 public:
 	UBorder();
 
+	void SetTexturePath(const FString& InPath) { TexturePath = InPath; ResolveTexture(); }
+	const FString& GetTexturePath() const { return TexturePath; }
+	void SetBrushColor(const FLinearColor& InColor) { BrushColor = InColor; }
+
 	virtual void SetGeometry(const FUIRect& InRect, float InScale) override;
 	virtual void Paint(FUIDrawList& DrawList, float ParentOpacity) const override;
 	virtual void PostEditChangeProperty(const FProperty& Property) override;

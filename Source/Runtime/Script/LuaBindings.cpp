@@ -10,8 +10,11 @@
 #include "Engine/GameplayStatics.h"
 #include "Engine/GameInstance.h"
 #include "UI/UserWidget.h"
+#include "UI/Border.h"
 #include "UI/Button.h"
 #include "UI/CheckBox.h"
+#include "UI/Image.h"
+#include "UI/ProgressBar.h"
 #include "UI/Slider.h"
 #include "UI/TextBlock.h"
 #include "Asset/AssetManager.h"
@@ -93,6 +96,20 @@ namespace LuaBindingsDetail
 			});
 	}
 
+	void ApplyFontRecursive(UWidget* Node, const FString& Path)
+	{
+		if (!Node) return;
+		if (UTextBlock* TextBlock = Cast<UTextBlock>(Node))
+			TextBlock->SetFontPath(Path);
+		if (UUserWidget* UserWidget = Cast<UUserWidget>(Node))
+			ApplyFontRecursive(UserWidget->GetRootWidget(), Path);
+		else if (UPanelWidget* Panel = Cast<UPanelWidget>(Node))
+		{
+			for (UWidget* Child : Panel->GetChildren())
+				ApplyFontRecursive(Child, Path);
+		}
+	}
+
 	void RegisterWidget(sol::state& Lua)
 	{
 		Lua.new_usertype<FLuaWidgetRef>("Widget", sol::no_constructor,
@@ -101,6 +118,9 @@ namespace LuaBindingsDetail
 			"Visible", sol::property(
 				[](const FLuaWidgetRef& R) { return DerefWidget<UWidget>(R).IsVisible(); },
 				[](const FLuaWidgetRef& R, bool b) { DerefWidget<UWidget>(R).Visibility = b ? 0 : 1; }),
+			"Opacity", sol::property(
+				[](const FLuaWidgetRef& R) { return DerefWidget<UWidget>(R).RenderOpacity; },
+				[](const FLuaWidgetRef& R, float V) { DerefWidget<UWidget>(R).RenderOpacity = std::clamp(V, 0.0f, 1.0f); }),
 			"Find", [](const FLuaWidgetRef& R, const std::string& Name) -> sol::optional<FLuaWidgetRef>
 			{
 				UWidget* Found = DerefWidget<UUserWidget>(R).FindWidget(Name);
@@ -110,6 +130,47 @@ namespace LuaBindingsDetail
 			"RemoveFromViewport", [](const FLuaWidgetRef& R) { DerefWidget<UUserWidget>(R).RemoveFromViewport(); },
 			"Destroy", [](const FLuaWidgetRef& R) { DerefWidget<UUserWidget>(R).Destroy(); },
 			"SetText", [](const FLuaWidgetRef& R, const std::string& T) { DerefWidget<UTextBlock>(R).SetText(T); },
+			"SetFont", [](const FLuaWidgetRef& R, const std::string& Path) { DerefWidget<UTextBlock>(R).SetFontPath(Path); },
+			"SetFontAll", [](const FLuaWidgetRef& R, const std::string& Path) { ApplyFontRecursive(&DerefWidget<UWidget>(R), Path); },
+			"SetFontSize", [](const FLuaWidgetRef& R, float Size) { DerefWidget<UTextBlock>(R).SetFontSize(Size); },
+			"SetTexture", [](const FLuaWidgetRef& R, const std::string& Path)
+			{
+				UWidget* W = &DerefWidget<UWidget>(R);
+				if (UImage* Image = Cast<UImage>(W)) Image->SetTexturePath(Path);
+				else if (UBorder* Border = Cast<UBorder>(W)) Border->SetTexturePath(Path);
+				else throw sol::error("SetTexture requires a UImage or UBorder widget.");
+			},
+			"SetColor", [](const FLuaWidgetRef& R, float Red, float Green, float Blue, sol::optional<float> Alpha)
+			{
+				const FLinearColor Color(Red, Green, Blue, Alpha.value_or(1.0f));
+				UWidget* W = &DerefWidget<UWidget>(R);
+				if (UImage* Image = Cast<UImage>(W)) Image->SetColorAndOpacity(Color);
+				else if (UBorder* Border = Cast<UBorder>(W)) Border->SetBrushColor(Color);
+				else if (UTextBlock* TextBlock = Cast<UTextBlock>(W)) TextBlock->SetColorAndOpacity(Color);
+				else if (UProgressBar* Bar = Cast<UProgressBar>(W)) Bar->SetFillColorAndOpacity(Color);
+				else if (UButton* Button = Cast<UButton>(W)) Button->NormalColor = Color;
+				else if (USlider* Slider = Cast<USlider>(W)) Slider->FillColor = Color;
+				else throw sol::error("SetColor is not supported on this widget type.");
+			},
+			"SetBackgroundColor", [](const FLuaWidgetRef& R, float Red, float Green, float Blue, sol::optional<float> Alpha)
+			{
+				const FLinearColor Color(Red, Green, Blue, Alpha.value_or(1.0f));
+				UWidget* W = &DerefWidget<UWidget>(R);
+				if (UProgressBar* Bar = Cast<UProgressBar>(W)) Bar->BackgroundColor = Color;
+				else if (USlider* Slider = Cast<USlider>(W)) Slider->BarColor = Color;
+				else if (UBorder* Border = Cast<UBorder>(W)) Border->SetBrushColor(Color);
+				else throw sol::error("SetBackgroundColor requires a UProgressBar, USlider, or UBorder widget.");
+			},
+			"SetHoveredColor", [](const FLuaWidgetRef& R, float Red, float Green, float Blue, sol::optional<float> Alpha)
+			{
+				DerefWidget<UButton>(R).HoveredColor = FLinearColor(Red, Green, Blue, Alpha.value_or(1.0f));
+			},
+			"SetPressedColor", [](const FLuaWidgetRef& R, float Red, float Green, float Blue, sol::optional<float> Alpha)
+			{
+				DerefWidget<UButton>(R).PressedColor = FLinearColor(Red, Green, Blue, Alpha.value_or(1.0f));
+			},
+			"GetPercent", [](const FLuaWidgetRef& R) { return DerefWidget<UProgressBar>(R).GetPercent(); },
+			"SetPercent", [](const FLuaWidgetRef& R, float P) { DerefWidget<UProgressBar>(R).SetPercent(P); },
 			"IsChecked", [](const FLuaWidgetRef& R) { return DerefWidget<UCheckBox>(R).IsChecked(); },
 			"SetChecked", [](const FLuaWidgetRef& R, bool b) { DerefWidget<UCheckBox>(R).SetIsChecked(b); },
 			"GetValue", [](const FLuaWidgetRef& R) { return DerefWidget<USlider>(R).GetValue(); },
