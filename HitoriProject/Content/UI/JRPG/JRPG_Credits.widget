@@ -1,0 +1,550 @@
+{
+    "Version": 2,
+    "ParentClass": "UUserWidget",
+    "DesignSize": [
+        1920,
+        1080
+    ],
+    "Root": {
+        "Class": "UCanvasPanel",
+        "Children": [
+            {
+                "Class": "UImage",
+                "Properties": {
+                    "AlignmentX": 0.0,
+                    "AlignmentY": 0.0,
+                    "Anchors": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 1.0,
+                        "W": 1.0
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 0.0,
+                        "W": 0.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 3,
+                    "WidgetName": "CreditsBg",
+                    "ZOrder": 0,
+                    "bAutoSize": false,
+                    "ColorAndOpacity": {
+                        "R": 0.02,
+                        "G": 0.03,
+                        "B": 0.07,
+                        "A": 0.94
+                    },
+                    "TexturePath": ""
+                }
+            },
+            {
+                "Class": "UImage",
+                "Properties": {
+                    "AlignmentX": 0.0,
+                    "AlignmentY": 0.0,
+                    "Anchors": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 1.0,
+                        "W": 0.0
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 0.0,
+                        "W": 6.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 3,
+                    "WidgetName": "CreditsBarTop",
+                    "ZOrder": 1,
+                    "bAutoSize": false,
+                    "ColorAndOpacity": {
+                        "R": 0.95,
+                        "G": 0.75,
+                        "B": 0.24,
+                        "A": 1.0
+                    },
+                    "TexturePath": ""
+                }
+            },
+            {
+                "Class": "UImage",
+                "Properties": {
+                    "AlignmentX": 0.0,
+                    "AlignmentY": 0.0,
+                    "Anchors": {
+                        "X": 0.0,
+                        "Y": 1.0,
+                        "Z": 1.0,
+                        "W": 1.0
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": -6.0,
+                        "Z": 0.0,
+                        "W": 6.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 3,
+                    "WidgetName": "CreditsBarBot",
+                    "ZOrder": 1,
+                    "bAutoSize": false,
+                    "ColorAndOpacity": {
+                        "R": 0.95,
+                        "G": 0.75,
+                        "B": 0.24,
+                        "A": 1.0
+                    },
+                    "TexturePath": ""
+                }
+            },
+            {
+                "Class": "UTextBlock",
+                "Properties": {
+                    "AlignmentX": 0.5,
+                    "AlignmentY": 0.5,
+                    "Anchors": {
+                        "X": 0.5,
+                        "Y": 0.11,
+                        "Z": 0.5,
+                        "W": 0.11
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 1400.0,
+                        "W": 74.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 3,
+                    "WidgetName": "CreditsHeader",
+                    "ZOrder": 2,
+                    "bAutoSize": false,
+                    "ColorAndOpacity": {
+                        "R": 1.0,
+                        "G": 0.86,
+                        "B": 0.38,
+                        "A": 1.0
+                    },
+                    "FontPath": "Engine/Fonts/CookieRun.json",
+                    "FontSize": 52.0,
+                    "Justification": 1,
+                    "Text": "STAFF ROLL  ·  정글 크로니클"
+                }
+            },
+            {
+                "Class": "UTextBlock",
+                "Properties": {
+                    "AlignmentX": 0.5,
+                    "AlignmentY": 0.5,
+                    "Anchors": {
+                        "X": 0.5,
+                        "Y": 0.18,
+                        "Z": 0.5,
+                        "W": 0.18
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 600.0,
+                        "W": 36.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 3,
+                    "WidgetName": "CreditsPage",
+                    "ZOrder": 2,
+                    "bAutoSize": false,
+                    "ColorAndOpacity": {
+                        "R": 0.68,
+                        "G": 0.76,
+                        "B": 0.9,
+                        "A": 1.0
+                    },
+                    "FontPath": "Engine/Fonts/Pretendard.json",
+                    "FontSize": 24.0,
+                    "Justification": 1,
+                    "Text": "1 / 4"
+                }
+            },
+            {
+                "Class": "UBorder",
+                "Children": [
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.04,
+                                "Y": 0.12,
+                                "Z": 0.96,
+                                "W": 0.12
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 48.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "CreditLine1",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 0.9,
+                                "B": 0.48,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 36.0,
+                            "Justification": 1,
+                            "Text": ""
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.04,
+                                "Y": 0.26,
+                                "Z": 0.96,
+                                "W": 0.26
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 44.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "CreditLine2",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.96,
+                                "G": 0.98,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 30.0,
+                            "Justification": 1,
+                            "Text": ""
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.04,
+                                "Y": 0.39,
+                                "Z": 0.96,
+                                "W": 0.39
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 44.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "CreditLine3",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.84,
+                                "G": 0.92,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 28.0,
+                            "Justification": 1,
+                            "Text": ""
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.04,
+                                "Y": 0.52,
+                                "Z": 0.96,
+                                "W": 0.52
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 44.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "CreditLine4",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.84,
+                                "G": 0.92,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 28.0,
+                            "Justification": 1,
+                            "Text": ""
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.04,
+                                "Y": 0.65,
+                                "Z": 0.96,
+                                "W": 0.65
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 44.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "CreditLine5",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.84,
+                                "G": 0.92,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 28.0,
+                            "Justification": 1,
+                            "Text": ""
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.04,
+                                "Y": 0.78,
+                                "Z": 0.96,
+                                "W": 0.78
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 44.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "CreditLine6",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.75,
+                                "G": 0.84,
+                                "B": 0.95,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 26.0,
+                            "Justification": 1,
+                            "Text": ""
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.04,
+                                "Y": 0.9,
+                                "Z": 0.96,
+                                "W": 0.9
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 0.0,
+                                "W": 40.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "CreditLine7",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.95,
+                                "G": 0.84,
+                                "B": 0.48,
+                                "A": 0.95
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 23.0,
+                            "Justification": 1,
+                            "Text": ""
+                        }
+                    }
+                ],
+                "Properties": {
+                    "AlignmentX": 0.5,
+                    "AlignmentY": 0.5,
+                    "Anchors": {
+                        "X": 0.5,
+                        "Y": 0.53,
+                        "Z": 0.5,
+                        "W": 0.53
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 1280.0,
+                        "W": 560.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 0,
+                    "WidgetName": "CreditsCard",
+                    "ZOrder": 2,
+                    "bAutoSize": false,
+                    "BrushColor": {
+                        "R": 0.05,
+                        "G": 0.08,
+                        "B": 0.16,
+                        "A": 0.88
+                    },
+                    "Padding": {
+                        "X": 24.0,
+                        "Y": 18.0,
+                        "Z": 24.0,
+                        "W": 18.0
+                    },
+                    "TexturePath": ""
+                }
+            },
+            {
+                "Class": "UButton",
+                "Children": [
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 1.0,
+                                "W": 1.0
+                            },
+                            "Offsets": {
+                                "X": 12.0,
+                                "Y": 0.0,
+                                "Z": 12.0,
+                                "W": 0.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "LblCreditsNext",
+                            "ZOrder": 1,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.98,
+                                "G": 0.98,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 24.0,
+                            "Justification": 1,
+                            "Text": "다음 페이지 / 건너뛰기  [Space · Enter · Tab · 클릭]"
+                        }
+                    }
+                ],
+                "Properties": {
+                    "AlignmentX": 0.5,
+                    "AlignmentY": 0.5,
+                    "Anchors": {
+                        "X": 0.5,
+                        "Y": 0.9,
+                        "Z": 0.5,
+                        "W": 0.9
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 680.0,
+                        "W": 62.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 0,
+                    "WidgetName": "BtnCreditsNext",
+                    "ZOrder": 6,
+                    "bAutoSize": false,
+                    "NormalColor": {
+                        "R": 0.14,
+                        "G": 0.22,
+                        "B": 0.38,
+                        "A": 0.92
+                    },
+                    "HoveredColor": {
+                        "R": 0.24,
+                        "G": 0.38,
+                        "B": 0.62,
+                        "A": 0.98
+                    },
+                    "PressedColor": {
+                        "R": 0.85,
+                        "G": 0.62,
+                        "B": 0.18,
+                        "A": 1.0
+                    }
+                }
+            }
+        ],
+        "Properties": {
+            "AlignmentX": 0.0,
+            "AlignmentY": 0.0,
+            "Anchors": {
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 1.0,
+                "W": 1.0
+            },
+            "Offsets": {
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0,
+                "W": 0.0
+            },
+            "RenderOpacity": 1.0,
+            "Visibility": 0,
+            "WidgetName": "Root",
+            "ZOrder": 0,
+            "bAutoSize": false
+        }
+    }
+}
