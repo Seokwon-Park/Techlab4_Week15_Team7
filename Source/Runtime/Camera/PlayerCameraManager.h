@@ -61,6 +61,26 @@ struct FViewTargetTransitionParams
 class UCameraModifier;
 class APlayerController;
 
+// [GameJam3 B] 진화 "3D 이전" 단계의 직교 탑뷰. 뷰 타깃이 무엇이든 최종 시점을 위에서 내려다보는 직교로 바꾼다.
+//   Mix 1 = 직교 탑뷰, 0 = 원래 카메라, 그 사이 = 돌리 줌 (아주 좁은 FOV 원근을 멀리 두고 화면 폭을 유지하며 FOV를 키우며 다가간다).
+//   투영 행렬을 직접 섞으면 BlendViewInfo가 α 0.5에서 직교↔원근을 끊어 바꾸므로 이 방식으로 이어 붙인다.
+struct FTopDownViewSettings
+{
+	float Mix = 0.0f;
+	// 화면 가운데에 둘 지점. 액터 > 위치 > 플레이어 폰 > 원래 카메라 앞 10m 순서로 정한다
+	AActor* FocusActor = nullptr;
+	uint32 FocusActorUUID = 0;
+	bool bHasFocusLocation = false;
+	FVector FocusLocation;
+	// 화면 위쪽이 가리킬 방향(도). 없으면 원래 카메라의 Yaw
+	bool bHasYaw = false;
+	float Yaw = 0.0f;
+	float Width = 16.0f;     // 직교일 때 화면 가로 폭 (m)
+	float Height = 60.0f;    // 직교 카메라 높이 (초점 위, m)
+	float MinFOV = 2.0f;     // 돌리 줌이 시작하는 FOV (도). 작을수록 직교에 가깝다
+	float ViewportAspect = 0.0f;  // 실제 화면 비율 (GameViewportClient가 채운다. 0이면 POV 값)
+};
+
 UCLASS()
 class APlayerCameraManager : public AActor
 {
@@ -86,6 +106,10 @@ public:
 	void InitializeFor(APlayerController* PC);
 	void CheckViewTarget(FViewTarget& VT);
 	void ApplyCameraModifiers(float DeltaTime, FMinimalViewInfo& InOutPOV);
+
+	// [GameJam3 B] 진화 2D 단계 탑뷰 (FTopDownViewSettings 참고). Lua SetTopDownView로 바꾼다
+	FTopDownViewSettings TopDownView;
+	void ApplyTopDownView(FMinimalViewInfo& InOutPOV);
 
 	APlayerController* GetOwningPlayerController() const { return PlayerControllerOwner; }
 

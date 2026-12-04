@@ -668,6 +668,42 @@ void UAssetManager::RegisterAsset(const FString& Key, URenderAsset* Asset)
 	AssetMap[MakeLookupKey(Key)] = Asset;
 }
 
+// 8비트 RGBA/BGRA 이미지의 평균색. 최대 약 64x64 지점만 훑는다 (큰 텍스처도 빠르게)
+static void ComputeAverageColor(const FImageData& Data, UTexture2D& Texture)
+{
+	const bool bRGBA = Data.Format == DXGI_FORMAT_R8G8B8A8_UNORM || Data.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	const bool bBGRA = Data.Format == DXGI_FORMAT_B8G8R8A8_UNORM || Data.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+	if ((!bRGBA && !bBGRA) || Data.BytesPerPixel != 4 || Data.Width == 0 || Data.Height == 0)
+		return;
+	const uint32 StepX = std::max(1u, Data.Width / 64);
+	const uint32 StepY = std::max(1u, Data.Height / 64);
+	const size_t Pitch = Data.GetRowPitch();
+	const size_t Size = static_cast<size_t>(Data.Pixels.Num());
+	const uint8* Pixels = Data.Pixels.GetData();
+	double R = 0, G = 0, B = 0, A = 0, Count = 0;
+	for (uint32 Y = 0; Y < Data.Height; Y += StepY)
+	{
+		for (uint32 X = 0; X < Data.Width; X += StepX)
+		{
+			const size_t Offset = Y * Pitch + static_cast<size_t>(X) * 4;
+			if (Offset + 3 >= Size)
+				continue;
+			const uint8* P = Pixels + Offset;
+			const double Alpha = P[3] / 255.0;
+			R += (bRGBA ? P[0] : P[2]) / 255.0 * Alpha;
+			G += P[1] / 255.0 * Alpha;
+			B += (bRGBA ? P[2] : P[0]) / 255.0 * Alpha;
+			A += Alpha;
+			Count += 1;
+		}
+	}
+	if (A <= 0.0 || Count <= 0.0)
+		return;
+	Texture.AverageColor = FVector4(static_cast<float>(R / A), static_cast<float>(G / A), static_cast<float>(B / A),
+		static_cast<float>(A / Count));
+	Texture.bHasAverageColor = true;
+}
+
 UTexture2D* UAssetManager::LoadTexture(const FString& InPath, bool GenerateMips) {
 	const FString Key = MakeLookupKey(InPath);
 	if (URenderAsset** Found{ AssetMap.Find(Key) }) {
@@ -706,12 +742,13 @@ UTexture2D* UAssetManager::LoadTexture(const FString& InPath, bool GenerateMips)
 
 	UTexture2D* Asset{ NewObject<UTexture2D>() };
 	Asset->SetResource(std::move(Resource));
+	ComputeAverageColor(Data, *Asset);
 	RegisterAsset(InPath, Asset);
 
 	return Asset;
 }
 
-UFont* UAssetManager::LoadFontAtlas(const FString& JsonPath, const FString& AtlasTexturePath)
+UFont*UAssetManager::LoadFontAtlas(const FString& JsonPath, const FString& AtlasTexturePath)
 {
 	UFont* Font = NewObject<UFont>();
 

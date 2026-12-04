@@ -20,6 +20,8 @@
 #include "UI/TextBlock.h"
 #include "Asset/AssetManager.h"
 #include "Engine/Classes/Sound/SoundWave.h"
+#include "Engine/Engine.h"
+#include "Audio/AudioDevice.h"
 
 // 바인딩 코어: 공용 헬퍼, Audio/Gameplay/Widget/Coroutine 등록, 진입점.
 // 도메인별 바인딩은 LuaBindingsActor.cpp / LuaBindingsInput.cpp / LuaBindingsAnimation.cpp에 있다.
@@ -79,6 +81,29 @@ namespace LuaBindingsDetail
 				if (USoundWave* Sound = UAssetManager::Get().LoadSound(Path))
 					UGameplayStatics::PlaySoundAtLocation(WorldFromEnv(ThisEnv, "PlaySoundAtLocation"), Sound,
 						Location, Volume.value_or(1.0f), Pitch.value_or(1.0f));
+			});
+
+		// [GameJam3 B] 진화 음소거 게이트 (FAudioDevice::SetEvoAudioGate). 이 월드의 소리 볼륨에 Gain(0~1)을 곱한다.
+		// 소리는 계속 재생되므로 Gain을 올리면 BGM이 그 자리에서 들린다
+		Lua.set_function("SetAudioGate", [](sol::this_environment ThisEnv, float Gain)
+			{
+				UWorld* World = WorldFromEnv(ThisEnv, "SetAudioGate");
+				if (FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr)
+					Device->SetEvoAudioGate(World, std::clamp(std::isfinite(Gain) ? Gain : 1.0f, 0.0f, 1.0f));
+			});
+		Lua.set_function("GetAudioGate", [](sol::this_environment ThisEnv)
+			{
+				UWorld* World = WorldFromEnv(ThisEnv, "GetAudioGate");
+				FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr;
+				return Device ? Device->GetEvoAudioGateGain(World) : 1.0f;
+			});
+		// 음소거 중에도 들리는 사운드 (보스 3 예외). 경로는 PlaySound2D와 같다
+		Lua.set_function("SetSoundAllowed", [](const FString& Path, sol::optional<bool> bAllowed)
+			{
+				FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr;
+				USoundWave* Sound = UAssetManager::Get().LoadSound(Path);
+				if (!Sound) throw sol::error("SetSoundAllowed: sound not found: " + Path);
+				if (Device) Device->SetEvoAudioAllowed(Sound, bAllowed.value_or(true));
 			});
 	}
 

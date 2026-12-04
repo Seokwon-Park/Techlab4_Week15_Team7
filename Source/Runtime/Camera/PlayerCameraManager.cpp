@@ -163,6 +163,9 @@ void APlayerCameraManager::UpdateCamera(float DeltaTime)
 			NewPOV = ViewTarget.POV;
 		}
 	}
+	// 진화 2D 단계 탑뷰 (흔들림 같은 효과는 그 위에 얹힌다)
+	ApplyTopDownView(NewPOV);
+
 	//효과
 	ApplyCameraModifiers(DeltaTime, NewPOV);
 	
@@ -223,6 +226,70 @@ void APlayerCameraManager::StopAllCameraShakes(bool bImmediately)
 	auto* Modifier = static_cast<UCameraModifier_CameraShake*>(
 		FindCameraModifierByClass(UCameraModifier_CameraShake::StaticClass()));
 	if (Modifier) Modifier->RemoveAllCameraShakes(bImmediately);
+}
+
+void APlayerCameraManager::ApplyTopDownView(FMinimalViewInfo& POV)
+{
+	FTopDownViewSettings& S = TopDownView;
+	const float Mix = std::isfinite(S.Mix) ? std::clamp(S.Mix, 0.0f, 1.0f) : 0.0f;
+	if (Mix <= 0.0f)
+		return;
+
+	const FVector RealForward = POV.Rotation.Quaternion().GetForwardVector();
+
+	// 초점
+	FVector Focus = POV.Location + RealForward * 10.0f;
+	if (S.FocusActor && IsActorAlive(S.FocusActor, S.FocusActorUUID))
+		Focus = S.FocusActor->GetActorLocation();
+	else if (S.bHasFocusLocation)
+		Focus = S.FocusLocation;
+	else if (PlayerControllerOwner && PlayerControllerOwner->GetPawn())
+		Focus = PlayerControllerOwner->GetPawn()->GetActorLocation();
+	if (S.FocusActor && !IsActorAlive(S.FocusActor, S.FocusActorUUID))
+		S.FocusActor = nullptr;
+
+	const float Yaw = S.bHasYaw ? S.Yaw : POV.Rotation.Yaw;
+	// 이 엔진은 pitch +가 아래를 본다 (FRotator::LookDirection: Pitch = atan2(-Z, 수평))
+	const FRotator TopRotation(90.0f, Yaw, 0.0f);
+	const float Aspect = S.ViewportAspect > 0.01f ? S.ViewportAspect
+		: (POV.AspectRatio > 0.01f ? POV.AspectRatio : 16.0f / 9.0f);
+	const float Width = std::max(S.Width, 0.1f);
+
+	if (Mix >= 1.0f)
+	{
+		POV.Location = Focus + FVector(0.0f, 0.0f, std::max(S.Height, 1.0f));
+		POV.Rotation = TopRotation;
+		POV.bIsOrthogonal = true;
+		POV.OrthoWidth = Width;
+		return;
+	}
+
+	// 돌리 줌: T 0 = 탑뷰(좁은 FOV, 멀리), 1 = 원래 카메라
+	const float T = 1.0f - Mix;
+	const float RealFOV = std::clamp(POV.FOV, 1.0f, 179.0f);
+	const float MinFOV = std::clamp(S.MinFOV, 0.5f, RealFOV);
+	const auto WidthAt = [Aspect](float Distance, float FOVDeg)
+	{ return 2.0f * Distance * std::tan(FMath::DegreesToRadians(FOVDeg) * 0.5f) * Aspect; };
+
+	// 원래 카메라가 초점 거리에서 보는 지점과 그 폭
+	const float RealDist = std::max((Focus - POV.Location).Length(), 1.0f);
+	const FVector RealPivot = POV.Location + RealForward * RealDist;
+	const float RealWidth = WidthAt(RealDist, RealFOV);
+
+	// FOV는 지수로 (좁은 쪽에서 천천히 벌어지게), 화면 폭과 기준점·방향은 선형으로
+	const float FOV = MinFOV * std::pow(RealFOV / MinFOV, T);
+	const float ViewWidth = Width + (RealWidth - Width) * T;
+	const FRotator Rotation = FMath::LerpRotator(TopRotation, POV.Rotation, T);
+	const FVector Pivot = Focus + (RealPivot - Focus) * T;
+	const float Distance = ViewWidth / (2.0f * std::tan(FMath::DegreesToRadians(FOV) * 0.5f) * Aspect);
+
+	POV.Location = Pivot - Rotation.Quaternion().GetForwardVector() * Distance;
+	POV.Rotation = Rotation;
+	POV.FOV = FOV;
+	POV.bIsOrthogonal = false;
+	// 멀리서 볼 때 깊이 정밀도가 모자라 깜빡이지 않게 near를 앞으로 당긴다 (끝에서는 원래 값)
+	POV.NearClip = std::max(POV.NearClip, (Distance - RealDist) * 0.5f);
+	POV.FarClip = std::max(POV.FarClip, Distance * 2.0f);
 }
 
 bool APlayerCameraManager::IsActorAlive(AActor* Actor, uint32 UUID) const
