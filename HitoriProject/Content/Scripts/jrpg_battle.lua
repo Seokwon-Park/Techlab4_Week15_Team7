@@ -93,7 +93,8 @@ end
 
 local function Emit(eventName, payload)
     for _, fn in ipairs(Listeners) do
-        pcall(fn, eventName, payload)
+        local ok, err = pcall(fn, eventName, payload)
+        if not ok then print("[JRPG] 이벤트 처리 실패: " .. eventName .. " / " .. tostring(err)) end
     end
 end
 
@@ -152,7 +153,7 @@ local DEFAULT_PATTERNS = {
         {
             id = "tut_combo2",
             name = "훈련 2연타",
-            targetType = "SINGLE",
+            targetRule = "random",
             warnLeadMs = 600,
             hits = {
                 { timeMs = 950,  cells = "VERTICAL",   dmgMult = 0.85, telegraph = { "grid", "anim" }, element = "none" },
@@ -164,7 +165,7 @@ local DEFAULT_PATTERNS = {
         {
             id = "goblin_slash2",
             name = "척후 2연 베기",
-            targetType = "SINGLE",
+            targetRule = "random",
             warnLeadMs = 550,
             hits = {
                 { timeMs = 850,  cells = "VERTICAL",   dmgMult = 0.75, telegraph = { "grid", "anim" }, element = "none" },
@@ -174,7 +175,7 @@ local DEFAULT_PATTERNS = {
         {
             id = "goblin_flurry3",
             name = "난도질 3연타",
-            targetType = "SINGLE",
+            targetRule = "random",
             warnLeadMs = 520,
             hits = {
                 { timeMs = 800,  cells = "SINGLE",     dmgMult = 0.55, telegraph = { "grid", "anim" }, element = "none" },
@@ -187,7 +188,7 @@ local DEFAULT_PATTERNS = {
         {
             id = "knight_cleave2",
             name = "수문장 강타 2연",
-            targetType = "SINGLE",
+            targetRule = "random",
             warnLeadMs = 550,
             hits = {
                 { timeMs = 900,  cells = "HORIZONTAL", dmgMult = 0.90, telegraph = { "grid", "anim" }, element = "none" },
@@ -197,7 +198,7 @@ local DEFAULT_PATTERNS = {
         {
             id = "knight_cross3",
             name = "십자 참격 3연타",
-            targetType = "SINGLE",
+            targetRule = "random",
             warnLeadMs = 520,
             hits = {
                 { timeMs = 850,  cells = "VERTICAL",   dmgMult = 0.70, telegraph = { "grid", "anim" }, element = "none" },
@@ -210,7 +211,7 @@ local DEFAULT_PATTERNS = {
         {
             id = "boss_abyss3",
             name = "심연의 3연참",
-            targetType = "SINGLE",
+            targetRule = "random",
             warnLeadMs = 580,
             hits = {
                 { timeMs = 900,  cells = "VERTICAL",   dmgMult = 0.75, telegraph = { "grid", "audio", "feint" }, element = "none" },
@@ -222,7 +223,7 @@ local DEFAULT_PATTERNS = {
     boss_aoe = {
         id = "boss_meteor3",
         name = "심연 메테오 3연타 (전체)",
-        targetType = "ALL",
+        targetRule = "all_allies",
         warnLeadMs = 600,
         hits = {
             { timeMs = 900,  cells = "ALL_CELLS", dmgMult = 0.75, telegraph = { "grid", "shadow" }, element = "electric" },
@@ -261,6 +262,7 @@ local function GetSelectedEnemy()
     for idx, cand in ipairs(Battle.enemies) do
         if cand.hp > 0 then
             Battle.selectedEnemyIdx = idx
+            Emit("Battle.TargetChanged", { enemyIdx = idx })
             return cand
         end
     end
@@ -370,6 +372,40 @@ local function AddBattleAP(delta, reason)
     return nextAp - prev
 end
 
+-- 지금 걸려 있는 효과 전체를 보낸다 (걸릴 때, 라운드가 지날 때, 풀릴 때)
+local function EmitBuffChanged()
+    local buffs = {}
+    if (Battle.softSkillTurns or 0) > 0 then
+        table.insert(buffs, { id = "soft_skill", turns = Battle.softSkillTurns })
+    end
+    if (Battle.tauntTurns or 0) > 0 and Battle.tauntSlot then
+        table.insert(buffs, { id = "taunt", turns = Battle.tauntTurns, slotIdx = Battle.tauntSlot })
+    end
+    if Battle.paladinBuff then
+        table.insert(buffs, { id = "paladin", turns = Battle.paladinBuff.turns, slotIdx = Battle.paladinBuff.slot })
+    end
+    if (Battle.enemyBlindTurns or 0) > 0 then
+        table.insert(buffs, { id = "enemy_blind", turns = Battle.enemyBlindTurns })
+    end
+    Emit("Battle.BuffChanged", { buffs = buffs })
+end
+
+local function EmitBattleEnded(outcome)
+    local base = Battle.statBase or {}
+    Emit("Battle.Ended", {
+        outcome = outcome,
+        encounterId = Battle.encounterId,
+        isBoss = Battle.isBoss,
+        unlockEvo = (outcome == "VICTORY") and Battle.unlockEvo or nil,
+        stats = {
+            rounds = Battle.round,
+            parry = (Run.parryCount or 0) - (base.parry or 0),
+            dodge = (Run.dodgeCount or 0) - (base.dodge or 0),
+            damageTaken = (Run.totalDamageTaken or 0) - (base.damageTaken or 0),
+        },
+    })
+end
+
 -- jrpg_ui.lua 하위 호환용 아군 슬롯 정렬
 local function GetSortedTurnSlots()
     local slots = { 1, 2, 3 }
@@ -420,7 +456,9 @@ end
 -- 다수 적 인스턴스 생성 (EnemyData.ENCOUNTER_DB가 있으면 우선 사용, 없으면 ENEMY_DB 기반 매핑)
 local function MakeEnemyInstance(idx, tmpl, overrideName, overrideHpMult, overrideSpd, pos, actor)
     local maxHp = math.max(10, math.floor((tmpl.maxHp or 120) * (overrideHpMult or 1.0) + 0.5))
-    local patterns = tmpl.patterns or DEFAULT_PATTERNS[tmpl.id] or DEFAULT_PATTERNS.goblin
+    local hasOwnPatterns = tmpl.patterns ~= nil and #tmpl.patterns > 0
+    local patterns = hasOwnPatterns and tmpl.patterns or DEFAULT_PATTERNS[tmpl.id] or DEFAULT_PATTERNS.goblin
+    local isBoss = tmpl.isBoss or tmpl.kind == "boss" or tmpl.kind == "final_boss"
     return {
         idx       = idx,
         id        = tmpl.id or "goblin",
@@ -430,12 +468,18 @@ local function MakeEnemyInstance(idx, tmpl, overrideName, overrideHpMult, overri
         atk       = tmpl.atk or 18,
         spd       = overrideSpd or tmpl.spd or DEFAULT_ENEMY_SPD[tmpl.id] or 11,
         scale         = tmpl.scale or 1.0,
-        isBoss        = tmpl.isBoss or false,
+        isBoss        = isBoss,
+        -- 프로토타입 보스의 2페이즈와 전체 메테오는 자기 패턴이 없는 보스에게만 쓴다
+        usesPrototypePhase = isBoss and not hasOwnPatterns,
+        -- kind가 없는 프로토타입 보스는 최종 보스로 본다
+        isFinalBoss = tmpl.kind == "final_boss" or (isBoss and tmpl.kind == nil),
+        unlockFeature = tmpl.unlockFeature,
         bossException = tmpl.bossException,
         actorName     = tmpl.actorName,
         acted     = false,
         patternIdx = 0,
         patterns  = patterns,
+        patternSelect = tmpl.patternSelect or "cycle",
         basePos   = pos or BattleEnemyBasePos,
         actor     = actor,
     }
@@ -443,12 +487,18 @@ end
 
 local function BuildEncounterEnemies(encounterId)
     local specs = {}
-    if EnemyData.ENCOUNTER_DB and EnemyData.ENCOUNTER_DB[encounterId] then
-        for _, eid in ipairs(EnemyData.ENCOUNTER_DB[encounterId]) do
-            local t = EnemyData.ENEMY_DB[eid] or EnemyData.ENEMY_DB.goblin
-            table.insert(specs, { tmpl = t })
+    local encounter = EnemyData.ENCOUNTER_DB and EnemyData.ENCOUNTER_DB[encounterId]
+    if encounter then
+        for _, eid in ipairs(encounter.enemies or {}) do
+            local t = EnemyData.ENEMY_DB[eid]
+            if t then
+                table.insert(specs, { tmpl = t })
+            else
+                print(string.format("[JRPG] 조우 '%s'의 적 '%s'가 ENEMY_DB에 없습니다", encounterId, tostring(eid)))
+            end
         end
-    else
+    end
+    if #specs == 0 then
         local base = EnemyData.ENEMY_DB[encounterId] or EnemyData.ENEMY_DB.goblin
         if encounterId == "goblin" then
             table.insert(specs, { tmpl = base, name = "정글 고블린 A", hpMult = 0.65, spd = 13 })
@@ -472,6 +522,41 @@ local function BuildEncounterEnemies(encounterId)
         table.insert(list, e)
     end
     return list
+end
+
+-- 패턴 선택: "cycle"(순서대로, 기본) | "random" | "hp_phase"(HP 비율이 hpMin 초과 hpMax 이하인 패턴만 순서대로)
+local function PickPattern(e)
+    local list = e.patterns
+    if e.patternSelect == "random" then
+        return list[math.random(1, #list)]
+    end
+    if e.patternSelect == "hp_phase" then
+        local ratio = e.hp / math.max(1, e.maxHp)
+        local usable = {}
+        for _, p in ipairs(list) do
+            if ratio > (p.hpMin or 0.0) and ratio <= (p.hpMax or 1.0) then table.insert(usable, p) end
+        end
+        if #usable > 0 then list = usable end
+    end
+    e.patternIdx = ((e.patternIdx or 0) % #list) + 1
+    return list[e.patternIdx]
+end
+
+-- 대상 규칙: "random"(기본) | "lowest_hp" | "all_allies". 도발은 파티 전체 공격에만 듣지 않는다.
+local function PickTargetSlots(pattern, alive)
+    if pattern.targetRule == "all_allies" then return alive end
+    if Battle.tauntTurns and Battle.tauntTurns > 0 and Battle.tauntSlot then
+        local tm = Run.party[Battle.tauntSlot]
+        if tm and tm.hp > 0 then return { Battle.tauntSlot } end
+    end
+    if pattern.targetRule == "lowest_hp" then
+        local best = alive[1]
+        for _, slot in ipairs(alive) do
+            if Run.party[slot].hp < Run.party[best].hp then best = slot end
+        end
+        return { best }
+    end
+    return { alive[math.random(1, #alive)] }
 end
 
 local function SyncEnemyActorsVisual()
@@ -753,7 +838,7 @@ function M.SelectTarget(enemyIdx)
     Battle.selectedEnemyIdx = enemyIdx
     SyncPrimaryEnemyAlias(false)
     SafePlaySound(SOUNDS.step, 0.35, 1.35)
-    Emit("Battle.TargetChanged", { enemyIdx = enemyIdx, enemy = e })
+    Emit("Battle.TargetChanged", { enemyIdx = enemyIdx })
     if Battle.subState == "PLAYER_CHOICE" then
         local camPos, camTgt = GetBattleChoiceCam(Battle.activeSlot)
         AimCamera(Actors.BattleCamera, camPos, camTgt)
@@ -803,10 +888,11 @@ BeginPlayerChoice = function(showCutIn)
         SetBattleBanner(active.display .. "의 턴", 0.85)
     end
     Emit("Battle.TurnStarted", {
-        round = Battle.round,
         side = "ALLY",
-        slot = Battle.activeSlot,
-        actor = active,
+        slotIdx = Battle.activeSlot,
+        actorId = active and active.id,
+        turnQueue = Battle.turnQueue,
+        round = Battle.round,
     })
     RefreshBattleUI()
 end
@@ -843,10 +929,11 @@ AdvanceTurn = function()
                 PositionBattleTurnMarker(true, false)
                 SetBattleBanner("⚔ 적의 턴 :  " .. e.name .. " ⚔", 0.75)
                 Emit("Battle.TurnStarted", {
-                    round = Battle.round,
                     side = "ENEMY",
-                    enemyIdx = entry.enemyIdx,
-                    enemy = e,
+                    slotIdx = entry.enemyIdx,
+                    actorId = e.id,
+                    turnQueue = q,
+                    round = Battle.round,
                 })
                 RefreshBattleUI()
                 return
@@ -861,6 +948,8 @@ end
 
 StartNewRound = function()
     Battle.round = (Battle.round or 1) + 1
+    local hadBuff = (Battle.softSkillTurns or 0) > 0 or (Battle.tauntTurns or 0) > 0
+        or Battle.paladinBuff ~= nil or (Battle.enemyBlindTurns or 0) > 0
     if Battle.softSkillTurns and Battle.softSkillTurns > 0 then
         Battle.softSkillTurns = Battle.softSkillTurns - 1
     end
@@ -882,6 +971,7 @@ StartNewRound = function()
     if Battle.enemyBlindTurns and Battle.enemyBlindTurns > 0 then
         Battle.enemyBlindTurns = Battle.enemyBlindTurns - 1
     end
+    if hadBuff then EmitBuffChanged() end
 
     for i = 1, 3 do
         local m = Run.party[i]
@@ -984,11 +1074,11 @@ local function ApplyDamageToEnemy(enemy, dmg, sourceLabel)
     enemy.hp = math.max(0, enemy.hp - dealt)
     Emit("Battle.DamageApplied", {
         side = "ENEMY",
-        enemyIdx = enemy.idx,
-        damage = dealt,
-        hp = enemy.hp,
-        maxHp = enemy.maxHp,
-        source = sourceLabel or "ATTACK",
+        slotIdx = enemy.idx,
+        amount = dealt,
+        isHeal = false,
+        isCounter = (sourceLabel == "PARRY_COUNTER"),
+        isDead = (enemy.hp <= 0),
     })
     if enemy.hp <= 0 then
         SetBattleAnim(GetEnemyActor(enemy), "IsDead", true)
@@ -1013,22 +1103,21 @@ CheckPostDamageFlow = function(allowSummonFollowup)
         for i = 1, 3 do
             if Run.party[i].hp > 0 then SetBattleAnim(GetSlotActor(i), "IsVictory", true) end
         end
-        local primary = Battle.enemies and Battle.enemies[1]
-        local isBoss = primary and primary.isBoss or false
+        local isBoss = Battle.isBoss
         SafePlayVFX(Actors.BattleVFX_Enemy, BattleEnemyBasePos + FVector(0, 0, 1.6), 2.5)
         StartCameraShake(isBoss and 1.2 or 0.45)
         SafePlaySound(SOUNDS.heavy, 0.8, 1.1)
         Battle.log1 = "모든 적을 물리쳤다!! VICTORY!!"
-        Battle.log2 = isBoss and "최종 보스 격파! 원정대 전원 완전 회복!" or "전투 승리! 쓰러진 동료가 HP 1로 복귀합니다."
-        SetBattleBanner(isBoss and "🏆 FINAL BOSS DEFEATED!! 🏆" or "✨ VICTORY!! ✨", 1.7)
-        Emit("Battle.Ended", { result = "VICTORY", encounterId = Battle.encounterId, round = Battle.round })
+        Battle.log2 = isBoss and "보스 격파! 원정대 전원 완전 회복!" or "전투 승리! 쓰러진 동료가 HP 1로 복귀합니다."
+        SetBattleBanner(Battle.isFinalBoss and "🏆 FINAL BOSS DEFEATED!! 🏆" or "✨ VICTORY!! ✨", 1.7)
+        EmitBattleEnded("VICTORY")
         RefreshBattleUI()
         return
     end
 
     -- 보스 페이즈 2 전환 체크
     for _, e in ipairs(Battle.enemies or {}) do
-        if e.isBoss and e.hp > 0 and Battle.bossPhase == 1 and e.hp <= math.floor(e.maxHp * 0.5) then
+        if e.usesPrototypePhase and e.hp > 0 and Battle.bossPhase == 1 and e.hp <= math.floor(e.maxHp * 0.5) then
             Battle.bossPhase = 2
             Battle.subState = "BOSS_PHASE2"
             Battle.stateTimer = 1.65
@@ -1131,7 +1220,16 @@ local function ExecutePartyHealSkill(active, mult, skillTitle)
     for i = 1, 3 do
         local m = Run.party[i]
         if m and m.hp > 0 then
+            local before = m.hp
             m.hp = math.min(m.maxHp, m.hp + math.floor(m.maxHp * (mult or 0.45)))
+            Emit("Battle.DamageApplied", {
+                side = "ALLY",
+                slotIdx = i,
+                amount = m.hp - before,
+                isHeal = true,
+                isCounter = false,
+                isDead = false,
+            })
             SafePlayVFX(Actors.BattleVFX_Hero, SLOT_POSITIONS[i] + FVector(0, 0, 1.4), 1.6)
         end
     end
@@ -1238,7 +1336,7 @@ local function ConfirmPaladinBuffTarget(targetSlot)
     Battle.log1 = string.format("⚜ [%s] 강화 → [%s]! (2라운드: %s)", active.name, target.name, effStr)
     Battle.log2 = string.format("현재 진화 단계: %d | 공용 AP %d/%d", evo, Battle.ap or 0, Battle.maxAp or 5)
     SetBattleBanner(string.format("⚜ %s 강화! (%s)", target.name, effStr), 1.3)
-    Emit("Battle.BuffChanged", { paladinBuff = Battle.paladinBuff, enemyBlindTurns = Battle.enemyBlindTurns })
+    EmitBuffChanged()
     RefreshBattleUI()
     Battle.subState = "POST_SUPPORT"
     Battle.stateTimer = 0.90
@@ -1267,9 +1365,7 @@ function M.TriggerCommand(cmd)
         Battle.pendingAction = "ATTACK"
         Battle.subState = "TIMING_INPUT"
         Battle.timingPos = 0.05
-        Battle.timingDir = 1
         Battle.timingSpeed = ((targetEnemy and targetEnemy.isBoss) and 1.35 or 1.15) * (hasSoftSkill and 0.86 or 1.0)
-        Battle.timingElapsed = 0.0
         S.InputLock = 0.16
         SetChildVisible(W.Battle, "CommandPanel", false)
         SetChildVisible(W.Battle, "TimingPanel", true)
@@ -1334,7 +1430,7 @@ function M.TriggerCommand(cmd)
             Battle.log1 = string.format("🛡 [%s] %s!! 2라운드 동안 모든 적의 공격을 집중!", active.name, active.skillName)
             Battle.log2 = "회피 판정 창 ×1.5 적용! (공용 AP " .. tostring(Battle.ap) .. "/" .. tostring(Battle.maxAp) .. ")"
             SetBattleBanner("🛡 성민 · L을 가져가~!! (2라운드 도발)", 1.25)
-            Emit("Battle.BuffChanged", { tauntSlot = Battle.tauntSlot, tauntTurns = Battle.tauntTurns })
+            EmitBuffChanged()
             RefreshBattleUI()
             Battle.subState = "POST_SUPPORT"
             Battle.stateTimer = 0.80
@@ -1357,7 +1453,7 @@ function M.TriggerCommand(cmd)
             Battle.log1 = string.format("✨ [%s] 소프트 스킬 발동!! 2라운드 동안 팀 전체 판정 창 ×1.3!", active.name)
             Battle.log2 = "공격·회피·쳐내기 타이밍이 크게 완화됩니다!"
             SetBattleBanner("✨ 소프트 스킬 발동! 2라운드 판정 창 ×1.3!! ✨", 1.35)
-            Emit("Battle.BuffChanged", { softSkillTurns = Battle.softSkillTurns })
+            EmitBuffChanged()
             RefreshBattleUI()
             Battle.subState = "POST_SUPPORT"
             Battle.stateTimer = 0.85
@@ -1434,9 +1530,7 @@ function M.TriggerCommand(cmd)
             Battle.pendingAction = "BERSERK_COMBO"
             Battle.subState = "TIMING_INPUT"
             Battle.timingPos = 0.05
-            Battle.timingDir = 1
             Battle.timingSpeed = ((targetEnemy and targetEnemy.isBoss) and 1.35 or 1.15) * (hasSoftSkill and 0.86 or 1.0)
-            Battle.timingElapsed = 0.0
             S.InputLock = 0.16
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "TimingPanel", true)
@@ -1477,15 +1571,26 @@ local function StartBerserkRhythm(firstHitDmg)
         string.format("누적 피해: %d  |  추가 타격: 0 / %d (놓치면 즉시 종료)", Battle.rhythmTotalDmg, Battle.rhythmMaxHits))
 end
 
-local function ConfirmTimingInput()
+-- 바늘은 바를 한 번만 지나간다 (기획서 5.3). 끝에 닿으면 true
+local function AdvanceTimingNeedle(dt)
+    Battle.timingPos = math.min(0.98, Battle.timingPos + Battle.timingSpeed * dt)
+    SetChildSlider(W.Battle, "TimingSlider", Battle.timingPos)
+    return Battle.timingPos >= 0.98
+end
+
+-- 음수 = 빠름, 양수 = 늦음
+local function GetTimingOffsetMs()
+    return (Battle.timingPos - 0.5) / math.max(0.2, Battle.timingSpeed or 1.15) * 1000.0
+end
+
+-- timedOut: 바늘이 끝까지 갈 때까지 누르지 않음 -> 위치와 상관없이 MISS
+local function ConfirmTimingInput(timedOut)
     if S.State ~= "BATTLE" or Battle.subState ~= "TIMING_INPUT" then return end
-    local dist = math.abs(Battle.timingPos - 0.5)
     local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
     local multWin = hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
-    local speed = math.max(0.2, Battle.timingSpeed or 1.15)
-    local offsetMs = (dist / speed) * 1000.0
+    local offsetMs = GetTimingOffsetMs()
 
-    local grade, mult, baseApGain = Judge.JudgeAttackOffset(offsetMs, multWin)
+    local grade, mult, baseApGain = Judge.JudgeAttackOffset(timedOut and math.huge or offsetMs, multWin, JUDGE_CFG)
     local isBasicAttack = (Battle.pendingAction == "ATTACK")
     local apGain = 0
     if grade == "PERFECT" then
@@ -1508,12 +1613,13 @@ local function ConfirmTimingInput()
     end
 
     Emit("Battle.AttackJudge", {
-        slot = Battle.activeSlot,
+        slotIdx = Battle.activeSlot,
+        enemyIdx = Battle.selectedEnemyIdx,
         action = Battle.pendingAction,
         grade = grade,
         mult = mult,
         apGain = apGain,
-        offsetMs = offsetMs,
+        offsetMs = (not timedOut) and offsetMs or nil,
     })
 
     -- 6.2 광폭 연타: 첫 타 즉시 적중 후 0.4초 박자 리듬 연타로 진입!
@@ -1554,8 +1660,8 @@ local function ConfirmSnipeAim(timedOut)
     local allowedHalfMs = BattleClock.ClampHalfWindowMs(
         (tier.halfMs or 120.0) * (hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0)
     )
-    local speed = math.max(0.2, Battle.timingSpeed or 1.15)
-    local offsetMs = (math.abs(Battle.timingPos - 0.5) / speed) * 1000.0
+    local signedMs = GetTimingOffsetMs()
+    local offsetMs = math.abs(signedMs)
 
     SetChildVisible(W.Battle, "TimingPanel", false)
     SetChildVisible(W.Battle, "ChargeBar", false)
@@ -1567,16 +1673,16 @@ local function ConfirmSnipeAim(timedOut)
         local mult = tier.mult or 2.0
         SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoShoot", true)
         Emit("Battle.AttackJudge", {
-            slot = Battle.activeSlot, action = "SNIPE", grade = "PERFECT",
-            mult = mult, apGain = 0, offsetMs = offsetMs,
+            slotIdx = Battle.activeSlot, enemyIdx = Battle.selectedEnemyIdx, action = "SNIPE", grade = "PERFECT",
+            mult = mult, apGain = 0, offsetMs = signedMs,
         })
         ExecutePlayerDamage(mult, string.format("🎯 정밀사격 명중!! (x%.1f · 오차 %.0fms)", mult, offsetMs), effAtk, true)
     else
         active.acted = true
         SafePlaySound(SOUNDS.step, 0.55, 0.7)
         Emit("Battle.AttackJudge", {
-            slot = Battle.activeSlot, action = "SNIPE", grade = "MISS",
-            mult = 0.0, apGain = 0, offsetMs = offsetMs,
+            slotIdx = Battle.activeSlot, enemyIdx = Battle.selectedEnemyIdx, action = "SNIPE", grade = "MISS",
+            mult = 0.0, apGain = 0, offsetMs = (not timedOut) and signedMs or nil,
         })
         Battle.log1 = string.format("🏹 [%s] 정밀사격 빗나감!! (허용 ±%.0fms / 오차 %.0fms → 0 DMG)",
             active.name, allowedHalfMs, offsetMs)
@@ -1641,17 +1747,6 @@ local function ConfirmBerserkBeatInput()
         SetBattleBanner(string.format("🔥 광폭 연타 종료 (추가 %d타 · %d DMG)", Battle.rhythmExtraHits, Battle.rhythmTotalDmg), 1.0)
         RefreshBattleUI()
         CheckPostDamageFlow(false)
-    end
-end
-
-function M.HandleTimingClick()
-    if S.State ~= "BATTLE" or S.InputLock > 0 then return end
-    if Battle.subState == "TIMING_INPUT" then
-        ConfirmTimingInput()
-    elseif Battle.subState == "BERSERK_RHYTHM" then
-        ConfirmBerserkBeatInput()
-    elseif Battle.subState == "SNIPE_AIM" then
-        ConfirmSnipeAim(false)
     end
 end
 
@@ -1768,11 +1863,11 @@ local function ApplyDefenseJudgeEvent(payload)
                 SafePlayVFX(Actors.BattleVFX_Hero, SLOT_POSITIONS[slot] + FVector(0, 0, 1.3), 1.5)
                 Emit("Battle.DamageApplied", {
                     side = "ALLY",
-                    slot = slot,
-                    damage = dmg,
-                    hp = m.hp,
-                    maxHp = m.maxHp,
-                    source = "ENEMY_HIT",
+                    slotIdx = slot,
+                    amount = dmg,
+                    isHeal = false,
+                    isCounter = false,
+                    isDead = (m.hp <= 0),
                 })
             end
         end
@@ -1806,7 +1901,7 @@ BeginEnemyTurn = function(enemyIdx)
     PositionBattleTurnMarker(true, false)
 
     -- 보스 페이즈 2 짝수 라운드 예고(차지)
-    if e.isBoss and Battle.bossPhase == 2 and not Battle.enemyCharged and (Battle.round % 2 == 0) then
+    if e.usesPrototypePhase and Battle.bossPhase == 2 and not Battle.enemyCharged and (Battle.round % 2 == 0) then
         Battle.subState = "ENEMY_CHARGE"
         Battle.stateTimer = 1.05
         Battle.enemyCharged = true
@@ -1829,27 +1924,15 @@ BeginEnemyTurn = function(enemyIdx)
 
     -- 패턴 선택
     local pattern
-    if e.isBoss and Battle.enemyCharged then
+    if e.usesPrototypePhase and Battle.enemyCharged then
         Battle.enemyCharged = false
         pattern = DEFAULT_PATTERNS.boss_aoe
     else
-        local list = e.patterns or DEFAULT_PATTERNS.goblin
-        e.patternIdx = ((e.patternIdx or 0) % #list) + 1
-        pattern = list[e.patternIdx]
+        pattern = PickPattern(e)
     end
 
-    local isAoe = (pattern.targetType == "ALL")
-    local targetSlots
-    if isAoe then
-        targetSlots = alive
-    else
-        local tSlot = alive[math.random(1, #alive)] or alive[1]
-        if Battle.tauntTurns and Battle.tauntTurns > 0 and Battle.tauntSlot then
-            local tm = Run.party[Battle.tauntSlot]
-            if tm and tm.hp > 0 then tSlot = Battle.tauntSlot end
-        end
-        targetSlots = { tSlot }
-    end
+    local isAoe = (pattern.targetRule == "all_allies")
+    local targetSlots = PickTargetSlots(pattern, alive)
 
     local primaryHero = Run.party[targetSlots[1]]
     local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
@@ -1861,7 +1944,7 @@ BeginEnemyTurn = function(enemyIdx)
     local allowVertical = S.HasEvoFeature("3d")
 
     local atkVal = e.atk
-    if e.isBoss and Battle.bossPhase == 2 then
+    if e.usesPrototypePhase and Battle.bossPhase == 2 then
         atkVal = math.floor(atkVal * 1.20)
     end
 
@@ -1880,6 +1963,7 @@ BeginEnemyTurn = function(enemyIdx)
         dodgeMult     = dodgeMult,
         parryMult     = parryMult,
         counterAtk    = primaryHero and GetHeroEffectiveAtk(primaryHero) or 20,
+        config        = JUDGE_CFG,
         emit          = function(evName, payload)
             Emit(evName, payload)
             if evName == "Battle.DodgeWarn" then
@@ -1955,8 +2039,8 @@ end
 local function FinishBattleVictory()
     local encounterId = Battle.encounterId or "goblin"
     local primary = Battle.enemies and Battle.enemies[1]
-    local isBoss = primary and primary.isBoss or (encounterId == "boss")
-    local tmpl = EnemyData.ENEMY_DB[encounterId]
+    local isBoss = Battle.isBoss
+    local tmpl = EnemyData.ENEMY_DB[encounterId] or primary
 
     Battle.summonTurns = 0
     SyncSummonActorVisual()
@@ -1977,6 +2061,8 @@ local function FinishBattleVictory()
         ForEachAllHeroes(function(m)
             m.hp = m.maxHp
         end)
+    end
+    if Battle.isFinalBoss then
         M.Flow.EnterEndingCutscene()
     else
         ForEachAllHeroes(function(m)
@@ -2036,7 +2122,8 @@ end
 -- ============================================================================
 function M.Start(enemyId)
     local encounterId = enemyId or "goblin"
-    local template = EnemyData.ENEMY_DB[encounterId] or EnemyData.ENEMY_DB.goblin
+    local encounter = EnemyData.ENCOUNTER_DB and EnemyData.ENCOUNTER_DB[encounterId]
+    local template = encounter or EnemyData.ENEMY_DB[encounterId] or EnemyData.ENEMY_DB.goblin
     S.State = "BATTLE"
     S.InputLock = 0.25
     Run.lastBattleId = encounterId
@@ -2063,9 +2150,25 @@ function M.Start(enemyId)
     end
 
     local enemies = BuildEncounterEnemies(encounterId)
+    local isBoss = (encounter and encounter.isBoss) or false
+    local isFinalBoss = false
+    local unlockEvo = nil
+    for _, e in ipairs(enemies) do
+        isFinalBoss = isFinalBoss or e.isFinalBoss
+        isBoss = isBoss or e.isBoss
+        unlockEvo = unlockEvo or e.unlockFeature
+    end
 
     Battle = {
         encounterId      = encounterId,
+        isBoss           = isBoss,
+        isFinalBoss      = isFinalBoss,
+        unlockEvo        = unlockEvo,
+        statBase         = {
+            parry       = Run.parryCount or 0,
+            dodge       = Run.dodgeCount or 0,
+            damageTaken = Run.totalDamageTaken or 0,
+        },
         enemies          = enemies,
         selectedEnemyIdx = 1,
         activeEnemyIdx   = nil,
@@ -2084,9 +2187,7 @@ function M.Start(enemyId)
         stateTimer       = 1.55,
         bannerTimer      = 0.0,
         timingPos        = 0.5,
-        timingDir        = 1,
         timingSpeed      = 1.2,
-        timingElapsed    = 0.0,
         softSkillTurns   = 0,
         tauntSlot        = nil,
         tauntTurns       = 0,
@@ -2116,17 +2217,15 @@ function M.Start(enemyId)
 
     Emit("Battle.Started", {
         encounterId = encounterId,
-        enemies = enemies,
-        ap = Battle.ap,
-        maxAp = Battle.maxAp,
-        turnQueue = Battle.turnQueue,
+        isBoss = isBoss,
+        enemyCount = #enemies,
     })
 
     AimCamera(Actors.BattleCamera, BattleCamIntroStartPos, BattleCamIntroStartTarget)
     SetViewTargetWithBlend(Actors.BattleCamera, 0.50, "EaseInOut", 2.0)
     StartCameraFade(0.85, 0.0, 0.50, 0.0, 0.0, 0.0, false)
-    StartCameraShake(template.isBoss and 0.45 or 0.18)
-    SafePlaySound(template.isBoss and SOUNDS.heavy or SOUNDS.hit, 0.7, template.isBoss and 0.85 or 1.0)
+    StartCameraShake(isBoss and 0.45 or 0.18)
+    SafePlaySound(isBoss and SOUNDS.heavy or SOUNDS.hit, 0.7, isBoss and 0.85 or 1.0)
 end
 
 -- ============================================================================
@@ -2212,13 +2311,17 @@ function M.Tick(dt, pressed)
             local outgoing = Battle.swapOutgoing
             local incoming = Battle.swapIncoming
             local resIdx = Battle.swapReserveIdx
+            local buffCleared = false
             if Battle.tauntSlot == slotIdx then
                 Battle.tauntSlot = nil
                 Battle.tauntTurns = 0
+                buffCleared = true
             end
             if Battle.paladinBuff and Battle.paladinBuff.slot == slotIdx then
                 Battle.paladinBuff = nil
+                buffCleared = true
             end
+            if buffCleared then EmitBuffChanged() end
             Run.party[slotIdx] = incoming
             Run.reserve[resIdx] = outgoing
             -- 기획서 5.4: 전투 중 교체는 해당 턴을 소모
@@ -2275,31 +2378,21 @@ function M.Tick(dt, pressed)
         end
 
     elseif Battle.subState == "TIMING_INPUT" then
-        Battle.timingElapsed = Battle.timingElapsed + dt
-        Battle.timingPos = Battle.timingPos + Battle.timingDir * Battle.timingSpeed * dt
-        if Battle.timingPos >= 0.98 then
-            Battle.timingPos = 0.98
-            Battle.timingDir = -1
-        elseif Battle.timingPos <= 0.02 then
-            Battle.timingPos = 0.02
-            Battle.timingDir = 1
-        end
-        SetChildSlider(W.Battle, "TimingSlider", Battle.timingPos)
+        local reachedEnd = AdvanceTimingNeedle(dt)
         if Run.debugJudgeWindow then
             local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
             local multWin = hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
-            local speed = math.max(0.2, Battle.timingSpeed or 1.15)
-            local offMs = (math.abs(Battle.timingPos - 0.5) / speed) * 1000.0
+            local offMs = GetTimingOffsetMs()
             local pHalf = BattleClock.ClampHalfWindowMs((JUDGE_CFG.attackPerfectMs or 50.0) * multWin)
             local gHalf = BattleClock.ClampHalfWindowMs((JUDGE_CFG.attackGoodMs or 120.0) * multWin)
             SetChildText(W.Battle, "TimingResult",
-                string.format("[DBG] 오차 %.0fms | PERFECT ±%.0fms | GOOD ±%.0fms", offMs, pHalf, gHalf))
+                string.format("[DBG] 오차 %+.0fms | PERFECT ±%.0fms | GOOD ±%.0fms", offMs, pHalf, gHalf))
         end
 
         if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
-            ConfirmTimingInput()
-        elseif Battle.timingElapsed >= 2.8 then
-            ConfirmTimingInput()
+            ConfirmTimingInput(false)
+        elseif reachedEnd then
+            ConfirmTimingInput(true)
         end
 
     -- 6.2 바바리안 광폭 연타: 0.4초 박자(±80ms) 최대 5회 추가 타격
@@ -2369,9 +2462,7 @@ function M.Tick(dt, pressed)
             -- 손을 뗌 -> 조준 바늘 시작!
             Battle.subState = "SNIPE_AIM"
             Battle.timingPos = 0.04
-            Battle.timingDir = 1
             Battle.timingSpeed = sCfg.sweepSpeed or 1.15
-            Battle.timingElapsed = 0.0
             S.InputLock = 0.12
             local tier = Battle.snipeTier or { halfMs = 120.0, mult = 2.0, label = "차징 없음 (x2.0)" }
             SetChildText(W.Battle, "TimingPrompt",
@@ -2383,30 +2474,20 @@ function M.Tick(dt, pressed)
 
     -- 6.3 활 딜러 정밀사격: 조준 바늘
     elseif Battle.subState == "SNIPE_AIM" then
-        Battle.timingElapsed = Battle.timingElapsed + dt
-        Battle.timingPos = Battle.timingPos + Battle.timingDir * Battle.timingSpeed * dt
-        if Battle.timingPos >= 0.98 then
-            Battle.timingPos = 0.98
-            Battle.timingDir = -1
-        elseif Battle.timingPos <= 0.02 then
-            Battle.timingPos = 0.02
-            Battle.timingDir = 1
-        end
-        SetChildSlider(W.Battle, "TimingSlider", Battle.timingPos)
+        local reachedEnd = AdvanceTimingNeedle(dt)
         if Run.debugJudgeWindow then
             local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
             local multWin = hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
-            local speed = math.max(0.2, Battle.timingSpeed or 1.15)
-            local offMs = (math.abs(Battle.timingPos - 0.5) / speed) * 1000.0
+            local offMs = GetTimingOffsetMs()
             local pHalf = BattleClock.ClampHalfWindowMs((JUDGE_CFG.attackPerfectMs or 50.0) * multWin)
             local gHalf = BattleClock.ClampHalfWindowMs((JUDGE_CFG.attackGoodMs or 120.0) * multWin)
             SetChildText(W.Battle, "TimingResult",
-                string.format("[DBG] 오차 %.0fms | PERFECT ±%.0fms | GOOD ±%.0fms", offMs, pHalf, gHalf))
+                string.format("[DBG] 오차 %+.0fms | PERFECT ±%.0fms | GOOD ±%.0fms", offMs, pHalf, gHalf))
         end
 
         if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
             ConfirmSnipeAim(false)
-        elseif Battle.timingElapsed >= 2.6 then
+        elseif reachedEnd then
             ConfirmSnipeAim(true)
         end
 
@@ -2735,7 +2816,7 @@ function M.Tick(dt, pressed)
                     Battle.log1 = "출전·대기 원정대원 전원이 쓰러지고 말았다..."
                     Battle.log2 = "체크포인트에서 다시 도전할 수 있습니다."
                     SetBattleBanner("DEFEAT...", 1.3)
-                    Emit("Battle.Ended", { result = "DEFEAT", encounterId = Battle.encounterId, round = Battle.round })
+                    EmitBattleEnded("DEFEAT")
                     RefreshBattleUI()
                 end
             else

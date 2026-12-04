@@ -269,9 +269,8 @@ local function BindButtons()
     BindButton(W.Battle, "BtnSwapReserve3", function() Battle.ConfirmReserveSwap(3) end)
     BindButton(W.Battle, "BtnSwapCancel",   function() Battle.CloseReserveSwapMenu() end)
 
-    BindButton(W.Battle, "BtnTimingHit", function()
-        Battle.HandleTimingClick()
-    end)
+    -- 타이밍 바 클릭(BtnTimingHit)은 연결하지 않는다. 버튼은 마우스를 뗄 때 불리므로,
+    -- 누르는 순간을 받는 Battle.Tick의 MouseClick과 겹쳐 두 번 입력된다.
 
     -- Help / Credits / Result / GameOver
     BindButton(W.Help, "BtnCloseHelp", function()
