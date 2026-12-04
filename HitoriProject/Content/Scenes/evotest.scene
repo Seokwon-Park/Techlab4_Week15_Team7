@@ -2319,6 +2319,490 @@
                     }
                 },
                 {
+                    "Class": "AActor",
+                    "Components": [
+                        {
+                            "Class": "USceneComponent",
+                            "Name": "DefaultSceneRoot",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": { "X": 10, "Y": -10, "Z": 4.5 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 1, "Y": 1, "Z": 1 }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "Roof",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": 0, "Y": 0, "Z": 2.35 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 3.4, "Y": 3.4, "Z": 0.3 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "WallL",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": 0, "Y": -1.5, "Z": 1.1 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 3, "Y": 0.4, "Z": 2.2 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "WallR",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": 0, "Y": 1.5, "Z": 1.1 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 3, "Y": 0.4, "Z": 2.2 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "EvoBridge_3D",
+                    "Properties": {
+                        "FolderPath": "EvoTurnOn",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": true
+                    }
+                },
+                {
+                    "Class": "AActor",
+                    "Components": [
+                        {
+                            "Class": "USceneComponent",
+                            "Name": "DefaultSceneRoot",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": { "X": 10, "Y": -10, "Z": 7 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 1, "Y": 1, "Z": 1 }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "EvoReveal_3D_Focus",
+                    "Properties": {
+                        "FolderPath": "EvoTurnOn",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": true
+                    }
+                },
+                {
+                    "Class": "ACameraActor",
+                    "Components": [
+                        {
+                            "Class": "UCameraComponent",
+                            "Name": "CameraComponent",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": { "X": 3.5, "Y": -10, "Z": 6.1 },
+                                    "Rotation": { "Pitch": 3, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 1, "Y": 1, "Z": 1 }
+                                },
+                                "bAutoActivate": true,
+                                "bExternalInputManaged": true,
+                                "bHiddenInGame": false,
+                                "bUsePawnControlRotation": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "EvoReveal_3D",
+                    "Properties": {
+                        "FolderPath": "EvoTurnOn",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": false
+                    }
+                },
+                {
+                    "Class": "AActor",
+                    "Components": [
+                        {
+                            "Class": "USceneComponent",
+                            "Name": "DefaultSceneRoot",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": { "X": -6, "Y": 6, "Z": 4.5 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 1, "Y": 1, "Z": 1 }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "FrontL",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": -2.0, "Y": 0, "Z": 1.5 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 2, "Y": 0.4, "Z": 3 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "FrontR",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": 2, "Y": 0, "Z": 1.5 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 2, "Y": 0.4, "Z": 3 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "SideL",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": -1.2, "Y": 2, "Z": 1.5 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 0.4, "Y": 4, "Z": 3 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "SideR",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": 1.2, "Y": 2, "Z": 1.5 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 0.4, "Y": 4, "Z": 3 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "Back",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": 0, "Y": 4, "Z": 1.5 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 2.8, "Y": 0.4, "Z": 3 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "Lintel",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": 0, "Y": 0, "Z": 2.75 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 2, "Y": 0.4, "Z": 0.5 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "EvoCorridor_Light",
+                    "Properties": {
+                        "FolderPath": "EvoTurnOn",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": true
+                    }
+                },
+                {
+                    "Class": "ACameraActor",
+                    "Components": [
+                        {
+                            "Class": "UCameraComponent",
+                            "Name": "CameraComponent",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": { "X": -6, "Y": -1.5, "Z": 6.2 },
+                                    "Rotation": { "Pitch": 4, "Roll": 0, "Yaw": 90 },
+                                    "Scale": { "X": 1, "Y": 1, "Z": 1 }
+                                },
+                                "bAutoActivate": true,
+                                "bExternalInputManaged": true,
+                                "bHiddenInGame": false,
+                                "bUsePawnControlRotation": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "EvoReveal_Light",
+                    "Properties": {
+                        "FolderPath": "EvoTurnOn",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": false
+                    }
+                },
+                {
+                    "Class": "AActor",
+                    "Components": [
+                        {
+                            "Class": "USceneComponent",
+                            "Name": "DefaultSceneRoot",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": { "X": 9, "Y": 1, "Z": 7 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 1, "Y": 1, "Z": 1 }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "Deck",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Cube",
+                                "Transform": {
+                                    "Location": { "X": 0, "Y": 0, "Z": 0 },
+                                    "Rotation": { "Pitch": 0, "Roll": 0, "Yaw": 0 },
+                                    "Scale": { "X": 1.4, "Y": 6, "Z": 0.2 }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "EvoBridge_ShadowOnly",
+                    "Properties": {
+                        "FolderPath": "EvoTurnOn",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": true
+                    }
+                },
+                {
+                    "Class": "ACameraActor",
+                    "Components": [
+                        {
+                            "Class": "UCameraComponent",
+                            "Name": "CameraComponent",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": { "X": 9, "Y": -7, "Z": 9.5 },
+                                    "Rotation": { "Pitch": 35, "Roll": 0, "Yaw": 90 },
+                                    "Scale": { "X": 1, "Y": 1, "Z": 1 }
+                                },
+                                "bAutoActivate": true,
+                                "bExternalInputManaged": true,
+                                "bHiddenInGame": false,
+                                "bUsePawnControlRotation": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "EvoReveal_Shadow",
+                    "Properties": {
+                        "FolderPath": "EvoTurnOn",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": false
+                    }
+                },
+                {
+                    "Class": "ACameraActor",
+                    "Components": [
+                        {
+                            "Class": "UCameraComponent",
+                            "Name": "CameraComponent",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": { "X": 2.3, "Y": -24, "Z": 10.5 },
+                                    "Rotation": { "Pitch": 12, "Roll": 0, "Yaw": 90 },
+                                    "Scale": { "X": 1, "Y": 1, "Z": 1 }
+                                },
+                                "bAutoActivate": true,
+                                "bExternalInputManaged": true,
+                                "bHiddenInGame": false,
+                                "bUsePawnControlRotation": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "EvoReveal_Terrain",
+                    "Properties": {
+                        "FolderPath": "EvoTurnOn",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": false
+                    }
+                },
+                {
                     "Class": "AParticleActor",
                     "Name": "FxNormal",
                     "Components": [
