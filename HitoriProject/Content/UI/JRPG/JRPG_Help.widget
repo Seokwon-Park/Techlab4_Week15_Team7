@@ -104,7 +104,7 @@
                             "FontPath": "Engine/Fonts/CookieRun.json",
                             "FontSize": 44.0,
                             "Justification": 1,
-                            "Text": "HOW TO PLAY  ·  조작 안내"
+                            "Text": "HOW TO PLAY  -  조작 안내"
                         }
                     },
                     {
@@ -138,7 +138,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 27.0,
                             "Justification": 0,
-                            "Text": "■ 필드 탐험 & 파티 교체"
+                            "Text": "- 필드 탐험 & 파티 교체"
                         }
                     },
                     {
@@ -240,7 +240,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 27.0,
                             "Justification": 0,
-                            "Text": "■ 턴제 전투 · 타이밍 공격 · 회피 격자 & 쳐내기"
+                            "Text": "- 턴제 전투 - 타이밍 공격 - 회피 격자 & 쳐내기"
                         }
                     },
                     {
@@ -308,7 +308,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 23.0,
                             "Justification": 0,
-                            "Text": "   적 턴: [A / D] 좌우 회피  [W / S] 점프·숙이기(3D 이후)  [E] 쳐내기 (반격 + AP +1)"
+                            "Text": "   적 턴: [A / D] 좌우 회피  [W / S] 점프-숙이기(3D 이후)  [E] 쳐내기 (반격 + AP +1)"
                         }
                     },
                     {
@@ -342,7 +342,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 27.0,
                             "Justification": 0,
-                            "Text": "■ 6인 로스터 & 시스템 단축키"
+                            "Text": "- 6인 로스터 & 시스템 단축키"
                         }
                     },
                     {
@@ -376,7 +376,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 22.0,
                             "Justification": 0,
-                            "Text": "   고준원(바바리안) · 황성민(탱커) · 김종곤(활) · 박석원(마법사) · 백승현(사제) · 임정환(성기사)"
+                            "Text": "   고준원(바바리안) - 황성민(탱커) - 김종곤(활) - 박석원(마법사) - 백승현(사제) - 임정환(성기사)"
                         }
                     },
                     {
@@ -410,7 +410,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 23.0,
                             "Justification": 0,
-                            "Text": "   단축키:  [ESC] 일시정지   |   [Tab] 대화·연출 넘기기   |   [F1 / H] 도움말   |   [F9] 디버그 워프"
+                            "Text": "   단축키:  [ESC] 일시정지   |   [Tab] 대화-연출 넘기기   |   [F1 / H] 도움말   |   [F9] 디버그 워프"
                         }
                     },
                     {

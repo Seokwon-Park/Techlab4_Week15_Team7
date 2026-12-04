@@ -104,7 +104,7 @@
                             "FontPath": "Engine/Fonts/CookieRun.json",
                             "FontSize": 48.0,
                             "Justification": 1,
-                            "Text": "BATTLE CLEAR  ·  전투 결과"
+                            "Text": "BATTLE CLEAR  -  전투 결과"
                         }
                     },
                     {
