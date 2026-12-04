@@ -6623,6 +6623,162 @@
                     },
                     "TexturePath": ""
                 }
+            },
+            {
+                "Class": "UCanvasPanel",
+                "Children": [
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.44,
+                                "Z": 0.5,
+                                "W": 0.44
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 240.0,
+                                "W": 240.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "DiamondRingImg",
+                            "ZOrder": 1,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 1.0,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_TimingDiamondBg.png"
+                        }
+                    },
+                    {
+                        "Class": "UImage",
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.44,
+                                "Z": 0.5,
+                                "W": 0.44
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": -90.0,
+                                "Z": 38.0,
+                                "W": 38.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "DiamondCursorImg",
+                            "ZOrder": 4,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.55,
+                                "G": 0.9,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_TimingDiamondCursor.png"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.44,
+                                "Z": 0.5,
+                                "W": 0.44
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 130.0,
+                                "W": 48.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "DiamondKeyText",
+                            "ZOrder": 2,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.98,
+                                "G": 0.99,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 28.0,
+                            "Justification": 1,
+                            "Text": "SPACE"
+                        }
+                    },
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.92,
+                                "Z": 0.5,
+                                "W": 0.92
+                            },
+                            "Offsets": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 360.0,
+                                "W": 34.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "DiamondSubText",
+                            "ZOrder": 3,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 1.0,
+                                "G": 0.9,
+                                "B": 0.48,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 18.0,
+                            "Justification": 1,
+                            "Text": ""
+                        }
+                    }
+                ],
+                "Properties": {
+                    "AlignmentX": 0.5,
+                    "AlignmentY": 0.5,
+                    "Anchors": {
+                        "X": 0.5,
+                        "Y": 0.48,
+                        "Z": 0.5,
+                        "W": 0.48
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 380.0,
+                        "W": 300.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 1,
+                    "WidgetName": "DiamondTimingPanel",
+                    "ZOrder": 14,
+                    "bAutoSize": false
+                }
             }
         ],
         "Properties": {
