@@ -1,9 +1,9 @@
 ---
 id: EVO-03
 title: Evolution Reveal Sequence Framework and 9 Feature Cinematics
-status: Waiting
+status: In Progress
 assignee: 김종곤
-branch:
+branch: feature/evo-03
 area: EVO
 depends_on: [EVO-02]
 created: 2026-12-04
