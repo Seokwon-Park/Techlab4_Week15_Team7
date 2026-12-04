@@ -85,6 +85,7 @@ bool FCoroutineScheduler::Resume(FCoroutine& Coroutine)
 	lua_State* Co = Coroutine.Thread.thread_state();
 
 	int NumResults = 0; // 출력 매개변수 개수
+	FLuaScriptManager::FScopedOwner Scope(Coroutine.Owner); // 모듈 함수 안의 엔진 호출이 이 액터를 쓴다
 	const int Status = lua_resume(Co, Main, 0, &NumResults);
 
 	if (Status == LUA_OK)
@@ -148,6 +149,7 @@ void FCoroutineScheduler::Tick(float DeltaTime)
 		}
 		case EWaitKind::Until:
 		{
+			FLuaScriptManager::FScopedOwner Scope(C.Owner);
 			sol::protected_function_result R = C.Condition();
 			if (!R.valid())
 			{
