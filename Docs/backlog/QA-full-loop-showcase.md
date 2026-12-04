@@ -5,7 +5,7 @@ status: Waiting for Prerequisite
 assignee: Unassigned
 branch:
 area: QA
-depends_on: [COMBAT-08, EVO-03, STAGE-05, UI-03, AUDIO-01, Q-01, Q-02]
+depends_on: [COMBAT-08, EVO-03, STAGE-05, UI-03, AUDIO-01, STORY-02, Q-01, Q-02]
 created: 2026-12-04
 ---
 

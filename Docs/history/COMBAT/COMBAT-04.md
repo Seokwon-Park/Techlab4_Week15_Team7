@@ -6,3 +6,5 @@
 
 - Owner: `박석원` (Role A). Merged to `main` via `19f4c6a` (`84a38de`, `160ac72`).
 - Implemented `1-3` enemy encounters (`ENCOUNTER_DB` + fallback `ENEMY_DB`), `Battle.SelectTarget(enemyIdx)`, `Battle.TargetChanged`, mixed ally/enemy speed-sorted turn queue (`TurnQueueBg1..6`), and `all_allies` party-wide attacks.
+- Verified: Isolated combat testing in `HitoriProject/Content/Scenes/Test_A_Battle.scene`; `code-rules-check.ps1 -All` passed (`0` violations).
+- Not verified: Integration with Stage 1-9 `ENCOUNTER_DB` roster (`STAGE-03`, `STAGE-04`, `STAGE-05`).

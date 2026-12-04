@@ -1,6 +1,6 @@
 ---
 id: EVO-02
-title: Pre-Animation Tween Actions and 2D/3D Battle Camera Modes
+title: 2D and 3D Battle Camera Modes and Post-3D First-Battle Transition
 status: Waiting
 assignee: 고준원
 branch:
@@ -9,18 +9,15 @@ depends_on: []
 created: 2026-12-04
 ---
 
-# EVO-02 - Pre-Animation Tween Actions and 2D/3D Battle Camera Modes
+# EVO-02 - 2D and 3D Battle Camera Modes and Post-3D First-Battle Transition
 
 ## Scope & Completion Criteria
 
-From Planning Doc Sections 3.3, 5.11, 17.3 and Contract #9 (Role B). Rules in [Evolution](../design/Evolution.md).
+From Planning Doc Sections 5.11, 17.3 (Role B). Rules in [Evolution](../design/Evolution.md). Note: Pre-animation tween actions (`jrpg_action.lua`) are already implemented in `EVO-01`; battle call-site wiring is tracked under `COMBAT-05`.
 
-- Complete `jrpg_action.lua` pre-animation tween behaviors for Stages 1-5:
-  - Attack (lunge & return), Hit (shake + flash), Dodge (slide to adjacent cell), Jump (translate +Z), Crouch (squash Z scale), KO (tip over & turn gray).
-  - Automatically route to prototype skeletal `jrpg_battle_actor.lua` state machine once Stage 5 (Skeletal + Animation) is unlocked.
-- Implement battle camera modes:
-  - 2D Stages (1-2): Orthographic top-down view of the entire arena (enemies top, allies bottom).
-  - 3D Stages (3+): Perspective camera behind and slightly above allies; subtle zoom toward target during enemy attack.
-  - First battle right after 3D unlock: smooth camera drop from top-down to behind-ally perspective showcasing the vertical axis (jump/crouch tutorial).
+- Implement 2D Stage (1-2) battle camera framing via `jrpg_evo_view.lua` (`View.SetFocus(arenaCenter, allyToEnemyYaw, arenaWidth)`): orthographic top-down view showing the entire arena (enemies top, allies bottom).
+- Preserve 3D Stage (3+) perspective battle camera behind and slightly above allies, adding subtle zoom toward the targeted hero during enemy attacks.
+- Implement the first-battle-after-3D transition: camera smoothly drops from top-down ortho to behind-ally perspective to highlight the newly unlocked vertical axis (jump/crouch tutorial).
+- Verify `jrpg_action.lua` home-pose updates (`Action.SetHome`) across battle entry, swaps, and multi-enemy arena placement with Role A.
 
-Done when all 6 action verbs read clearly in both primitive/T-pose and animated stages and battle cameras transition smoothly across 2D and 3D stages.
+Done when battle cameras frame both 2D and 3D arenas cleanly and the post-3D first-battle transition plays smoothly without clipping.
