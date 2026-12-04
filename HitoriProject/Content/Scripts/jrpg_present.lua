@@ -26,13 +26,23 @@
 --   Present.OnDefenseJudge(result, opts)                       적 공격 결과
 --       result: "DODGE" | "PARRY" | "HIT"
 --       opts  : { defender = 액터, attacker = 액터, damage = 숫자, allySlot = 1~3 }
+--   Present.OnInputLocked(payload)                             Battle.InputLocked 피드백 (경고음 + DodgePromptText)
+--   Present.OnInputBlocked2D(payload)                          Battle.InputBlocked2D 피드백 (경고음 + DodgePromptText)
+--   Present.OnBuffChanged(payload, opts)                       Battle.BuffChanged 피드백 (BattleBuffText + 버프 음향/VFX)
+--   Present.OnBattleEvent(eventName, payload)                  Battle.Subscribe 직접 구독용 이벤트 라우터
 --   Present.OnDamage(side, slot, value, isHeal)                판정과 무관한 피해/회복 숫자 ("ally" | "enemy")
 --   Present.OnRhythmBeat(count, maxCount)                      바바리안 연타 한 박자 (박자 플래시 + 박자음)
 --   Present.OnRhythmEnd()
 --   (활 차징·마법사 시퀀스는 매 프레임 값이 바뀌므로 UI.RefreshArcherCharge / UI.RefreshMageSequence를 직접 부른다)
 --
+-- 진화 연출 (B: jrpg_evo_cutscene.lua)
+--   Present.BeginEvolutionReveal(stageNum, opts)               시네마틱 시작: HUD 숨김 + 진화 배너/스토리 지연 옵션
+--   Present.EndEvolutionReveal(opts)                           시네마틱 종료: HUD 복원 + 지연된 배너/스토리 방출
+--   Present.IsEvolutionRevealActive()                          진화 시네마틱 진행 여부
+--
 -- 진행 (A·C)
 --   Present.OnFieldEnter(stageId)                              필드 BGM + stage_<id> 스토리 (stageId 생략 가능)
+--   Present.OnHiddenPathFound(titleOrMsg, detail, opts)        숨겨진 길 발견 토스트 + 발견음 + 선택 VFX
 --   Present.OnHeroJoined(heroId)                               동료 합류 배너 ("seunghyun" | "jeonghwan")
 --   Present.OnEnding()                                         엔딩 BGM
 --   Present.ShowTutorialOnce(key)                              Text.TUTORIAL_LINES 키를 이번 판에 한 번만 표시
@@ -67,6 +77,11 @@ local RhythmActive = false
 local RhythmCount, RhythmMax = 0, 5
 -- 재생 대기 중인 스토리 키는 Run.storyQueue에 둔다 (A의 ResetRunState가 판마다 비운다)
 local StoryPlaying = false
+local EvoRevealActive = false
+local EvoRevealOpts = {}
+local PendingEvoNoticeStage = nil
+local PendingEvoStoryKeys = {}
+local LastBuffIds = {}
 
 -- ---------------------------------------------------------------- 내부 도우미
 local function NormalizeGrade(grade)
@@ -88,9 +103,24 @@ function P.AttachEvolution()
     EvoUnsub = Evo.OnChanged(function(newStage, oldStage)
         UI.ApplyUIEvolution(newStage)
         if newStage > (oldStage or 0) then
-            UI.ShowEvolutionNotice(newStage, 4.0)
             FX.PlaySfx("evolve")
-            P.QueueStory("evolve_" .. tostring(newStage))
+            FX.PlayVfx("evolve", S.Actors.Player, { force = (newStage >= 8) })
+            local storyKey = "evolve_" .. tostring(newStage)
+            if EvoRevealActive then
+                if EvoRevealOpts.deferNotice ~= false then
+                    PendingEvoNoticeStage = newStage
+                else
+                    UI.ShowEvolutionNotice(newStage, 4.0)
+                end
+                if EvoRevealOpts.deferStory ~= false then
+                    table.insert(PendingEvoStoryKeys, storyKey)
+                else
+                    P.QueueStory(storyKey)
+                end
+            else
+                UI.ShowEvolutionNotice(newStage, 4.0)
+                P.QueueStory(storyKey)
+            end
         end
     end)
 end
@@ -98,6 +128,54 @@ end
 function P.DetachEvolution()
     if EvoUnsub then EvoUnsub() end
     EvoUnsub = nil
+end
+
+-- B(EVO-03) 진화 연출 시네마틱 진입/종료 훅: HUD 가림 방지 및 배너·스토리 타이밍 제어
+-- opts: { hideHud = true, deferNotice = true, deferStory = true, playVfx = false, vfxTarget = actorOrPos }
+function P.BeginEvolutionReveal(stageNum, opts)
+    opts = opts or {}
+    EvoRevealActive = true
+    EvoRevealOpts = {
+        hideHud     = (opts.hideHud ~= false),
+        deferNotice = (opts.deferNotice ~= false),
+        deferStory  = (opts.deferStory ~= false),
+    }
+    PendingEvoNoticeStage = nil
+    PendingEvoStoryKeys = {}
+    FX.SetAttackTimingSlowMo(false)
+    UI.HideTutorial()
+    if EvoRevealOpts.hideHud then
+        UI.SetHudHidden(true)
+    end
+    if opts.playVfx then
+        FX.PlayVfx("evolve", opts.vfxTarget or S.Actors.Player, { force = true })
+    end
+    return true
+end
+
+-- opts: { restoreHud = true, flushNotice = false, flushStory = true, noticeDuration = 4.0 }
+function P.EndEvolutionReveal(opts)
+    opts = opts or {}
+    EvoRevealActive = false
+    if opts.restoreHud ~= false then
+        UI.SetHudHidden(false)
+    end
+    if opts.flushNotice == true and PendingEvoNoticeStage then
+        UI.ShowEvolutionNotice(PendingEvoNoticeStage, opts.noticeDuration or 4.0)
+    end
+    if opts.flushStory ~= false then
+        for _, key in ipairs(PendingEvoStoryKeys) do
+            P.QueueStory(key)
+        end
+    end
+    PendingEvoNoticeStage = nil
+    PendingEvoStoryKeys = {}
+    EvoRevealOpts = {}
+    return true
+end
+
+function P.IsEvolutionRevealActive()
+    return EvoRevealActive
 end
 
 -- 한 프레임에 한 번만 돈다 (RefreshBattle·RefreshFieldHUD·직접 호출이 겹쳐도 안전)
@@ -205,7 +283,7 @@ end
 -- 필드·전투 화면에서 입력을 받을 수 있을 때 대기 중인 장면을 하나 꺼내 재생 (Tick이 부른다)
 function P.UpdateStory()
     local queue = StoryQueue()
-    if StoryPlaying or #queue == 0 then return end
+    if StoryPlaying or EvoRevealActive or #queue == 0 then return end
     if S.State ~= "FIELD" and S.State ~= "BATTLE" then return end
     if S.HelpOpen or (S.InputLock or 0) > 0 then return end
     P.PlayStory(table.remove(queue, 1))
@@ -221,6 +299,7 @@ function P.OnBattleStart(info)
     UI.ResetBattleOverlays()
     UI.SetEnemyMode(info.isBoss ~= false)
     RhythmActive, RhythmFlash = false, 0.0
+    LastBuffIds = {}
     FX.PlayBgm(info.isBoss and "boss" or "battle")
     if info.storyKey then P.QueueStory("battle_" .. tostring(info.storyKey)) end
 end
@@ -231,6 +310,7 @@ function P.OnBattleEnd(victory)
     UI.ResetBattleOverlays()
     UI.HideTutorial()
     RhythmActive = false
+    LastBuffIds = {}
     FX.PlayBgm("field")
 end
 
@@ -271,6 +351,9 @@ function P.OnEnemyAttackWarning(cells, opts)
     local is3D = Is3D(opts)
     UI.ShowDodgeGrid(cells, is3D, opts.prompt)
     FX.PlaySfx("attack_cue")
+    if opts.element == "fire" or opts.element == "electric" then
+        FX.PlayVfx(opts.element, opts.attacker or S.Actors.BattleEnemy, { sourceActor = opts.attacker })
+    end
     if not P.ShowTutorialOnce(is3D and "dodge_3d" or "dodge_lr") then
         P.ShowTutorialOnce("parry")   -- 회피 안내를 이미 봤으면 다음 예고에서 쳐내기 안내
     end
@@ -285,6 +368,7 @@ function P.OnDefenseJudge(result, opts)
         FX.OnDefenseJudge(r, opts.defender, opts.attacker)
     else
         FX.PlaySfx("hit")
+        FX.PlayVfx("hit", opts.defender, { sourceActor = opts.attacker })
         StartCameraShake(0.3)
         if opts.damage then
             UI.ShowDamageNumber("ally", opts.allySlot or 1, opts.damage)
@@ -293,8 +377,90 @@ function P.OnDefenseJudge(result, opts)
     return r
 end
 
+-- Battle.InputLocked 피드백 (payload: { lockMs, key, offsetMs, reason })
+local INPUT_LOCK_MESSAGES = {
+    wrong_dir        = "방향 오류",
+    early            = "너무 빠른 입력",
+    late             = "늦은 입력",
+    element_fire     = "화염 공격은 회피만 가능",
+    element_electric = "전기 공격은 쳐내기[E]만 가능",
+    aoe_parry_only   = "전체 공격은 쳐내기[E]만 가능",
+}
+
+function P.OnInputLocked(payload)
+    payload = payload or {}
+    FX.PlaySfx("input_locked")
+    local keyStr = tostring(payload.key or "?")
+    local lockMs = math.floor(tonumber(payload.lockMs) or 0)
+    local reasonStr = INPUT_LOCK_MESSAGES[payload.reason]
+    local msg = reasonStr
+        and string.format("오입력 [%s] - %s (%dms 잠금)", keyStr, reasonStr, lockMs)
+        or  string.format("오입력 [%s] - %dms 입력 잠금", keyStr, lockMs)
+    UI.ShowDodgePromptFeedback(msg, true)
+    return msg
+end
+
+-- Battle.InputBlocked2D 피드백 (payload: { key })
+function P.OnInputBlocked2D(payload)
+    payload = payload or {}
+    FX.PlaySfx("input_blocked2d")
+    local keyStr = tostring(payload.key or "W/S")
+    local msg = string.format("2D 구간: [%s] 상하 회피 잠김 - A/D 회피 또는 [E] 쳐내기", keyStr)
+    UI.ShowDodgePromptFeedback(msg, true)
+    return msg
+end
+
+-- Battle.BuffChanged 피드백 (payload: { buffs = { { id, turns, slotIdx? }, ... } })
+function P.OnBuffChanged(payload, opts)
+    local buffs = (payload and payload.buffs) or {}
+    UI.RefreshBattleBuffs(buffs)
+
+    local nextIds = {}
+    local addedTarget = nil
+    local addedCount, prevCount, curCount = 0, 0, 0
+    for _ in pairs(LastBuffIds) do prevCount = prevCount + 1 end
+    for _, b in ipairs(buffs) do
+        if b.id and (b.turns or 0) > 0 then
+            local sig = b.id .. ":" .. tostring(b.slotIdx or 0)
+            nextIds[sig] = true
+            curCount = curCount + 1
+            if not LastBuffIds[sig] then
+                addedCount = addedCount + 1
+                if not addedTarget and b.slotIdx then
+                    addedTarget = S.Actors["BattleHero_" .. tostring(b.slotIdx)]
+                end
+            end
+        end
+    end
+    LastBuffIds = nextIds
+
+    if addedCount > 0 then
+        FX.PlaySfx("buff_apply")
+        FX.PlayVfx("buff", (opts and opts.target) or addedTarget or S.Actors.BattleHero_1)
+    elseif curCount < prevCount then
+        FX.PlaySfx("buff_expire")
+    end
+    return curCount
+end
+
+-- Battle.Subscribe(Present.OnBattleEvent) 직접 구독용 라우터
+function P.OnBattleEvent(eventName, payload)
+    if eventName == "Battle.InputLocked" then
+        return P.OnInputLocked(payload)
+    elseif eventName == "Battle.InputBlocked2D" then
+        return P.OnInputBlocked2D(payload)
+    elseif eventName == "Battle.BuffChanged" then
+        return P.OnBuffChanged(payload)
+    end
+end
+
 function P.OnDamage(side, slot, value, isHeal)
     UI.ShowDamageNumber(side, slot, value, isHeal)
+    if isHeal then
+        FX.PlaySfx("heal")
+        local actor = (side == "ally") and S.Actors["BattleHero_" .. tostring(slot or 1)] or nil
+        FX.PlayVfx("heal", actor)
+    end
 end
 
 -- ---------------------------------------------------------------- 직업 기술
@@ -315,6 +481,17 @@ end
 function P.OnFieldEnter(stageId)
     FX.PlayBgm("field")
     if stageId then P.QueueStory("stage_" .. tostring(stageId)) end
+end
+
+-- 숨겨진 길 발견 연출 (C 스테이지 기믹 연동)
+function P.OnHiddenPathFound(titleOrMsg, detail, opts)
+    opts = opts or {}
+    local msg = UI.ShowHiddenPathToast(titleOrMsg, detail, opts.duration)
+    FX.PlaySfx("hidden_path")
+    if opts.vfxTarget or opts.playVfx then
+        FX.PlayVfx("evolve", opts.vfxTarget or S.Actors.Player, { force = opts.forceVfx == true })
+    end
+    return msg
 end
 
 function P.OnHeroJoined(heroId)

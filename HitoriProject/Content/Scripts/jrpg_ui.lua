@@ -43,6 +43,8 @@ M.FIELD_PARTY_RECTS = {
 
 local ActiveScreenWidget = nil
 local ActiveScreenZ = 15
+local HudHidden = false
+local CheckpointStatusText = nil
 local HelpAttached = false
 local PauseAttached = false
 local NoticeAttached = false
@@ -94,6 +96,8 @@ function M.DestroyWidgets()
     end
     for k in pairs(W) do W[k] = nil end
     ActiveScreenWidget = nil
+    HudHidden = false
+    CheckpointStatusText = nil
     HelpAttached = false
     PauseAttached = false
     NoticeAttached = false
@@ -209,13 +213,30 @@ function M.ShowOnlyScreen(widget, zOrder)
     ActiveScreenZ = zOrder or 15
     if widget and widget:IsValid() then
         widget:AddToViewport(ActiveScreenZ)
-        widget.Visible = true
+        widget.Visible = not HudHidden
     end
 end
 
 -- 지금 떠 있는 화면 위젯과 ZOrder (스토리 장면이 끝난 뒤 되돌릴 때 쓴다)
 function M.GetActiveScreen()
     return ActiveScreenWidget, ActiveScreenZ
+end
+
+-- 진화 연출 등 시네마틱 재생 중 활성 HUD(FieldHUD/Battle 등)를 숨기거나 복원한다.
+-- JRPG_Notice(진화 배너)는 별도 ZOrder(40) 오버레이이므로 숨김 대상에서 제외한다.
+function M.SetHudHidden(hidden)
+    HudHidden = (hidden == true)
+    if ActiveScreenWidget and ActiveScreenWidget:IsValid() then
+        ActiveScreenWidget.Visible = not HudHidden
+    end
+    if HudHidden then
+        SetChildVisible(W.FieldHUD, "ToastPanel", false)
+    end
+    return HudHidden
+end
+
+function M.IsHudHidden()
+    return HudHidden
 end
 
 function M.ShowToast(msg, duration)
@@ -413,6 +434,99 @@ local function AutoTick()
     if P then P.Tick() end
 end
 
+local function ResolveCheckpointText(evoStage)
+    if CheckpointStatusText and CheckpointStatusText ~= "" then
+        return CheckpointStatusText
+    end
+    if Run.checkpointName and Run.checkpointName ~= "" and Run.saveActivated then
+        return "체크포인트: " .. Run.checkpointName
+    end
+    if GetGameValue("Checkpoint.Valid", 0) > 0 then
+        return string.format("체크포인트: 진화 %d단계 저장됨", evoStage or 0)
+    end
+    return "체크포인트: 전투 직전 자동 저장"
+end
+
+-- textOrOpts: 문자열 | { saved = bool, name = string, stage = number } | nil(기본 자동 표시 복귀)
+function M.SetCheckpointStatus(textOrOpts)
+    if textOrOpts == nil then
+        CheckpointStatusText = nil
+    elseif type(textOrOpts) == "string" then
+        CheckpointStatusText = textOrOpts
+    elseif type(textOrOpts) == "table" then
+        if textOrOpts.text and textOrOpts.text ~= "" then
+            CheckpointStatusText = textOrOpts.text
+        elseif textOrOpts.name and textOrOpts.name ~= "" then
+            CheckpointStatusText = textOrOpts.saved
+                and ("체크포인트: " .. textOrOpts.name .. " 저장 완료")
+                or  ("체크포인트: " .. textOrOpts.name)
+        elseif textOrOpts.saved then
+            local st = math.floor(textOrOpts.stage or GetGameValue("Evo.Stage", 0))
+            CheckpointStatusText = string.format("체크포인트: 진화 %d단계 자동 저장", st)
+        else
+            CheckpointStatusText = "체크포인트: 전투 직전 자동 저장"
+        end
+    end
+    local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
+    SetChildText(W.FieldHUD, "CheckpointText", ResolveCheckpointText(evoStage))
+end
+
+local FIELD_PROMPT_DEFAULTS = {
+    interact = "[E] 상호작용",
+    warp     = "[E] 다음 스테이지로 이동",
+    vending  = "[E] 정글 음료 자판기 (파티 전원 회복)",
+    npc      = "[E] 대화하기",
+    chest    = "[E] 보물 상자 열기",
+    save     = "[E] 체크포인트 기록",
+}
+
+-- kind: "interact" | "warp" | "vending" | "npc" | "chest" | "save"
+-- labelOrOpts: 문자열 | { label = string, key = "E", detail = string } | nil
+function M.ShowFieldPrompt(kind, labelOrOpts)
+    local k = string.lower(tostring(kind or "interact"))
+    local text
+    if type(labelOrOpts) == "string" and labelOrOpts ~= "" then
+        text = labelOrOpts
+    elseif type(labelOrOpts) == "table" then
+        local key = labelOrOpts.key or "E"
+        local body = labelOrOpts.label or ""
+        local detail = labelOrOpts.detail
+        if body == "" then
+            text = FIELD_PROMPT_DEFAULTS[k] or FIELD_PROMPT_DEFAULTS.interact
+        elseif body:sub(1, 1) == "[" then
+            text = body
+        else
+            text = string.format("[%s] %s", key, body)
+        end
+        if detail and detail ~= "" then
+            text = text .. " (" .. detail .. ")"
+        end
+    else
+        text = FIELD_PROMPT_DEFAULTS[k] or FIELD_PROMPT_DEFAULTS.interact
+    end
+    SetChildText(W.FieldHUD, "InteractLabel", text)
+    SetChildVisible(W.FieldHUD, "BtnInteract", true)
+    return text
+end
+
+function M.HideFieldPrompt()
+    SetChildVisible(W.FieldHUD, "BtnInteract", false)
+end
+
+-- 숨겨진 길 발견 토스트 (C 스테이지 기믹 연동)
+function M.ShowHiddenPathToast(titleOrMsg, detail, duration)
+    local msg
+    if titleOrMsg and titleOrMsg ~= "" and detail and detail ~= "" then
+        msg = string.format("[숨겨진 길 발견] %s - %s", titleOrMsg, detail)
+    elseif titleOrMsg and titleOrMsg ~= "" then
+        msg = string.format("[숨겨진 길 발견] %s", titleOrMsg)
+    else
+        msg = "[숨겨진 길 발견] 새로운 비밀 통로가 열렸습니다!"
+    end
+    M.ShowToast(msg, duration or 4.2)
+    return msg
+end
+
 function M.RefreshFieldHUD(pos)
     AutoTick()
     local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
@@ -437,7 +551,7 @@ function M.RefreshFieldHUD(pos)
         string.format("TIME  %s   |   SCORE  %d", Util.FormatTime(Run.elapsedTime or 0), liveScore))
     SetChildText(W.FieldHUD, "EvoKillsText",
         string.format("진화 단계  %d / 9   |   처치  %d", evoStage, Run.enemiesDefeated or 0))
-    SetChildText(W.FieldHUD, "CheckpointText", "체크포인트: 전투 직전 자동 저장")
+    SetChildText(W.FieldHUD, "CheckpointText", ResolveCheckpointText(evoStage))
 
     local resNames = {}
     for _, rm in ipairs(Run.reserve) do table.insert(resNames, rm.name) end
@@ -847,6 +961,49 @@ function M.ShowDodgeGrid(attackCells, is3D, promptText)
     end
     SetChildText(W.Battle, "DodgePromptText", promptText
         or (is3D and "회피 [A / D / W / S]   |   쳐내기 [E]" or "회피 [A / D]   |   쳐내기 [E]"))
+    SetChildColor(W.Battle, "DodgePromptText", 0.94, 0.94, 0.96, 1.0)
+end
+
+-- Battle.InputLocked / Battle.InputBlocked2D 이벤트 피드백 표시 (DodgePromptText)
+function M.ShowDodgePromptFeedback(msg, isWarning)
+    SetChildText(W.Battle, "DodgePromptText", msg or "")
+    if isWarning then
+        SetChildColor(W.Battle, "DodgePromptText", 1.00, 0.72, 0.28, 1.0)
+    else
+        SetChildColor(W.Battle, "DodgePromptText", 0.94, 0.94, 0.96, 1.0)
+    end
+end
+
+-- Battle.BuffChanged 이벤트용 버프 표시 갱신 (buffs: { { id, turns, slotIdx? }, ... })
+function M.RefreshBattleBuffs(buffs)
+    local tags = {}
+    for _, b in ipairs(buffs or {}) do
+        local turns = math.floor(b.turns or 0)
+        if turns > 0 then
+            local member = b.slotIdx and Run.party and Run.party[b.slotIdx] or nil
+            local name = member and member.name or nil
+            if b.id == "soft_skill" then
+                table.insert(tags, string.format("[소프트 스킬] 판정 창 완화 (%d라운드)", turns))
+            elseif b.id == "taunt" then
+                table.insert(tags, name
+                    and string.format("[도발] %s 집중 (%d라운드)", name, turns)
+                    or  string.format("[도발] 집중 (%d라운드)", turns))
+            elseif b.id == "paladin" then
+                table.insert(tags, name
+                    and string.format("[강화] %s 성기사 버프 (%d라운드)", name, turns)
+                    or  string.format("[강화] 성기사 버프 (%d라운드)", turns))
+            elseif b.id == "enemy_blind" then
+                table.insert(tags, string.format("[실명] 적 판정 창 완화 (%d라운드)", turns))
+            end
+        end
+    end
+    if #tags > 0 then
+        SetChildText(W.Battle, "BattleBuffText", table.concat(tags, "   |   "))
+        SetChildVisible(W.Battle, "BattleBuffText", true)
+    else
+        SetChildVisible(W.Battle, "BattleBuffText", false)
+    end
+    return #tags
 end
 
 function M.HideDodgeGrid()
