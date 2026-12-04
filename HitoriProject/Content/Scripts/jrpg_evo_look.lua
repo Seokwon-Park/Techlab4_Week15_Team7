@@ -16,6 +16,8 @@
 --   Look.SetTint(actor, r, g, b)  색에 곱할 값. 1,1,1이 원래. 1보다 크면 밝게 (피격 깜빡임)
 --   Look.SetGray(actor, on)       쓰러짐 회색
 --   Look.RefreshAll()             전부 다시 칠한다 (단계가 바뀌면 자동)
+--   Look.AddComponent(actor, comp)        실행 중에 붙인 컴포넌트도 칠하기 대상에 넣는다
+--   Look.SetColor(actor, comp, r, g, b)   그 컴포넌트의 원래 색을 바꾼다 (직업 색)
 -- ============================================================================
 
 local Evo = require("jrpg_evolution")
@@ -28,28 +30,30 @@ local TexParam, ColorParam = "BaseColorTexture", "BaseColor"
 
 local Actors = {}   -- UUID → { Actor, Slots = { { Comp, Slot, Tex, Color, Avg, Written } }, Tint, Gray }
 
+local function ScanComponent(comp, slots)
+    for slot = 0, comp:GetNumMaterials() - 1 do
+        local tex = comp:GetMaterialTexture(slot, TexParam)
+        if tex == nil or tex == "" then
+            -- 씬에 인스턴스로 적힌 머티리얼(프로토타입 씬)은 색 텍스처 칸이 비어 있어 셰이더가 검정으로 읽는다 → 흰 텍스처로 채운다
+            pcall(comp.SetMaterialTexture, comp, slot, TexParam, White)
+            tex = nil
+        end
+        if tex == White then tex = nil end
+        local r, g, b, a = comp:GetMaterialVector(slot, ColorParam)
+        local avg = tex and GetTextureAverageColor(tex) or nil
+        table.insert(slots, {
+            Comp = comp, Slot = slot, Tex = tex,
+            Color = { r, g, b, a },
+            Avg = avg or { 1, 1, 1, 1 },
+        })
+    end
+end
+
 local function ScanActor(actor)
     local slots = {}
     for _, name in ipairs(actor:GetComponentNames()) do
         local comp = actor:GetComponent(name)
-        if comp then
-            for slot = 0, comp:GetNumMaterials() - 1 do
-                local tex = comp:GetMaterialTexture(slot, TexParam)
-                if tex == nil or tex == "" then
-                    -- 씬에 인스턴스로 적힌 머티리얼(프로토타입 씬)은 색 텍스처 칸이 비어 있어 셰이더가 검정으로 읽는다 → 흰 텍스처로 채운다
-                    pcall(comp.SetMaterialTexture, comp, slot, TexParam, White)
-                    tex = nil
-                end
-                if tex == White then tex = nil end
-                local r, g, b, a = comp:GetMaterialVector(slot, ColorParam)
-                local avg = tex and GetTextureAverageColor(tex) or nil
-                table.insert(slots, {
-                    Comp = comp, Slot = slot, Tex = tex,
-                    Color = { r, g, b, a },
-                    Avg = avg or { 1, 1, 1, 1 },
-                })
-            end
-        end
+        if comp then ScanComponent(comp, slots) end
     end
     return slots
 end
@@ -115,6 +119,30 @@ function Look.SetGray(actor, on)
     if not (actor and actor:IsValid()) then return end
     local e = Entry(actor)
     e.Gray = on and true or false
+    Paint(e)
+end
+
+-- 실행 중에 붙인 컴포넌트(AddStaticMeshComponent)를 이 액터 칠하기 대상에 넣는다. 이미 있으면 그대로
+function Look.AddComponent(actor, comp)
+    if not (actor and actor:IsValid() and comp and comp:IsValid()) then return end
+    local e = Entry(actor)
+    for _, s in ipairs(e.Slots) do
+        if s.Comp:IsValid() and s.Comp.Name == comp.Name then return end
+    end
+    ScanComponent(comp, e.Slots)
+    Paint(e)
+end
+
+-- 이 컴포넌트의 원래 색을 바꾼다 (직업 색 등). 텍스처 꺼짐·Tint·회색은 이 색 위에 그대로 얹힌다
+function Look.SetColor(actor, comp, r, g, b)
+    if not (actor and actor:IsValid() and comp and comp:IsValid()) then return end
+    local e = Entry(actor)
+    for _, s in ipairs(e.Slots) do
+        if s.Comp:IsValid() and s.Comp.Name == comp.Name then
+            s.Color = { r, g, b, s.Color[4] or 1 }
+            s.Written = "dirty"   -- 원래 색이 바뀌었으니 다음 Paint에서 꼭 다시 쓴다
+        end
+    end
     Paint(e)
 end
 

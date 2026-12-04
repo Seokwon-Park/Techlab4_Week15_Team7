@@ -23,6 +23,11 @@
 | `jrpg_evo_shadow.lua` | B | Stage 7 Shadow `CastShadow` toggle |
 | `jrpg_evo_particle.lua` | B | Stage 8 Particle component visibility toggle (with boss exception) |
 | `jrpg_evo_terrain.lua` | B | Stage 9 `_Flat` <-> `_Terrain` actor visibility & collision toggle |
+| `jrpg_evo_hero.lua` | B | Ally visuals: class primitive (`EvoHeroShape`, added at runtime) before Static Mesh, class-colored mannequin after; follows `Run.party` slots and `Run.leaderIndex` |
+| `jrpg_evo_cutscene.lua` | B | Common evolution reveal sequence (`EvoCut.Play`): slow-mo, freeze, unlock banner, feature reveal, result, field, hidden path |
+| `jrpg_evo_turnon.lua` | B | Per-feature reveal cinematics (3D tilt, lights on, sun sweep shadows, terrain rise) |
+| `jrpg_evo_path.lua` | B | Hidden path camera (`EvoPath_<Id>` targets, `EvoPathCam` / `EvoPathCam_<Id>`) |
+| `jrpg_battle_camera.lua` | B | Battle camera shots computed from the ally/enemy frame; 2D top-view framing and first-3D-battle drop-in |
 | `jrpg_action.lua` | B | Action playback router (pre-anim fallback vs skeletal anim) |
 | `jrpg_battle_actor.lua` | B | Battle character animation state machine |
 | `jrpg_npc_anim.lua` | B | Field NPC animation controller |

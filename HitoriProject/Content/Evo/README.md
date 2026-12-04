@@ -98,3 +98,11 @@ Evo.SetAlwaysOn("Boss_06", "Light")      -- 액터 이름, 기능 Id
 - `Scenes/evotest.scene` — JRPG_Prototype 복사본에 진화를 붙인 시연 씬. 단계 키 PageUp/PageDown/Home/End, G 다음 기능 획득 연출, K 마지막 기능의 새 길 다시 보기.
 - `Scenes/evotest_unit.scene` — 기능별 단위 테스트 씬(예전 evotest).
 - 씬에 인스턴스로 적은 머티리얼은 색 텍스처 칸이 비면 검게 나온다. `jrpg_evo_look`이 시작 때 WhiteTexture로 채운다.
+
+## 아군 캐릭터 겉모습 (`jrpg_evo_hero.lua`, EVO-04)
+- 스태틱 메시 기능 전: 직업 도형. 바바리안 주황 정육면체, 회피 탱커 파랑 넓은 상자, 활 딜러 초록 가는 캡슐, 마법사 보라 구, 사제 흰 원기둥, 성기사 노랑 원뿔. 색은 `jrpg_ui.lua`의 `CLASS_COLORS`.
+- 스태틱 메시 기능 후: 마네킹(스켈레탈)에 직업 색. 무기 메시는 에셋을 구한 뒤.
+- 씬은 고치지 않는다. 실행 중에 `EvoHeroShape` 컴포넌트를 붙인다 (C++ `actor:AddStaticMeshComponent(이름, 메시)`). 대상: `BattleHero_1~3`(= `Run.party[1~3]`), `Player`(= 리더).
+- 도형 크기·종류는 `Hero.Shapes` 표에서 바꾼다. 기본 도형 메시: `Cube`, `Sphere`, `Cylinder`, `Cone`, `Capsule`(새로 추가, 폭 1·높이 2).
+- 2D(3D 기능 전)에서는 도형 방향을 화면 축에 고정한다 (`GetTopDownYaw()`). 캐릭터가 돌아도 위에서 본 도형은 돌지 않는다.
+- 캐릭터 캡슐이 게임에서 숨김(`bHiddenInGame`)이면 이 엔진은 그 아래 메시까지 안 그린다. 그래서 도형을 입힐 때 캡슐 숨김을 푼다 (`comp.HiddenInGame`).

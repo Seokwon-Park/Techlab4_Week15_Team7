@@ -466,6 +466,62 @@ TUniquePtr<FStaticMeshData> FGeometryGenerator::CreateSphere(float Radius, uint3
 	return SphereMeshData;
 }
 
+TUniquePtr<FStaticMeshData> FGeometryGenerator::CreateCapsule(float Radius, float CylinderHeight, uint32 NumSlices, uint32 NumStacks, const FVector4& Color)
+{
+	TUniquePtr<FStaticMeshData> MeshData = MakeUnique<FStaticMeshData>();
+
+	// CreateSphere와 같은 고리 순서(위 → 아래)와 감김. 위 반구는 +HalfHeight, 아래 반구는 -HalfHeight로 민다.
+	// 적도 고리를 위·아래에 하나씩 둬 그 사이가 원기둥 옆면이 된다.
+	const uint32 HalfStacks = std::max<uint32>(NumStacks / 2, 1);
+	const float HalfHeight = CylinderHeight * 0.5f;
+	const float SliceStep = PI * 2.0f / NumSlices;
+	const float StackStep = (PI * 0.5f) / HalfStacks;
+	const uint32 NumRings = (HalfStacks + 1) * 2;
+
+	for (uint32 Ring = 0; Ring < NumRings; Ring++)
+	{
+		const bool bTop = Ring <= HalfStacks;
+		const float Phi = bTop ? Ring * StackStep : PI * 0.5f + (Ring - HalfStacks - 1) * StackStep;
+		const float z = Radius * cosf(Phi) + (bTop ? HalfHeight : -HalfHeight);
+		const float r = Radius * sinf(Phi);
+
+		for (uint32 j = 0; j <= NumSlices; j++)
+		{
+			const float Theta = j * SliceStep;
+
+			FVertex Vertex;
+			Vertex.Position = FVector(r * cosf(Theta), r * sinf(Theta), z);
+			Vertex.UV = FVector2(float(j) / NumSlices, float(Ring) / (NumRings - 1));
+			Vertex.Color = Color;
+			MeshData->Vertices.Add(Vertex);
+		}
+	}
+
+	for (uint32 Ring = 0; Ring + 1 < NumRings; Ring++)
+	{
+		const uint32 Offset = (NumSlices + 1) * Ring;
+		for (uint32 j = 0; j < NumSlices; j++)
+		{
+			const uint32 TopL = Offset + j;
+			const uint32 TopR = Offset + j + 1;
+			const uint32 BotL = Offset + NumSlices + 1 + j;
+			const uint32 BotR = Offset + NumSlices + 1 + j + 1;
+
+			MeshData->Indices.Add(TopL);
+			MeshData->Indices.Add(BotL);
+			MeshData->Indices.Add(BotR);
+
+			MeshData->Indices.Add(TopL);
+			MeshData->Indices.Add(BotR);
+			MeshData->Indices.Add(TopR);
+		}
+	}
+
+	CalculateNormals(MeshData->Vertices, MeshData->Indices);
+	MeshData->AABB = CalculateAABB(MeshData->Vertices);
+	return MeshData;
+}
+
 TUniquePtr<FStaticMeshData> FGeometryGenerator::CreateDisc(float Radius, int Segments, const FVector4& Color)
 {
 	TUniquePtr<FStaticMeshData> Data = MakeUnique<FStaticMeshData>();
@@ -646,6 +702,8 @@ void FGeometryGenerator::CreateDefaultMeshDatas()
 	MeshDataMap["Cylinder"] = CreateCylinder(1.0f, 1.0f, 20, FVector4(1.0f, 1.0f, 1.0f, 1.0f));
 	MeshDataMap["Sphere"] = CreateSphere(1.0f, 100, 50, FVector4(1.0f, 1.0f, 1.0f, 1.0f));
 	MeshDataMap["Plane"] = CreatePlane(1.0f, FVector4(1.0f, 1.0f, 1.0f, 1.0f));
+	// 폭 1 · 높이 2 (반지름 0.5 + 원기둥 1). 원점 중심
+	MeshDataMap["Capsule"] = CreateCapsule(0.5f, 1.0f, 48, 24, FVector4(1.0f, 1.0f, 1.0f, 1.0f));
 	MeshDataMap["Arrow"] = CreateArrow(0.1f, 1.0f, 0.2f, 0.5f, 20, FVector4(1.0f, 0.0f, 0.0f, 1.0f));
 	MeshDataMap["Ring"] = CreateRing(1.0f, 0.03f, 32, 16, FVector4(1.0f, 0.0f, 0.0f, 1.0f));
 	MeshDataMap["ScaleBar"] = CreateScaleBar(0.1f, 1.0f, 0.4f, 20, FVector4(1.0f, 0.0f, 0.0f, 1.0f));
