@@ -1792,6 +1792,42 @@
                                 "bHiddenInGame": false,
                                 "bVisible": true
                             }
+                        },
+                        {
+                            "Class": "UAudioComponent",
+                            "Name": "BGM_Audio",
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "AttenuationFalloffDistance": 3600,
+                                "AttenuationInnerRadius": 400,
+                                "PitchMultiplier": 1,
+                                "SoundPath": "Content/Sounds/Dejavu.mp3",
+                                "Transform": {
+                                    "Location": {
+                                        "X": 0,
+                                        "Y": 0,
+                                        "Z": 0
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0,
+                                        "Yaw": 0,
+                                        "Roll": 0
+                                    },
+                                    "Scale": {
+                                        "X": 1,
+                                        "Y": 1,
+                                        "Z": 1
+                                    }
+                                },
+                                "VolumeMultiplier": 0.22,
+                                "bAllowSpatialization": false,
+                                "bAutoActivate": false,
+                                "bHiddenInGame": true,
+                                "bIsUISound": true,
+                                "bLooping": true,
+                                "bVisible": true
+                            }
                         }
                     ],
                     "Name": "ActionTester",

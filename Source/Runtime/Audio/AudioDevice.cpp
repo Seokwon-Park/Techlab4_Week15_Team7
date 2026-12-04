@@ -59,6 +59,20 @@ void FAudioDevice::Flush(UWorld* WorldToFlush)
 		if (!WorldToFlush || ActiveSounds[Index].World == WorldToFlush)
 			RemoveActiveSoundAt(Index, false);
 	if (Listener.World == WorldToFlush) Listener.World = nullptr;
+	if (!WorldToFlush || GateWorld == WorldToFlush)
+	{
+		GateWorld = nullptr;
+		GateGain = 1.0f;
+		AllowedSounds.Reset();
+	}
+}
+
+void FAudioDevice::SetEvoAudioAllowed(USoundBase* Sound, bool bAllowed)
+{
+	if (!Sound) return;
+	const int32 Index = AllowedSounds.Find(Sound);
+	if (bAllowed && Index < 0) AllowedSounds.Add(Sound);
+	else if (!bAllowed && Index >= 0) AllowedSounds.RemoveAt(Index);
 }
 
 void FAudioDevice::StopSoundsUsingResource(USoundWave* SoundWave)
@@ -109,6 +123,10 @@ FMixerSourceParams FAudioDevice::ComputeSourceParams(const FActiveSound& ActiveS
 	Params.Pitch = ActiveSound.PitchMultiplier;
 	Params.bLooping = ActiveSound.bLooping;
 	Params.bPaused = !bGameTicking && !ActiveSound.bIsUISound;
+
+	// 진화 음소거 게이트 (보스 3 예외 사운드는 통과)
+	if (GateWorld && ActiveSound.World == GateWorld && GateGain < 1.0f && AllowedSounds.Find(ActiveSound.Sound) < 0)
+		Params.Volume *= std::max(GateGain, 0.0f);
 
 	if (!ActiveSound.bHasAttenuationSettings) return Params;   // 2D: GainL = GainR = 1
 
