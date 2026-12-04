@@ -9,7 +9,7 @@
 --       Feature  = "Light",                 -- 얻을 기능 Id. 없으면 다음 단계 기능
 --       OnResult = function(done) … end,    -- 5 결과창 (A·D). 다 보면 done()을 부른다. 없으면 건너뜀
 --       OnField  = function() … end,        -- 6 필드 복귀 (A·C). 없으면 건너뜀
---       OnPath   = function(done) … end,    -- 7 새로 열린 길 카메라 (C와 함께, 계획 17번). 없으면 건너뜀
+--       OnPath   = function(done) … end,    -- 7 새로 열린 길 카메라 (계획 17번). 없으면 EvoPath_<Id>를 비춤(jrpg_evo_path), false면 건너뜀
 --       OnDone   = function() … end,        -- 다 끝났을 때
 --   }
 --   EvoCut.IsPlaying()
@@ -35,6 +35,7 @@ EvoCut.WidgetPath    = "Content/UI/Evo/EvoUnlock.widget"
 EvoCut.SkipKey       = "Tab"
 
 EvoCut.TurnOn = require("jrpg_evo_turnon")   -- [기능 Id] = function(ctx) (3D·빛·그림자·지형 전용)
+EvoCut.Path   = require("jrpg_evo_path")     -- 7 새로 열린 길 카메라
 
 local Playing = false
 local Widget = nil
@@ -201,7 +202,9 @@ function EvoCut.Play(opts)
 
         WaitUntilDone(opts.OnResult)                                   -- 5 결과창
         if opts.OnField then opts.OnField() end                        -- 6 필드 복귀
-        WaitUntilDone(opts.OnPath)                                     -- 7 새 길 카메라
+        local onPath = opts.OnPath                                     -- 7 새 길 카메라 (기본: EvoPath_<Id>를 비춘다)
+        if onPath == nil then onPath = function(done) EvoCut.Path.Show(feature.Id, done) end end
+        WaitUntilDone(onPath or nil)
         Playing = false
         print("[EvoCut] done")
         if opts.OnDone then opts.OnDone() end

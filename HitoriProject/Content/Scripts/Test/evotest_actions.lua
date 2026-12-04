@@ -130,6 +130,15 @@ function Tick(dt)
         })
         if not ok then print("[EvoTest] error: " .. tostring(err)) end
     end
+    if Pressed("K") and not EvoCut.IsPlaying() then   -- 마지막으로 얻은 기능의 새 길 카메라만 다시 보기
+        local f = Evo.Feature(Evo.GetStage())
+        if f then
+            local ok, err = pcall(EvoCut.Path.Show, f.Id, function() print("[EvoTest] path done") end)
+            if not ok then print("[EvoTest] path error: " .. tostring(err)) end
+        else
+            print("[EvoTest] 아직 얻은 기능이 없다 (G로 먼저 진화)")
+        end
+    end
     if Pressed("F") then SetGameValue(BattleCam.FirstKey, 0) print("[BattleCamTest] first 3D battle flag cleared") end
     if Pressed("P") then PlaySound2D("Content/Sounds/Footstep_StoneL.flac", 1.0) print("[ActionTest] sound Footstep (allowed)") end
     for _, k in ipairs(Keys) do

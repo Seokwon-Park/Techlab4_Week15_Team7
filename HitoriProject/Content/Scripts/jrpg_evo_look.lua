@@ -35,6 +35,11 @@ local function ScanActor(actor)
         if comp then
             for slot = 0, comp:GetNumMaterials() - 1 do
                 local tex = comp:GetMaterialTexture(slot, TexParam)
+                if tex == nil or tex == "" then
+                    -- 씬에 인스턴스로 적힌 머티리얼(프로토타입 씬)은 색 텍스처 칸이 비어 있어 셰이더가 검정으로 읽는다 → 흰 텍스처로 채운다
+                    pcall(comp.SetMaterialTexture, comp, slot, TexParam, White)
+                    tex = nil
+                end
                 if tex == White then tex = nil end
                 local r, g, b, a = comp:GetMaterialVector(slot, ColorParam)
                 local avg = tex and GetTextureAverageColor(tex) or nil
