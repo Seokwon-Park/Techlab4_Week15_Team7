@@ -1,6 +1,7 @@
 -- JRPG Battle Stage Actor Animation Graph (BattleHero / BattleEnemy / BattleSummon)
 -- Supports Melee Attack, Spell Cast, QTE Channeling, Rapid-Fire Shoot, Support/Summon,
 -- Evade Roll, Guard, Hit, Death, Victory, and Party-Swap Run/Land motions!
+-- + Dodge-grid Jump / Crouch (IsJumping / IsCrouching). 전투 쪽은 jrpg_action.lua의 PlayAction으로 부른다.
 local Anim = "Content/Models/UAL1_Standard/UAL1_Standard_Armature_"
 
 local function BuildAnimGraph()
@@ -18,6 +19,8 @@ local function BuildAnimGraph()
     local hitSeq     = graph:LoadSequence(Anim .. "Hit_Chest.anim.bin")
     local deathSeq   = graph:LoadSequence(Anim .. "Death01.anim.bin")
     local victorySeq = graph:LoadSequence(Anim .. "Dance_Loop.anim.bin")
+    local jumpSeq    = graph:LoadSequence(Anim .. "Jump_Loop.anim.bin")
+    local crouchSeq  = graph:LoadSequence(Anim .. "Crouch_Idle_Loop.anim.bin")
 
     local idlePlayer    = graph:SequencePlayer(idleSeq, { Loop = true })
     local attackPlayer  = graph:SequencePlayer(attackSeq, { Loop = false })
@@ -32,6 +35,8 @@ local function BuildAnimGraph()
     local hitPlayer     = graph:SequencePlayer(hitSeq, { Loop = false })
     local deathPlayer   = graph:SequencePlayer(deathSeq, { Loop = false })
     local victoryPlayer = graph:SequencePlayer(victorySeq, { Loop = true })
+    local jumpPlayer    = graph:SequencePlayer(jumpSeq, { Loop = true })
+    local crouchPlayer  = graph:SequencePlayer(crouchSeq, { Loop = true })
 
     local machine = graph:StateMachine()
     local sIdle    = machine:AddState("Idle", idlePlayer)
@@ -47,6 +52,8 @@ local function BuildAnimGraph()
     local sHit     = machine:AddState("Hit", hitPlayer, { OnExit = { Bool = "DoHit", Value = false } })
     local sDeath   = machine:AddState("Death", deathPlayer)
     local sVictory = machine:AddState("Victory", victoryPlayer)
+    local sJump    = machine:AddState("Jump", jumpPlayer)
+    local sCrouch  = machine:AddState("Crouch", crouchPlayer)
 
     -- Basic Attack & Skill
     machine:AddTransition(sIdle, sAttack, { Bool = "DoAttack", Value = true }, { Crossfade = 0.08 })
@@ -83,6 +90,14 @@ local function BuildAnimGraph()
     machine:AddTransition(sRun, sIdle, { Bool = "IsRunning", Value = false }, { Crossfade = 0.10 })
     machine:AddTransition(sIdle, sLand, { Bool = "DoLand", Value = true }, { Crossfade = 0.06 })
     machine:AddTransition(sLand, sIdle, { Finished = true }, { Crossfade = 0.10 })
+
+    -- Dodge Grid: Jump (W) / Crouch (S) — jrpg_action.lua PlayAction이 켜고 Recenter가 끈다
+    machine:AddTransition(sIdle, sJump, { Bool = "IsJumping", Value = true }, { Crossfade = 0.05 })
+    machine:AddTransition(sJump, sLand, { Bool = "IsJumping", Value = false }, { Crossfade = 0.06 })
+    machine:AddTransition(sIdle, sCrouch, { Bool = "IsCrouching", Value = true }, { Crossfade = 0.05 })
+    machine:AddTransition(sCrouch, sIdle, { Bool = "IsCrouching", Value = false }, { Crossfade = 0.10 })
+    machine:AddTransition(sCrouch, sHit, { Bool = "DoHit", Value = true }, { Crossfade = 0.06 })
+    machine:AddTransition(sJump, sHit, { Bool = "DoHit", Value = true }, { Crossfade = 0.06 })
 
     -- Hit / Death / Victory
     machine:AddTransition(sIdle, sHit, { Bool = "DoHit", Value = true }, { Crossfade = 0.06 })

@@ -229,6 +229,16 @@ namespace LuaBindingsDetail
 						RootComp->SetWorldRotation(R, false);
 					}
 				}),
+			// 액터 전체 크기 (루트 컴포넌트의 월드 스케일). 동작 트윈(숙이기 납작하게 등)용
+			"Scale", sol::property(
+				[](const FLuaActorRef& Ref) { return Deref(Ref).GetActorScale3D(); },
+				[](const FLuaActorRef& Ref, const FVector& S)
+				{
+					if (USceneComponent* RootComp = Deref(Ref).GetRootComponent())
+					{
+						RootComp->SetWorldScale3D(S);
+					}
+				}),
 			// Velocity는 MovementComponent가 있는 경우에만 제공
 			"Velocity", sol::property(
 				// Getter

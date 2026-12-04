@@ -1,0 +1,64 @@
+# 에셋 폴더·이름·진화 버전 규칙 (약속 7, 담당: B)
+
+새 에셋은 B를 거쳐 들어온다. 아래 규칙을 지키면 진화 단계 전환(`jrpg_evolution.lua`)이 자동으로 붙는다.
+
+## 폴더
+
+```
+Content/Evo/
+  Characters/<직업>/     Barbarian, Tank, Archer, Mage, Priest, Paladin
+  Enemies/<적 ID>/       C의 적 데이터 ID와 같은 이름 (예: Slime, Boss_01)
+  Props/<이름>/          벽, 바위, 문 같은 스테이지 오브젝트
+  Effects/<이름>/        파티클 텍스처·머티리얼
+  Shared/                여러 곳에서 같이 쓰는 텍스처·머티리얼
+Content/Sounds/          사운드 (D에게 전달)
+Content/Fonts/           폰트 (D에게 전달)
+```
+
+- 기존 `Content/Models/*`(프로토타입 에셋)은 그대로 둔다. 새로 받은 것만 `Content/Evo/` 아래에 넣는다.
+- 폴더·파일 이름은 **영문 PascalCase**, 공백·한글 금지.
+- 한 에셋에 딸린 파일(모델, 텍스처, 머티리얼, `.mtl`)은 같은 폴더에 둔다.
+
+## 파일 이름
+
+| 종류 | 이름 | 예 |
+|---|---|---|
+| 모델 | `<이름>.obj` / `.fbx` | `Slime.obj` |
+| 색 텍스처 | `T_<이름>.png` | `T_Slime.png` |
+| 노멀 맵 | `T_<이름>_N.png` | `T_Slime_N.png` |
+| 머티리얼 | `M_<이름>.mat` | `M_Slime.mat` |
+| 애니메이션 | 원본 이름 유지 | `UAL1_Standard_Armature_Roll.anim.bin` |
+
+- `.obj.bin` 등 변환 결과물은 git에 올리지 않는다 (`.gitignore`가 거른다).
+- 받아 온 에셋은 `Content/Evo/CREDITS.md`에 한 줄씩 적는다: 파일, 출처 URL, 라이선스. 상업 음원 금지 (13장).
+
+## 진화 버전 (씬에서 오브젝트 만들기)
+
+한 액터 안에 **같은 이름 + 접미사**로 버전 컴포넌트를 형제로 둔다.
+
+| 컴포넌트 이름 | 내용 | 보이는 단계 |
+|---|---|---|
+| `<이름>_Shape` | 기본 도형 (단색 큐브·구·원기둥·캡슐 등) | 0단계 ~ |
+| `<이름>_Tex` | 텍스처를 입힌 도형 (없어도 됨) | Texture 이후 |
+| `<이름>_Mesh` | 실제 모델 | StaticMesh 이후 |
+
+- 없는 버전은 건너뛴다. 지금 단계에 맞는 버전 하나만 보이고 충돌한다.
+- 버전끼리 부모·자식으로 두지 않는다 (숨기기가 자식까지 퍼진다).
+- 씬에 `EvoDirector` 액터 + `Content/Scripts/jrpg_evolution_director.lua`가 있어야 한다.
+- 캡슐 도형은 `Content/Models/Shapes/Capsule.obj` (반지름 0.5, 높이 2, 가운데 기준).
+
+## 캐릭터 액터
+
+- **루트(기준점)는 발바닥.** 숙이기가 발을 기준으로 납작해진다 (`jrpg_action.lua`).
+- 로컬 X = 전방, Y = 오른쪽, Z = 위, 단위 m (약속 8).
+- 도형 단계 모양·색은 기획 3.3: 바바리안 주황 정육면체, 탱커 파랑 넓은 직육면체, 활 초록 가는 캡슐, 마법사 보라 구, 사제 흰 원기둥, 성기사 노랑 원뿔.
+- 빨강은 위험 칸 표시 전용. 적은 회색·검정 (보스 예외 제외).
+
+## 보스 예외
+
+보스 N은 자기 기능을 이미 가진다 (기획 3.2). 스테이지 씬 스크립트의 `BeginPlay`에서:
+
+```lua
+local Evo = require("jrpg_evolution")
+Evo.SetAlwaysOn("Boss_06", "Light")      -- 액터 이름, 기능 Id
+```
