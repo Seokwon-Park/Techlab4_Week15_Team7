@@ -273,6 +273,54 @@ namespace LuaBindingsDetail
 
 	void RegisterCameraAction(sol::state& Lua)
 	{
+		// [GameJam3 B] 진화 2D 단계 탑뷰 (APlayerCameraManager::TopDownView). 표에 준 키만 바꾼다.
+		//   Mix(0~1: 1 직교 탑뷰, 0 원래 카메라), Focus(액터 또는 FVector, false면 해제 → 플레이어 폰),
+		//   Yaw(화면 위쪽 방향, 도. false면 해제 → 원래 카메라 Yaw), Width(m), Height(m), MinFOV(도)
+		Lua.set_function("SetTopDownView",
+			[](sol::this_environment Env, sol::table Params)
+			{
+				UWorld* World = WorldFromEnv(Env, "SetTopDownView");
+				APlayerController* PC = World->GetPlayerController();
+				APlayerCameraManager* PCM = PC ? PC->GetCameraManager() : nullptr;
+				if (!PCM) return false;
+				FTopDownViewSettings& S = PCM->TopDownView;
+				if (sol::optional<float> V = Params["Mix"]) S.Mix = FMath::Clamp(*V, 0.0f, 1.0f);
+				if (sol::optional<float> V = Params["Width"]) S.Width = std::max(*V, 0.1f);
+				if (sol::optional<float> V = Params["Height"]) S.Height = std::max(*V, 1.0f);
+				if (sol::optional<float> V = Params["MinFOV"]) S.MinFOV = FMath::Clamp(*V, 0.5f, 60.0f);
+				sol::object Yaw = Params["Yaw"];
+				if (Yaw.is<float>()) { S.bHasYaw = true; S.Yaw = Yaw.as<float>(); }
+				else if (Yaw.is<bool>() && !Yaw.as<bool>()) S.bHasYaw = false;
+				sol::object Focus = Params["Focus"];
+				if (Focus.is<FLuaActorRef>())
+				{
+					AActor* Actor = Focus.as<FLuaActorRef>().Get();
+					S.FocusActor = Actor;
+					S.FocusActorUUID = Actor ? Actor->GetUUID() : 0;
+					S.bHasFocusLocation = false;
+				}
+				else if (Focus.is<FVector>())
+				{
+					S.FocusActor = nullptr;
+					S.bHasFocusLocation = true;
+					S.FocusLocation = Focus.as<FVector>();
+				}
+				else if (Focus.is<bool>() && !Focus.as<bool>())
+				{
+					S.FocusActor = nullptr;
+					S.bHasFocusLocation = false;
+				}
+				return true;
+			});
+		Lua.set_function("GetTopDownMix",
+			[](sol::this_environment Env)
+			{
+				UWorld* World = WorldFromEnv(Env, "GetTopDownMix");
+				APlayerController* PC = World->GetPlayerController();
+				APlayerCameraManager* PCM = PC ? PC->GetCameraManager() : nullptr;
+				return PCM ? PCM->TopDownView.Mix : 0.0f;
+			});
+
 		Lua.set_function("StartHitStop",
 			[](sol::this_environment Env, float Duration, float Dilation)
 			{

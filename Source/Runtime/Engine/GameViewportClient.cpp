@@ -183,6 +183,7 @@ FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
 		{
 			FMinimalViewInfo POV = PCM->GetCameraCachePOV();
 			POV.AspectRatio = Aspect;
+			PCM->TopDownView.ViewportAspect = Aspect;   // 다음 프레임 탑뷰 돌리 줌이 화면 폭을 맞출 때 쓴다
 
 			// 위치·회전·행렬
 			OutView.ViewLocation = POV.Location;

@@ -22,6 +22,8 @@ local Keys = {
 function BeginPlay()
     -- 텍스처 토글 보스 예외 확인: TexBoss는 0단계에서도 텍스처 유지
     require("jrpg_evolution").SetAlwaysOn("TexBoss", "Texture")
+    -- 3D 토글 확인: 2D 단계 탑뷰가 테스트 물체들 가운데를 보게 (폭 16m)
+    require("jrpg_evo_view").SetFocus(FVector(2.3, -4, 5), nil, 16)
     for _, name in ipairs({ "ActShape", "ActMannequin" }) do
         local a = GetActorByName(name)
         if a then table.insert(Targets, a) else print("[ActionTest] missing actor " .. name) end
