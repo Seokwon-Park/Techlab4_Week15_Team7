@@ -3,6 +3,7 @@
 --   jrpg_session : 공용 상태와 파티        jrpg_ui     : 화면 표시
 --   jrpg_field   : 필드 탐험               jrpg_battle : 전투
 --   jrpg_util    : 소리, VFX, 카메라       jrpg_data_*, jrpg_text : 수치와 대사
+--   jrpg_present : 연출과 효과음           jrpg_evolution : 엔진 진화 단계
 -- 모듈끼리 서로 require할 수 없으므로, 필드와 전투 사이의 이동은 여기서 Flow로 연결한다.
 
 local S      = require("jrpg_session")
@@ -11,6 +12,9 @@ local UI     = require("jrpg_ui")
 local Field  = require("jrpg_field")
 local Battle = require("jrpg_battle")
 local Text   = require("jrpg_text")
+local Present = require("jrpg_present")
+local FX     = require("jrpg_fx")
+local Evo    = require("jrpg_evolution")
 
 local Actors, Run, W, SOUNDS = S.Actors, S.Run, UI.W, Util.SOUNDS
 local SafePlaySound = Util.SafePlaySound
@@ -21,6 +25,18 @@ local ShowToast = UI.ShowToast
 local BindButton = UI.BindButton
 local ForEachAllHeroes = S.ForEachAllHeroes
 local ResetRunState = S.ResetRunState
+
+-- 진화 단계는 B의 jrpg_evolution이 갖는다. 전투 데이터의 기능 이름을 B의 이름으로 바꿔 묻는다.
+local EVO_FEATURE = {
+    texture = "Texture", ["3d"] = "3D", audio = "Audio", static_mesh = "StaticMesh", anim = "Animation",
+    light = "Light", shadow = "Shadow", particle = "Particle", terrain = "Terrain",
+}
+S.EvoBridge.GetStage   = Evo.GetStage
+S.EvoBridge.ApplyStage = Evo.SetStage
+S.EvoBridge.HasFeature = function(key) return Evo.Has(EVO_FEATURE[key]) end
+
+-- 타이밍 바와 입력 잠금이 실제 시간으로 흐르므로 공격 슬로모를 켤 수 있다
+Present.EnableTimingSlowMo = true
 
 local BootTimer = 0.0
 local TitleOrbitAngle = 0.0
@@ -104,20 +120,30 @@ local function EnterTitle()
         SetViewTargetWithBlend(Actors.TitleCamera, 0.6, "EaseInOut", 2.0)
     end
     StartCameraFade(0.6, 0.0, 0.45, 0.0, 0.0, 0.0, false)
+    FX.StopBgm()
     pcall(function() obj:PlayAudio() end)
+end
+
+local function EnterField(showWelcomeToast)
+    -- 필드 BGM 액터가 있는 씬에서는 타이틀 음악을 끈다
+    if GetActorByName(FX.BGM.field) then pcall(function() obj:StopAudio() end) end
+    Present.OnFieldEnter()
+    Field.Enter(showWelcomeToast)
 end
 
 EnterIntroCutscene = function()
     ResetRunState()
+    S.SetEvoStage(0)   -- 새 게임은 진화 0단계부터. ResetRunState는 씬이 열릴 때마다 불려서 거기서 하면 안 된다
     S.State = "INTRO_CUTSCENE"
     StartCameraFade(0.8, 0.0, 0.5, 0.0, 0.0, 0.0, false)
     UI.StartDialogue(Text.INTRO_DIALOGUE, true, function()
-        Field.Enter(true)
+        EnterField(true)
     end)
 end
 
 local function EnterEndingCutscene()
     S.State = "ENDING_CUTSCENE"
+    Present.OnEnding()
     StartCameraFade(0.8, 0.0, 0.6, 1.0, 0.96, 0.85, false)
     UI.StartDialogue(Text.ENDING_DIALOGUE, true, function()
         EnterStaffRoll("RESULT_RANK")
@@ -149,7 +175,7 @@ local function RetryFromGameOver()
             Actors.Player.Location = Run.checkpointPos
             S.LockedPlayerPos = Run.checkpointPos
         end
-        Field.Enter(false)
+        EnterField(false)
         ShowToast("체크포인트(" .. Run.checkpointName .. ")에서 원정대 전원 회복 후 복귀!", 3.5)
     end
 end
@@ -202,7 +228,7 @@ EnterResultScreen = function()
 end
 
 Field.Flow.StartBattle = Battle.Start
-Battle.Flow.EnterField = Field.Enter
+Battle.Flow.EnterField = EnterField
 Battle.Flow.EnterEndingCutscene = EnterEndingCutscene
 Battle.Flow.EnterGameOver = EnterGameOver
 
@@ -354,8 +380,9 @@ function Tick(dt)
     local safeDt = math.min(dt, 0.05)
     local pressed = UpdateInputEdges()
 
+    Present.Tick(safeDt)
     if S.InputLock > 0 then
-        S.InputLock = S.InputLock - safeDt
+        S.InputLock = S.InputLock - math.min(GetDeltaTime(), 0.05)   -- 슬로모 중에도 실제 시간으로 푼다
     end
 
     if (S.State ~= "FIELD" or S.HelpOpen) and Actors.Player and Actors.Player:IsValid() then

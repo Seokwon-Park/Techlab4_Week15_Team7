@@ -129,7 +129,7 @@ function M.ResetRunState()
         greatHits = 0,
         parryCount = 0,
         dodgeCount = 0,
-        evoStage = 9,             -- 프로토타입 기본값 9 (B의 jrpg_evolution 연동 시 GetStage 우선, F6/F7로 0~9 전환 가능)
+        evoStage = 9,             -- EvoBridge가 비어 있을 때(테스트 씬)만 쓴다
         enemiesDefeated = 0,
         tutorialDone = false,
         chestOpened = false,
@@ -213,7 +213,7 @@ function M.JoinHero(heroId)
     end)
 end
 
--- B의 jrpg_evolution.lua 연동 브리지 (연결되면 EvoBridge.GetStage / HasFeature 우선 사용)
+-- B의 jrpg_evolution.lua 연동 브리지. jrpg_main이 채운다
 M.EvoBridge = {}
 
 function M.GetEvoStage()
