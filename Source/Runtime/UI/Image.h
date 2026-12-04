@@ -13,6 +13,10 @@ class UImage : public UWidget
 
 
 public:
+	void SetTexturePath(const FString& InPath) { TexturePath = InPath; ResolveTexture(); }
+	const FString& GetTexturePath() const { return TexturePath; }
+	void SetColorAndOpacity(const FLinearColor& InColor) { ColorAndOpacity = InColor; }
+
 	virtual void Paint(FUIDrawList& DrawList, float ParentOpacity) const override;
 	virtual void PostEditChangeProperty(const FProperty& Property) override;
 	virtual void OnLoaded() override { ResolveTexture(); }

@@ -36,7 +36,7 @@
                         "B": 1.0,
                         "A": 0.97
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_TopLeftCrest.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_TopLeftCrest.png"
                 }
             },
             {
@@ -104,7 +104,7 @@
                                 "B": 1.0,
                                 "A": 0.88
                             },
-                            "TexturePath": "Content/UI/JRPG/Textures/T_E33_TurnPillBg.png"
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_TurnPillBg.png"
                         }
                     },
                     {
@@ -200,7 +200,7 @@
                                 "B": 1.0,
                                 "A": 0.88
                             },
-                            "TexturePath": "Content/UI/JRPG/Textures/T_E33_TurnPillBg.png"
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_TurnPillBg.png"
                         }
                     },
                     {
@@ -296,7 +296,7 @@
                                 "B": 1.0,
                                 "A": 0.88
                             },
-                            "TexturePath": "Content/UI/JRPG/Textures/T_E33_TurnPillBg.png"
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_TurnPillBg.png"
                         }
                     },
                     {
@@ -392,7 +392,7 @@
                                 "B": 1.0,
                                 "A": 0.88
                             },
-                            "TexturePath": "Content/UI/JRPG/Textures/T_E33_TurnPillBg.png"
+                            "TexturePath": "Content/UI/JRPG/Textures/T_UI_TurnPillBg.png"
                         }
                     },
                     {
@@ -558,7 +558,7 @@
                         "B": 1.0,
                         "A": 0.96
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_BossBarFrame.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_BossBarFrame.png"
                 }
             },
             {
@@ -773,7 +773,7 @@
                         "B": 1.0,
                         "A": 0.95
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_PartyCardBg.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardBg.png"
                 }
             },
             {
@@ -804,7 +804,7 @@
                         "B": 1.0,
                         "A": 0.96
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_PartyCardActive.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardActive.png"
                 }
             },
             {
@@ -1123,7 +1123,7 @@
                         "B": 0.85,
                         "A": 0.92
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ChargeIcon.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ChargeIcon.png"
                 }
             },
             {
@@ -1236,7 +1236,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApDiamond.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApDiamond.png"
                 }
             },
             {
@@ -1301,7 +1301,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -1332,7 +1332,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -1363,7 +1363,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -1394,7 +1394,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -1425,7 +1425,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -1456,7 +1456,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -1487,7 +1487,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -1518,7 +1518,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -1549,7 +1549,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -1580,7 +1580,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -1654,7 +1654,7 @@
                         "B": 1.0,
                         "A": 0.95
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_PartyCardBg.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardBg.png"
                 }
             },
             {
@@ -1685,7 +1685,7 @@
                         "B": 1.0,
                         "A": 0.96
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_PartyCardActive.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardActive.png"
                 }
             },
             {
@@ -2004,7 +2004,7 @@
                         "B": 0.85,
                         "A": 0.92
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ChargeIcon.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ChargeIcon.png"
                 }
             },
             {
@@ -2117,7 +2117,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApDiamond.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApDiamond.png"
                 }
             },
             {
@@ -2182,7 +2182,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -2213,7 +2213,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -2244,7 +2244,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -2275,7 +2275,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -2306,7 +2306,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -2337,7 +2337,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -2368,7 +2368,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -2399,7 +2399,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -2430,7 +2430,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -2461,7 +2461,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -2535,7 +2535,7 @@
                         "B": 1.0,
                         "A": 0.95
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_PartyCardBg.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardBg.png"
                 }
             },
             {
@@ -2566,7 +2566,7 @@
                         "B": 1.0,
                         "A": 0.96
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_PartyCardActive.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardActive.png"
                 }
             },
             {
@@ -2885,7 +2885,7 @@
                         "B": 0.85,
                         "A": 0.92
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ChargeIcon.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ChargeIcon.png"
                 }
             },
             {
@@ -2998,7 +2998,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApDiamond.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApDiamond.png"
                 }
             },
             {
@@ -3063,7 +3063,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -3094,7 +3094,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -3125,7 +3125,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -3156,7 +3156,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -3187,7 +3187,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -3218,7 +3218,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -3249,7 +3249,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -3280,7 +3280,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -3311,7 +3311,7 @@
                         "B": 1.0,
                         "A": 0.85
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOff.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOff.png"
                 }
             },
             {
@@ -3342,7 +3342,7 @@
                         "B": 1.0,
                         "A": 1.0
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_ApPipOn.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_ApPipOn.png"
                 }
             },
             {
@@ -3926,7 +3926,7 @@
                         "Z": 12,
                         "W": 10
                     },
-                    "TexturePath": "Content/UI/JRPG/Textures/T_E33_CommandBg.png"
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_CommandBg.png"
                 }
             },
             {
