@@ -19,6 +19,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/Actor/MyCharacter.h"
 #include "Script/LuaActorRef.h"
 #include "Engine/World.h"
 #include "Engine/Level.h"
@@ -391,6 +392,54 @@ namespace LuaBindingsDetail
 			{
 				CameraArm(Ref).ResetCameraLag();
 			},
+			// 스프링암 설정 (필드 3D 숄더뷰 등, EVO-02)
+			"SetCameraArm", [](const FLuaActorRef& Ref, sol::table Opts) -> bool
+			{
+				USpringArmComponent* Arm = nullptr;
+				for (UActorComponent* Comp : Deref(Ref).GetComponents())
+				{
+					if (auto* Found = Cast<USpringArmComponent>(Comp)) { Arm = Found; break; }
+				}
+				if (!Arm) return false;
+				if (sol::optional<float> Len = Opts["Length"])               Arm->TargetArmLength = *Len;
+				if (sol::optional<FVector> Sock = Opts["SocketOffset"])      Arm->SocketOffset = *Sock;
+				if (sol::optional<FVector> Targ = Opts["TargetOffset"])      Arm->TargetOffset = *Targ;
+				if (sol::optional<float> Pitch = Opts["Pitch"])
+				{
+					FRotator R = Arm->GetRelativeRotation();
+					R.Pitch = *Pitch;
+					Arm->SetRelativeRotation(R);
+				}
+				if (sol::optional<bool> bCtrl = Opts["UseControlRot"])       Arm->bUsePawnControlRotation = *bCtrl;
+				if (sol::optional<bool> bYaw = Opts["InheritYaw"])           Arm->bInheritYaw = *bYaw;
+				if (sol::optional<bool> bPit = Opts["InheritPitch"])         Arm->bInheritPitch = *bPit;
+				if (sol::optional<bool> bCol = Opts["CollisionTest"])        Arm->bDoCollisionTest = *bCol;
+				if (sol::optional<bool> bLag = Opts["Lag"])                  Arm->bEnableCameraLag = *bLag;
+				if (sol::optional<float> LagSpd = Opts["LagSpeed"])          Arm->CameraLagSpeed = *LagSpd;
+				if (sol::optional<bool> bRLag = Opts["RotLag"])              Arm->bEnableCameraRotationLag = *bRLag;
+				if (sol::optional<float> RLagSpd = Opts["RotLagSpeed"])      Arm->CameraRotationLagSpeed = *RLagSpd;
+				return true;
+			},
+			// AMyCharacter의 데모 입력(좌클릭 공격·우클릭 테스트 이동)을 켜고 끈다. JRPG 필드는 끈다 (EVO-02)
+			"SetDemoActionsEnabled", [](const FLuaActorRef& Ref, bool bEnable) -> bool
+			{
+				if (auto* MyChar = Cast<AMyCharacter>(&Deref(Ref)))
+				{
+					MyChar->bDemoActionsEnabled = bEnable;
+					return true;
+				}
+				return false;
+			},
+			// AMyCharacter 점프 입력을 켜고 끈다. JRPG는 필드 이동 중에만 켠다 (EVO-02)
+			"SetJumpEnabled", [](const FLuaActorRef& Ref, bool bEnable) -> bool
+			{
+				if (auto* MyChar = Cast<AMyCharacter>(&Deref(Ref)))
+				{
+					MyChar->bJumpEnabled = bEnable;
+					return true;
+				}
+				return false;
+			},
 			"RequestMoveTo", [](const FLuaActorRef& Ref, const FVector& Goal) -> bool
 			{
 				auto* Character = Cast<ACharacter>(&Deref(Ref));
@@ -454,6 +503,9 @@ namespace LuaBindingsDetail
 				}
 				return sol::nullopt;
 			});
+		// 엔진 전체 GPU 스키닝 (기본 꺼짐). JRPG 씬처럼 스켈레탈 캐릭터가 많은 게임 씬에서만 켠다 (EVO-02)
+		Lua.set_function("SetGPUSkinningEnabled", [](bool bEnable) { USkinnedMeshComponent::SetGPUSkinningEnabled(bEnable); });
+		Lua.set_function("IsGPUSkinningEnabled", []() { return USkinnedMeshComponent::bUseGPUSkinning; });
 		// 현재 레벨의 모든 액터 (진화 대응 오브젝트를 찾을 때 한 번씩 쓴다. 매 프레임 부르지 말 것)
 		// 텍스처 평균색 { r, g, b, a } (0~1). 계산 못 한 텍스처(BC 압축 DDS 등)나 없는 경로면 nil
 		Lua.set_function("GetTextureAverageColor", [](const FString& Path, sol::this_state State) -> sol::object
