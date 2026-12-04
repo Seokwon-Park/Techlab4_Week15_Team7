@@ -13,6 +13,7 @@ struct FLuaScriptInstance::FImpl
 	sol::table PersistentState;
 	fs::file_time_type LastWriteTime;
 	float CheckTimer = 0.0f;
+	uint64 ModuleGeneration = 0; // Load할 때의 모듈 캐시 세대. 달라지면 모듈이 바뀐 것이므로 다시 Load
 	bool bTickBroken = false; // Tick에서 에러가나면 다음 Reload 전까지 Tick 멈춤
 };
 
@@ -30,7 +31,7 @@ namespace
 	}
 
 	template <typename... Ts>
-	bool CallLua(sol::environment& Env, const FString& Path, const char* Name, Ts&&... Args)
+	bool CallLua(AActor* Owner, sol::environment& Env, const FString& Path, const char* Name, Ts&&... Args)
 	{
 		if (!Env.valid())
 			return true;
@@ -39,6 +40,7 @@ namespace
 		if (Fn.get_type() != sol::type::function)
 			return true;
 
+		FLuaScriptManager::FScopedOwner Scope(Owner);
 		sol::protected_function Func = Fn;
 		sol::protected_function_result Result = Func(std::forward<Ts>(Args)...);
 		if (Result.valid())
@@ -71,8 +73,11 @@ bool FLuaScriptInstance::Load(AActor* InOwner, const FString& InPath)
 
 	std::error_code Ec;
 	Impl->LastWriteTime = fs::last_write_time(FLuaScriptManager::ToPath(Path), Ec);
+	// 실패해도 기록한다. 고장 난 모듈을 고치면 세대가 바뀌어 다시 Load된다
+	Impl->ModuleGeneration = FLuaScriptManager::Get().GetModuleGeneration();
 
 	sol::state& Lua = FLuaScriptManager::Get().GetState();
+	FLuaScriptManager::FScopedOwner Scope(Owner); // 파일 맨 위의 require가 실행하는 모듈 코드용
 
 	sol::environment NewEnv(Lua, sol::create, Lua.globals());
 	NewEnv["obj"] = FLuaActorRef::Make(Owner);
@@ -100,7 +105,7 @@ void FLuaScriptInstance::Tick(float DeltaTime)
 	if (Impl->bTickBroken)
 		return;
 
-	if (!CallLua(Impl->Env, Path, "Tick", DeltaTime))
+	if (!CallLua(Owner, Impl->Env, Path, "Tick", DeltaTime))
 	{
 		Impl->bTickBroken = true;
 		HTR_LOG(Warning, "[Lua] {} : Tick Broken", Path);
@@ -119,30 +124,35 @@ void FLuaScriptInstance::ReloadIfChanged(float DeltaTime)
 		return;
 	Impl->CheckTimer = 0.0f;
 
+	FLuaScriptManager& Manager = FLuaScriptManager::Get();
+	Manager.PollModuleChanges();
+	const bool bModulesChanged = Impl->ModuleGeneration != Manager.GetModuleGeneration();
+
 	std::error_code Ec;
 	const fs::file_time_type WriteTime = fs::last_write_time(FLuaScriptManager::ToPath(Path), Ec);
-	if (Ec || WriteTime == Impl->LastWriteTime) return;
+	const bool bFileChanged = !Ec && WriteTime != Impl->LastWriteTime;
+	if (!bFileChanged && !bModulesChanged) return;
 
 	if (Load(Owner, Path))
 	{
 		World->GetCoroutineScheduler().StopAll(Owner);
 		FLuaBindings::ReleaseCallbacks(Owner);
-		HTR_LOG(Info, "[Lua] Hot Reload: {}", Path);
+		HTR_LOG(Info, "[Lua] Hot Reload: {}{}", Path, bFileChanged ? "" : " (module changed)");
 		Call("OnReload");
 	}
 }
 
 void FLuaScriptInstance::Call(const char* Name)
 {
-	CallLua(Impl->Env, Path, Name);
+	CallLua(Owner, Impl->Env, Path, Name);
 }
 
 void FLuaScriptInstance::Call(const char* Name, float Value)
 {
-	CallLua(Impl->Env, Path, Name, Value);
+	CallLua(Owner, Impl->Env, Path, Name, Value);
 }
 
 void FLuaScriptInstance::Call(const char* Name, AActor* Other)
 {
-	CallLua(Impl->Env, Path, Name, FLuaActorRef::Make(Other));
+	CallLua(Owner, Impl->Env, Path, Name, FLuaActorRef::Make(Other));
 }
