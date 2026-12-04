@@ -22,6 +22,7 @@ local Hero, Enemy, Cam
 local HeroOrigin = FVector(0, 0, 0)
 local ShowcaseRunning = false
 local DodgeRunning = false
+local FieldGimmickOn = false
 
 local function KeyJustPressed(key)
     return IsKeyPressed(key)
@@ -97,6 +98,38 @@ local function Trigger(index)
     elseif index == 12 then
         print("[VFX Test] T: Taunt (도발 - 시전자 붉은 기운 + 상대 머리 위 빠직 마크)")
         VFX.PlayTaunt(Hero, target, { force = true })
+    elseif index == 13 then
+        print("[VFX Test] E: ElectricMagic (전기/번개 속성 공격 - 8단계 쳐내기 전용)")
+        VFX.PlayElectricMagic(target, { force = true })
+    elseif index == 14 then
+        print("[VFX Test] Q: HitImpact (일반 물리 타격 임팩트)")
+        VFX.PlayHitImpact(target, { force = true })
+    elseif index == 15 then
+        print("[VFX Test] D: DustPuff (가벼운 발밑 먼지)")
+        VFX.PlayDustPuff(Hero, { force = true })
+    elseif index == 16 then
+        print("[VFX Test] F: HeavyImpactDust (묵직한 충격 먼지)")
+        VFX.PlayHeavyImpactDust(target, { force = true })
+    elseif index == 17 then
+        print("[VFX Test] L: DazzleFlash (6단계 눈부심 섬광 공격)")
+        VFX.PlayDazzleFlash(target, { force = true })
+    elseif index == 18 then
+        print("[VFX Test] P: PaladinBuff (6단계 성기사 빛 버프)")
+        VFX.PlayPaladinBuff(Hero, { force = true })
+    elseif index == 19 then
+        print("[VFX Test] X: EnemyDeath (적 처치 소멸 연출)")
+        VFX.PlayEnemyDeath(target, { force = true })
+    elseif index == 20 then
+        FieldGimmickOn = not FieldGimmickOn
+        if FieldGimmickOn then
+            print("[VFX Test] B: FieldGimmick ON (덩굴 불꽃 + 길 안내 바람)")
+            VFX.StartFieldFire(target, { force = true })
+            VFX.StartFieldWind(Hero, { force = true })
+        else
+            print("[VFX Test] B: FieldGimmick OFF")
+            VFX.StopFieldFire(target)
+            VFX.StopFieldWind(Hero)
+        end
     end
 end
 
@@ -128,7 +161,8 @@ function BeginPlay()
     end
     print("============================================================")
     print("[Test_B_Particles] 키 조작:")
-    print("  1: 불속성 마법 | 2: 쳐내기 유체 파동 | 3: 회피 스피드라인 | 4: 진화 | H: 신성 힐 | T: 도발(빠직)")
+    print("  1: 불속성 마법 | 2: 쳐내기 파동 | 3: 회피 스피드라인 | 4: 진화 | H: 신성 힐 | T: 도발(빠직)")
+    print("  E: 전기 번개 | Q: 물리 타격 | D: 가벼운 먼지 | F: 충격 먼지 | L: 눈부심 | P: 성기사 버프 | X: 적 처치 | B: 필드 불/바람")
     print("  5: 바바리안 | 6: 탱커 | 7: 활 | 8: 마법사 | 9: 사제 | 0: 성기사 (멀티컬러 리본)")
     print("  Space: 전체 자동 쇼케이스 | R: 위치 초기화")
     print("============================================================")
@@ -152,6 +186,14 @@ function Tick(dt)
     if KeyJustPressed("0") then Trigger(10) end
     if KeyJustPressed("h") then Trigger(11) end
     if KeyJustPressed("t") then Trigger(12) end
+    if KeyJustPressed("e") then Trigger(13) end
+    if KeyJustPressed("q") then Trigger(14) end
+    if KeyJustPressed("d") then Trigger(15) end
+    if KeyJustPressed("f") then Trigger(16) end
+    if KeyJustPressed("l") then Trigger(17) end
+    if KeyJustPressed("p") then Trigger(18) end
+    if KeyJustPressed("x") then Trigger(19) end
+    if KeyJustPressed("b") then Trigger(20) end
     if KeyJustPressed("space") then RunShowcase() end
     if KeyJustPressed("r") and Hero and Hero:IsValid() then
         Hero.Location = HeroOrigin
