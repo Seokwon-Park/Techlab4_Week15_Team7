@@ -7,8 +7,8 @@
 | Role | Member | Scope | Owned Files |
 |---|---|---|---|
 | **A** | `박석원` | Combat rules, class skills, main state machine | `jrpg_main.lua`, `jrpg_battle.lua`, `jrpg_data_party.lua`, `jrpg_session.lua`, `jrpg_util.lua` |
-| **B** | `고준원` | Evolution system (incl. C++), reveal cinematics, battle camera, external assets | `Source/` (C++), `jrpg_evolution.lua`, `jrpg_evolution_director.lua`, `jrpg_evo_*.lua`, `jrpg_action.lua`, `jrpg_battle_actor.lua` |
-| **C** | `김종곤` | Stages 1-9 + Final scenes, persistence/checkpoints, enemy content, terrain | `jrpg_field.lua`, `jrpg_data_enemy.lua`, shared stage scenes (`HitoriProject/Content/Scenes/`) |
+| **B** | `김종곤` | Evolution system (incl. C++), reveal cinematics, battle camera, external assets | `Source/` (C++), `jrpg_evolution.lua`, `jrpg_evolution_director.lua`, `jrpg_evo_*.lua`, `jrpg_action.lua`, `jrpg_battle_actor.lua` |
+| **C** | `고준원` | Stages 1-9 + Final scenes, persistence/checkpoints, enemy content, terrain | `jrpg_field.lua`, `jrpg_data_enemy.lua`, shared stage scenes (`HitoriProject/Content/Scenes/`) |
 | **D** | `황성민` | Tiered UI, text/story, audio, combat presentation | `HitoriProject/Content/UI/JRPG/*.widget`, `HitoriProject/Content/UI/JRPG/Textures/*`, `HitoriProject/Content/Fonts/Galmuri11.*`, `jrpg_ui.lua`, `jrpg_text.lua`, `jrpg_fx.lua`, `jrpg_present.lua` |
 
 ## 13 Cross-Role Contracts (Section 18)

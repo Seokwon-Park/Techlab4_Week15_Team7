@@ -163,6 +163,7 @@ bool UPrimitiveComponent::MoveComponent(const FVector& Delta, const FRotator& Ne
 void UPrimitiveComponent::PostEditChangeProperty(const FProperty& Property)
 {
 	if (Property.Name == "bCastShadow" ||
+		Property.Name == "bCastHiddenShadow" ||
 		Property.Name == "bReceiveShadow" ||
 		Property.Name == "bReceivesDecals" ||
 		Property.Name == "TranslucencySortPriority")
@@ -186,6 +187,16 @@ void UPrimitiveComponent::SetCastShadow(bool NewValue)
 	if (bCastShadow != NewValue)
 	{
 		bCastShadow = NewValue;
+		MarkRenderStateDirty();
+		if (UWorld* World = GetWorld()) World->GetScene().InvalidateAllShadows();
+	}
+}
+
+void UPrimitiveComponent::SetCastHiddenShadow(bool NewValue)
+{
+	if (bCastHiddenShadow != NewValue)
+	{
+		bCastHiddenShadow = NewValue;
 		MarkRenderStateDirty();
 		if (UWorld* World = GetWorld()) World->GetScene().InvalidateAllShadows();
 	}

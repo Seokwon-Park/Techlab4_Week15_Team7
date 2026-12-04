@@ -2,7 +2,7 @@
 id: EVO-03
 title: Evolution Reveal Sequence Framework and 9 Feature Cinematics
 status: Waiting
-assignee: 고준원
+assignee: 김종곤
 branch:
 area: EVO
 depends_on: [EVO-02]

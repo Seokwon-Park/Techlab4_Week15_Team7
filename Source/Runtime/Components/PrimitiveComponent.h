@@ -89,9 +89,13 @@ public:
 
 	void SetCastShadow(bool NewValue);
 	void SetReceiveShadow(bool NewValue);
+	void SetCastHiddenShadow(bool NewValue);
 
 	UPROPERTY(EditAnywhere)
 	bool bCastShadow = true;
+	// UE의 bCastHiddenShadow: 숨겨져 있어도(Visible 끔 / 게임에서 숨김) 그림자는 드리운다. bCastShadow도 켜져 있어야 한다
+	UPROPERTY(EditAnywhere)
+	bool bCastHiddenShadow = false;
 	UPROPERTY(EditAnywhere)
 	bool bReceiveShadow = true;
 	UPROPERTY(EditAnywhere)

@@ -2,7 +2,7 @@
 id: EVO-04
 title: Character Primitives, Enemy Visuals, Particle VFX and External Assets
 status: Waiting
-assignee: 고준원
+assignee: 김종곤
 branch:
 area: EVO
 depends_on: []

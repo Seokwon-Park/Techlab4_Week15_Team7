@@ -247,7 +247,8 @@ void FSceneRenderer::AddInteractingPrimitives(FScene& Scene, FProjectedShadowInf
 		},
 		[&](FPrimitiveSceneProxy* Proxy)
 		{
-			if (!Proxy->bCastsShadow || !Proxy->IsShown(View.bGameView)) return;
+			if (!Proxy->bCastsShadow) return;
+			if (!Proxy->IsShown(View.bGameView) && !Proxy->bCastHiddenShadow) return;   // UE bCastHiddenShadow
 			if (Proxy->IsSkinned() && !CachedViewContext.bShowSkeletalMesh) return;
 			if (Proxy->GetMesh() ? !Proxy->GetRenderState() : !Proxy->HasDynamicShadowElements()) return;
 

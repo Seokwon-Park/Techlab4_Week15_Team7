@@ -8,6 +8,7 @@ local EnemyData   = require("jrpg_data_enemy")
 local BattleClock = require("jrpg_battle_clock")
 local Judge       = require("jrpg_battle_judge")
 local View        = require("jrpg_battle_present")
+local BattleCam   = require("jrpg_battle_camera")   -- 카메라 샷은 B 모듈이 전투 틀 기준으로 계산
 
 local M = {}
 
@@ -16,7 +17,6 @@ local M = {}
 M.Flow = {}
 
 local Actors, Run, W, SOUNDS = S.Actors, S.Run, UI.W, Util.SOUNDS
-local AimCamera = Util.AimCamera
 local SetBattleAnim = Util.SetBattleAnim
 local SetChildText = UI.SetChildText
 local SetChildVisible = UI.SetChildVisible
@@ -142,17 +142,6 @@ local ENEMY_FORMATION_POS = {
         FVector(1.35, -35.35, 0.0),
         FVector(1.10, -33.55, 0.0),
     },
-}
-
-local BattleCamIntroStartPos    = FVector(-9.80, -36.90, 2.60)
-local BattleCamIntroStartTarget = FVector(1.20,  -35.35, 0.85)
-local BattleCamDefaultPos       = FVector(-8.50, -36.55, 2.30)
-local BattleCamDefaultTarget    = FVector(1.20,  -35.35, 0.72)
-
-local BattleSlotCamOffsets = {
-    FVector(0.35, -0.15, -0.05),
-    FVector(0.25, -0.65, -0.05),
-    FVector(0.25,  0.55, -0.05),
 }
 
 -- ============================================================================
@@ -306,12 +295,6 @@ end
 
 local function AreAllEnemiesDead()
     return #GetAliveEnemies() == 0
-end
-
-local function GetBattleChoiceCam(slotIdx)
-    local off = BattleSlotCamOffsets[slotIdx or 1] or FVector(0, 0, 0)
-    local tgt = GetEnemyPos(GetSelectedEnemy())
-    return BattleCamDefaultPos + off, FVector(tgt.x, tgt.y, 0.72)
 end
 
 local function Dir2DToPos(fromPos, toPos)
@@ -728,8 +711,7 @@ function M.SelectTarget(enemyIdx)
     SafePlaySound(SOUNDS.step, 0.35, 1.35)
     Emit("Battle.TargetChanged", { enemyIdx = enemyIdx })
     if Battle.subState == "PLAYER_CHOICE" then
-        local camPos, camTgt = GetBattleChoiceCam(Battle.activeSlot)
-        AimCamera(Actors.BattleCamera, camPos, camTgt)
+        BattleCam.Shot("Choice", GetSlotActor(Battle.activeSlot))
     end
     RefreshBattleUI()
 end
@@ -770,8 +752,7 @@ BeginPlayerChoice = function(showCutIn)
     SetChildVisible(W.Battle, "SwapPanel", false)
     UI.HideDodgeGrid()
     PositionBattleTurnMarker(false, false)
-    local camPos, camTgt = GetBattleChoiceCam(Battle.activeSlot)
-    AimCamera(Actors.BattleCamera, camPos, camTgt)
+    BattleCam.Shot("Choice", GetSlotActor(Battle.activeSlot))
     if showCutIn and active then
         SetBattleBanner(active.display .. "의 턴", 0.85)
     end
@@ -1016,7 +997,7 @@ CheckPostDamageFlow = function(allowSummonFollowup)
             StartHitStop(0.16, 0.10)
             StartCameraFade(0.55, 0.0, 0.7, 0.85, 0.05, 0.08, false)
             SafePlaySound(SOUNDS.heavy, 0.95, 0.65)
-            AimCamera(Actors.BattleCamera, FVector(-3.8, -36.2, 1.55), GetEnemyPos(e) + FVector(0.0, 0.0, 1.95))
+            BattleCam.Shot("EnemyRoar")
             Battle.log1 = "심연의 군주가 분노로 포효한다! 🔥 BOSS PHASE 2 각성!!"
             Battle.log2 = "공격력 상승 + 전체 공격 메테오 패턴 해금!"
             SetBattleBanner("🔥 BOSS PHASE 2 · 심연 각성!! 🔥", 1.6)
@@ -1036,7 +1017,7 @@ CheckPostDamageFlow = function(allowSummonFollowup)
             Battle.summonDmg = 16 + (Battle.summonPower or 1) * 9 + math.random(-2, 3)
             SyncSummonActorVisual()
             SetBattleAnim(Actors.BattleSummon, "DoAttack", true)
-            AimCamera(Actors.BattleCamera, FVector(-5.2, -38.4, 2.00), GetEnemyPos(targetEnemy) + FVector(0.0, 0.0, 1.25))
+            BattleCam.Shot("Summon")
             Battle.log1 = string.format("👻 그림자 수호령의 협동 추격!! %s에게 추가 %d 데미지!", targetEnemy.name, Battle.summonDmg)
             Battle.log2 = string.format("수호령 유지 남은 턴: %d턴", Battle.summonTurns)
             SetBattleBanner(string.format("👻 수호령 협동 추격! (-%d)", Battle.summonDmg), 0.95)
@@ -1078,7 +1059,7 @@ local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpel
     SetChildVisible(W.Battle, "QtePanel", false)
     SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", false)
     SetBattleAnim(GetSlotActor(Battle.activeSlot), isSkill and "DoSkill" or "DoAttack", true)
-    AimCamera(Actors.BattleCamera, FVector(-4.6, -38.8, 2.05), GetEnemyPos(targetEnemy) + FVector(0.0, 0.0, 1.35))
+    BattleCam.Shot("Attack")
 
     Battle.log1 = string.format("[%s] %s! %s에게 %d 데미지!",
         active.name, isSkill and active.skillName or "공격", targetEnemy.name, finalDmg)
@@ -1248,7 +1229,7 @@ function M.TriggerCommand(cmd)
         SetTimingZoneVisual(false)
         -- 공격 모션 시작 + 슬로모션 상태에서 타이밍 바 진행 (Expedition 33 연출)
         SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoAttack", true)
-        AimCamera(Actors.BattleCamera, FVector(-4.8, -38.5, 2.00), GetEnemyPos(targetEnemy) + FVector(0.0, 0.0, 1.30))
+        BattleCam.Shot("Attack")
         StartHitStop(1.2, 0.20)
         SetChildText(W.Battle, "TimingPrompt",
             string.format("⚡ [%s] 일반 공격 → %s! 황금 구간 [SPACE/클릭] (PERFECT 시 AP +1!)%s",
@@ -1359,7 +1340,7 @@ function M.TriggerCommand(cmd)
                 string.format("🏹 [%s] 정밀사격 → %s! [SPACE]를 꾹 눌러 차징, 떼면 조준 시작!",
                     active.name, targetEnemy and targetEnemy.name or "적"))
             SetChildText(W.Battle, "TimingResult", "0s x2.0(±120ms) | 0.5s x2.5(±72ms) | 1.0s x3.5(±42ms) | 1.5s x5.0(±24ms)")
-            AimCamera(Actors.BattleCamera, FVector(-5.5, -35.8, 2.05), GetEnemyPos(targetEnemy) + FVector(0, 0, 1.35))
+            BattleCam.Shot("Rapid")
             RefreshBattleUI()
             SafePlaySound(SOUNDS.chime, 0.55, 1.25)
             return
@@ -1386,7 +1367,7 @@ function M.TriggerCommand(cmd)
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "QtePanel", true)
             SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", true)
-            AimCamera(Actors.BattleCamera, FVector(-6.2, -37.5, 2.00), GetEnemyPos(targetEnemy) + FVector(0, 0, 1.35))
+            BattleCam.Shot("Cast")
             Battle.qteHitMult = mCfg.perKeyMult or 0.40
             SetChildText(W.Battle, "QteTitle",
                 string.format("[주문 캐스팅] %s → %s! 3초 내 W/A/S/D 10개 순서 입력!",
@@ -1409,7 +1390,7 @@ function M.TriggerCommand(cmd)
             SetChildVisible(W.Battle, "TimingPanel", true)
             SetTimingZoneVisual(false)
             SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoSkill", true)
-            AimCamera(Actors.BattleCamera, FVector(-4.8, -38.5, 2.00), GetEnemyPos(targetEnemy) + FVector(0.0, 0.0, 1.30))
+            BattleCam.Shot("Attack")
             StartHitStop(1.2, 0.20)
             SetChildText(W.Battle, "TimingPrompt",
                 string.format("🔥 [%s] 광폭 연타 첫 타 → %s! [SPACE/클릭] 후 박자 연타!",
@@ -1899,7 +1880,8 @@ BeginEnemyTurn = function(enemyIdx)
             GetSafeHintText(firstHit and firstHit.cellPreset or "SINGLE", allowVertical, firstHit)))
     SetChildText(W.Battle, "TimingResult", Battle.rtResultText)
 
-    AimCamera(Actors.BattleCamera, FVector(-6.9, -37.1, 2.30), GetEnemyPos(e) + FVector(0, 0, 1.25))
+    -- 적 공격 중: 공격받는 캐릭터 쪽으로 살짝 다가간다 (기획 5.11). 전체 공격이면 전체 샷
+    if isAoe then BattleCam.Shot("EnemyTurn") else BattleCam.FocusOn(GetSlotActor(targetSlots[1] or 1)) end
     Battle.log1 = string.format("⚔ %s의 [%s] (%d연타) → %s!", e.name, pattern.name or "공격", #Battle.rtSeq.hits, targetName)
     Battle.log2 = allowVertical and "회피: A/D/W/S  |  쳐내기: E (AP +1 + 반격!)" or "2D 단계: A/D 회피 (W/S 잠김)  |  E 쳐내기!"
     RefreshBattleUI()
@@ -1944,6 +1926,7 @@ local function FinishBattleVictory()
     Battle.summonTurns = 0
     SyncSummonActorVisual()
     View.Leave(true)
+    BattleCam.Exit()
 
     if encounterId == "tutorial" then
         Run.tutorialDone = true
@@ -2123,7 +2106,16 @@ function M.Start(enemyId)
     })
     RefreshBattleUI()
 
-    AimCamera(Actors.BattleCamera, BattleCamIntroStartPos, BattleCamIntroStartTarget)
+    -- 아군·적 위치로 전투 틀을 잡는다. 2D면 전장 탑뷰, 3D 전환 직후 첫 전투면 탑뷰에서 아군 뒤로 내려온다
+    local camAllies, camEnemies = {}, {}
+    for i = 1, 3 do camAllies[i] = GetSlotActor(i) end
+    for _, en in ipairs(Battle.enemies or {}) do table.insert(camEnemies, GetEnemyActor(en)) end
+    local first3D = BattleCam.Enter({ Camera = Actors.BattleCamera, Allies = camAllies, Enemies = camEnemies })
+    if first3D then
+        Battle.introDuration = BattleCam.FirstBlendTime
+        Battle.stateTimer = BattleCam.FirstBlendTime
+        SetBattleBanner("세계에 높이가 생겼다! 이제 점프·숙이기로 피할 수 있다", BattleCam.FirstBlendTime)
+    end
     SetViewTargetWithBlend(Actors.BattleCamera, 0.50, "EaseInOut", 2.0)
     StartCameraFade(0.85, 0.0, 0.50, 0.0, 0.0, 0.0, false)
     StartCameraShake(isBoss and 0.45 or 0.18)
@@ -2146,17 +2138,7 @@ function M.Tick(dt, pressed)
         local dur = Battle.introDuration or 1.55
         local rawT = math.max(0.0, math.min(1.0, 1.0 - Battle.stateTimer / dur))
         local t = 1.0 - (1.0 - rawT) * (1.0 - rawT) * (1.0 - rawT)
-        local cPos = FVector(
-            BattleCamIntroStartPos.x + (BattleCamDefaultPos.x - BattleCamIntroStartPos.x) * t,
-            BattleCamIntroStartPos.y + (BattleCamDefaultPos.y - BattleCamIntroStartPos.y) * t,
-            BattleCamIntroStartPos.z + (BattleCamDefaultPos.z - BattleCamIntroStartPos.z) * t
-        )
-        local cTgt = FVector(
-            BattleCamIntroStartTarget.x + (BattleCamDefaultTarget.x - BattleCamIntroStartTarget.x) * t,
-            BattleCamIntroStartTarget.y + (BattleCamDefaultTarget.y - BattleCamIntroStartTarget.y) * t,
-            BattleCamIntroStartTarget.z + (BattleCamDefaultTarget.z - BattleCamIntroStartTarget.z) * t
-        )
-        AimCamera(Actors.BattleCamera, cPos, cTgt)
+        BattleCam.Intro(t)
         if Battle.stateTimer <= 0 then
             AdvanceTurn()
         end
@@ -2731,6 +2713,7 @@ function M.Tick(dt, pressed)
         Battle.stateTimer = Battle.stateTimer - dt
         if Battle.stateTimer <= 0 then
             View.Leave(false)
+            BattleCam.Exit()
             M.Flow.EnterGameOver()
         end
     end
