@@ -152,6 +152,41 @@ end
 M.RhythmBeat = Present.OnRhythmBeat
 M.RhythmEnd  = Present.OnRhythmEnd
 
+-- ---------------------------------------------------------------- 타이밍 바 바늘
+-- 색 구간의 한쪽 폭. 바늘이 움직이는 거리를 1로 본 값이고, JRPG_Battle.widget의 Anchors에서 계산했다.
+-- 위젯의 TimingSlider, Timing*Zone, ChargeZone_* 크기를 바꾸면 여기도 바꾼다.
+local ZONE_PERFECT, ZONE_GOOD = 0.070, 0.164
+local ZONE_CHARGE = { 0.164, 0.098, 0.057, 0.033 }   -- ChargeZone_0 ~ 3
+
+-- 판정 창의 경계에서 바늘 중심이 색 구간의 경계에 오도록 그린다. 구간 크기는 고정이고 판정 창(ms)은 바뀌기 때문이다.
+--   stops: { { 창 한쪽 폭 ms, 구간 한쪽 폭 }, ... } 안쪽부터, 마지막은 바의 끝
+local function DrawNeedle(offsetMs, stops)
+    local absMs = math.abs(offsetMs)
+    local prevMs, prevX, x = 0.0, 0.0, stops[#stops][2]
+    for _, s in ipairs(stops) do
+        if absMs <= s[1] then
+            x = prevX + (s[2] - prevX) * (absMs - prevMs) / math.max(0.001, s[1] - prevMs)
+            break
+        end
+        prevMs, prevX = s[1], s[2]
+    end
+    UI.SetChildSlider(UI.W.Battle, "TimingSlider", 0.5 + (offsetMs < 0 and -x or x))
+end
+
+-- 안쪽(노랑)과 바깥쪽(하늘) 두 구간: 공격의 PERFECT/GOOD, 적 턴의 쳐내기/회피
+function M.NeedleTwoZones(offsetMs, innerMs, outerMs, edgeMs)
+    DrawNeedle(offsetMs, { { innerMs, ZONE_PERFECT }, { outerMs, ZONE_GOOD }, { edgeMs, 0.45 } })
+end
+
+function M.NeedleSnipe(offsetMs, halfMs, tierIdx, edgeMs)
+    DrawNeedle(offsetMs, { { halfMs, ZONE_CHARGE[tierIdx] or ZONE_CHARGE[1] }, { edgeMs, 0.45 } })
+end
+
+-- 광폭 연타: 하늘색 구간 전체가 성공 창이다
+function M.NeedleRhythm(offsetMs, halfMs)
+    DrawNeedle(offsetMs, { { halfMs, ZONE_GOOD }, { halfMs * 0.45 / ZONE_GOOD, 0.45 } })
+end
+
 -- 정밀사격: 차징부터 조준이 끝날 때까지. tierIdx는 SKILL_CONFIG.snipe.tiers의 번호(1~4)
 function M.SnipeCharge(tierIdx, ratio, mult)
     for _, name in ipairs({ "TimingGreatZone", "TimingPerfectZone", "TimingGreatZoneWide", "TimingPerfectZoneWide" }) do

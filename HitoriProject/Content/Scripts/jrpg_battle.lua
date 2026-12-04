@@ -77,7 +77,7 @@ local JUDGE_CFG = PartyData.JUDGE_CONFIG or {
 }
 local SKILL_CFG = PartyData.SKILL_CONFIG or {}
 
--- 0.50 = 0ms(정확한 타격 시각). 슬라이더 0.36..0.64 ≈ ±156ms(회피), 0.44..0.56 ≈ ±67ms(쳐내기)
+-- 적 턴의 바에서 바늘이 끝에서 중앙까지 오는 시간
 local REALTIME_TRACK_HALF_MS = 560.0
 
 -- ============================================================================
@@ -1222,7 +1222,7 @@ function M.TriggerCommand(cmd)
         S.InputLock = 0.16
         SetChildVisible(W.Battle, "CommandPanel", false)
         SetChildVisible(W.Battle, "TimingPanel", true)
-        SetTimingZoneVisual(hasSoftSkill)
+        SetTimingZoneVisual(false)
         SetChildText(W.Battle, "TimingPrompt",
             string.format("⚡ [%s] 일반 공격 → %s! 황금 구간 [SPACE/클릭] (PERFECT 시 AP +1!)%s",
                 active.name, targetEnemy and targetEnemy.name or "적", hasSoftSkill and " (소프트 스킬 완화!)" or ""))
@@ -1320,6 +1320,7 @@ function M.TriggerCommand(cmd)
             Battle.pendingAction = "SNIPE"
             Battle.subState = "SNIPE_CHARGE"
             Battle.snipeHoldSec = 0.0
+            Battle.snipeTierIdx = 1
             Battle.snipeHolding = false
             Battle.snipeTier = (sCfg.tiers and sCfg.tiers[1]) or { minHoldSec = 0.0, halfMs = 120.0, mult = 2.0, label = "차징 없음 (x2.0)" }
             S.InputLock = 0.14
@@ -1379,7 +1380,7 @@ function M.TriggerCommand(cmd)
             S.InputLock = 0.16
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "TimingPanel", true)
-            SetTimingZoneVisual(hasSoftSkill)
+            SetTimingZoneVisual(false)
             SetChildText(W.Battle, "TimingPrompt",
                 string.format("🔥 [%s] 광폭 연타 첫 타 → %s! [SPACE/클릭] 후 0.4초 박자 연타!",
                     active.name, targetEnemy and targetEnemy.name or "적"))
@@ -1413,17 +1414,31 @@ local function StartBerserkRhythm(firstHitDmg, grade)
     Battle.rhythmLastBeat = 0
     S.InputLock = 0.06
     SetChildVisible(W.Battle, "TimingPanel", true)
-    SetTimingZoneVisual(hasSoftSkill)
+    SetTimingZoneVisual(false)
     SetChildText(W.Battle, "TimingPrompt",
         string.format("🔥 광폭 연타 리듬! [1/%d타] 0.4초 박자에 맞춰 [SPACE / 클릭]!", Battle.rhythmMaxHits))
     SetChildText(W.Battle, "TimingResult",
         string.format("누적 피해: %d  |  추가 타격: 0 / %d (놓치면 즉시 종료)", Battle.rhythmTotalDmg, Battle.rhythmMaxHits))
 end
 
+local function SoftSkillMult()
+    return (Battle.softSkillTurns or 0) > 0 and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
+end
+
 -- 바늘은 바를 한 번만 지나간다 (기획서 5.3). 끝에 닿으면 true
 local function AdvanceTimingNeedle(realDt)
     Battle.timingPos = math.min(0.98, Battle.timingPos + Battle.timingSpeed * realDt)
-    SetChildSlider(W.Battle, "TimingSlider", Battle.timingPos)
+    local offsetMs = (Battle.timingPos - 0.5) / Battle.timingSpeed * 1000.0
+    local edgeMs = 0.45 / Battle.timingSpeed * 1000.0
+    local softMult = SoftSkillMult()
+    if Battle.subState == "SNIPE_AIM" then
+        local halfMs = BattleClock.ClampHalfWindowMs((Battle.snipeTier.halfMs or 120.0) * softMult)
+        View.NeedleSnipe(offsetMs, halfMs, Battle.snipeTierIdx or 1, edgeMs)
+    else
+        View.NeedleTwoZones(offsetMs,
+            BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackPerfectMs * softMult),
+            BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * softMult), edgeMs)
+    end
     return Battle.timingPos >= 0.98
 end
 
@@ -1837,7 +1852,7 @@ BeginEnemyTurn = function(enemyIdx)
     S.InputLock = 0.08
     SetChildVisible(W.Battle, "CommandPanel", false)
     SetChildVisible(W.Battle, "TimingPanel", true)
-    SetTimingZoneVisual(dodgeMult > 1.05 or hasSoftSkill)
+    SetTimingZoneVisual(false)
 
     local targetName = isAoe and "파티 전원" or (primaryHero and primaryHero.name or "아군")
     local firstHit = Battle.rtSeq.hits[1]
@@ -2228,6 +2243,11 @@ function M.Tick(dt, pressed)
         end
 
     elseif Battle.subState == "TIMING_INPUT" then
+        -- 누른 순간에 화면에 보이던 바늘 위치로 판정한다 (바늘을 움직이기 전)
+        if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
+            ConfirmTimingInput(false)
+            return
+        end
         local reachedEnd = AdvanceTimingNeedle(RealDt(dt))
         if Run.debugJudgeWindow then
             local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
@@ -2239,11 +2259,7 @@ function M.Tick(dt, pressed)
                 string.format("[DBG] 오차 %+.0fms | PERFECT ±%.0fms | GOOD ±%.0fms", offMs, pHalf, gHalf))
         end
 
-        if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
-            ConfirmTimingInput(false)
-        elseif reachedEnd then
-            ConfirmTimingInput(true)
-        end
+        if reachedEnd then ConfirmTimingInput(true) end
 
     -- 6.2 바바리안 광폭 연타: 0.4초 박자(±80ms) 최대 5회 추가 타격
     elseif Battle.subState == "BERSERK_RHYTHM" then
@@ -2253,8 +2269,7 @@ function M.Tick(dt, pressed)
         local nowMs = Battle.rhythmClock:NowMs()
         local beatMs = Battle.rhythmBeatIdx * Battle.rhythmIntervalMs
         local signedMs = nowMs - beatMs
-        local sliderVal = 0.5 + (signedMs / (Battle.rhythmIntervalMs))
-        SetChildSlider(W.Battle, "TimingSlider", math.max(0.02, math.min(0.98, sliderVal)))
+        View.NeedleRhythm(signedMs, Battle.rhythmHalfMs)
 
         -- 박자 깜빡임과 박자음. 박자보다 빨리 눌러 다음 박자로 넘어가도 빠지지 않게 시계로 센다
         local beat = math.floor((nowMs + 10.0) / Battle.rhythmIntervalMs)
@@ -2292,6 +2307,7 @@ function M.Tick(dt, pressed)
                 end
             end
             Battle.snipeTier = curTier
+            Battle.snipeTierIdx = tierIdx
             local ratio = math.min(1.0, Battle.snipeHoldSec / 1.5)
             View.SnipeCharge(tierIdx, ratio, curTier.mult)
             SetChildSlider(W.Battle, "TimingSlider", math.max(0.02, math.min(0.98, ratio)))
@@ -2314,6 +2330,11 @@ function M.Tick(dt, pressed)
 
     -- 6.3 활 딜러 정밀사격: 조준 바늘
     elseif Battle.subState == "SNIPE_AIM" then
+        -- 누른 순간에 화면에 보이던 바늘 위치로 판정한다 (바늘을 움직이기 전)
+        if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
+            ConfirmSnipeAim(false)
+            return
+        end
         local reachedEnd = AdvanceTimingNeedle(RealDt(dt))
         if Run.debugJudgeWindow then
             local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
@@ -2325,11 +2346,7 @@ function M.Tick(dt, pressed)
                 string.format("[DBG] 오차 %+.0fms | PERFECT ±%.0fms | GOOD ±%.0fms", offMs, pHalf, gHalf))
         end
 
-        if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
-            ConfirmSnipeAim(false)
-        elseif reachedEnd then
-            ConfirmSnipeAim(true)
-        end
+        if reachedEnd then ConfirmSnipeAim(true) end
 
     -- 6.4 마법사 주문 캐스팅: 3초 내 W/A/S/D 10개 순서 입력 (키당 ATK ×0.4, 오입력 시 진행 안 됨)
     elseif Battle.subState == "MAGE_QTE" then
@@ -2526,8 +2543,7 @@ function M.Tick(dt, pressed)
 
         if nextHit then
             local signedMs = nowMs - nextHit.timeMs
-            local sliderVal = 0.5 + (signedMs / (REALTIME_TRACK_HALF_MS * 2.0))
-            SetChildSlider(W.Battle, "TimingSlider", math.max(0.02, math.min(0.98, sliderVal)))
+            View.NeedleTwoZones(signedMs, nextHit.parryHalfMs, nextHit.dodgeHalfMs, REALTIME_TRACK_HALF_MS)
 
             local lockRemainMs = math.max(0.0, (seq.inputLockUntil or 0.0) - nowMs)
             local lockTag = (lockRemainMs > 0) and string.format(" [잠금 %.0fms]", lockRemainMs) or ""
