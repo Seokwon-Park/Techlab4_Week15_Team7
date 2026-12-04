@@ -1,9 +1,9 @@
 ---
 id: COMBAT-08
 title: Combat Balance Config Lock, Hitstop Sync and Hero Join Hook
-status: Waiting
+status: In Progress
 assignee: 박석원
-branch:
+branch: feature/combat-08
 area: COMBAT
 depends_on: [COMBAT-05]
 created: 2026-12-04
