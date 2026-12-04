@@ -2139,6 +2139,7 @@ function M.Start(enemyId)
         encounterId = encounterId,
         isBoss = isBoss,
         enemyCount = #enemies,
+        tutorialId = template.tutorialId,
     })
     RefreshBattleUI()
 
