@@ -46,6 +46,7 @@ local JudgeTimer, JudgeDuration = 0.0, 0.0
 local DamageTimers = {}             -- 위젯 이름 -> { t, dur }
 local TutorialTimer = 0.0           -- 0 이하 = 수동으로 숨길 때까지 유지
 local NoticeTimer = 0.0
+local CurrentUITier = nil           -- 마지막으로 적용한 UI 진화 티어 (0/1/2)
 
 -- ============================================================================
 -- 위젯 공통
@@ -62,6 +63,7 @@ function M.CreateWidgets()
     W.GameOver = CreateWidget("Content/UI/JRPG/JRPG_GameOver.widget")
     W.Pause    = CreateWidget("Content/UI/JRPG/JRPG_Pause.widget")
     W.Notice   = CreateWidget("Content/UI/JRPG/JRPG_Notice.widget")
+    M.ApplyUIEvolution(GetGameValue("Evo.Stage", 0), true)
 end
 
 function M.DestroyWidgets()
@@ -82,6 +84,7 @@ function M.DestroyWidgets()
     DamageTimers = {}
     TutorialTimer = 0.0
     NoticeTimer = 0.0
+    CurrentUITier = nil
 end
 
 function M.BindButton(root, btnName, fn)
@@ -393,6 +396,8 @@ function M.RefreshFieldHUD(pos)
             SetChildText(W.FieldHUD, "FieldCharTitle" .. i, prefix .. m.display)
             SetChildText(W.FieldHUD, "FieldHpText" .. i, string.format("HP %d/%d", m.hp, m.maxHp))
             SetChildSlider(W.FieldHUD, "FieldHpBar" .. i, m.hp / math.max(1, m.maxHp))
+            local hc = M.GetHeroColor(m.id)
+            SetChildColor(W.FieldHUD, "FieldHpBar" .. i, hc[1], hc[2], hc[3], 1.0)
         end
     end
 end
@@ -442,6 +447,8 @@ function M.RefreshSwapPanel(active)
             SetChildText(W.Battle, "SwapResHpText" .. r,
                 string.format("HP %d/%d | ATK %d | SPD %d", res.hp, res.maxHp, S.GetHeroEffectiveAtk(res), S.GetHeroEffectiveSpd(res)))
             SetChildSlider(W.Battle, "SwapResHpBar" .. r, res.hp / math.max(1, res.maxHp))
+            local hc = M.GetHeroColor(res.id)
+            SetChildColor(W.Battle, "SwapResHpBar" .. r, hc[1], hc[2], hc[3], 1.0)
         end
     end
 end
@@ -569,6 +576,9 @@ function M.RefreshBattle(Battle, active, turnOrder)
         local m = Run.party[i]
         local isCurrent = (not isIntro) and (not isEnemyTurn) and (i == Battle.activeSlot) and (m.hp > 0)
         SetChildText(W.Battle, "PartyName" .. i, m.name)
+        local hc = M.GetHeroColor(m.id)
+        SetChildColor(W.Battle, "PartyName" .. i, hc[1], hc[2], hc[3], 1.0)
+        SetChildColor(W.Battle, "PartyHpBar" .. i, hc[1], hc[2], hc[3], 1.0)
         SetChildVisible(W.Battle, "PartyActiveBar" .. i, isCurrent)
 
         for _, hid in ipairs(PartyData.HERO_PORTRAIT_IDS) do
@@ -694,6 +704,8 @@ function M.RefreshMultiEnemies(enemies, selectedIdx)
             local dead = hp <= 0
             SetChildText(W.Battle, "EnemyName" .. i, dead and ("[처치] " .. (e.name or "적")) or (e.name or "적"))
             SetChildPercent(W.Battle, "EnemyHpBar" .. i, hp / maxHp)
+            local ec = M.ENEMY_COLOR
+            SetChildColor(W.Battle, "EnemyHpBar" .. i, ec[1], ec[2], ec[3], 1.0)
             SetChildText(W.Battle, "EnemyHpText" .. i, string.format("%d / %d", hp, maxHp))
             SetChildText(W.Battle, "EnemyIntentText" .. i, dead and "" or (e.intent or "대기 중"))
             SetChildShown(W.Battle, "EnemySelected" .. i, (i == selectedIdx) and not dead)
@@ -966,6 +978,119 @@ function M.TickNotice(dt)
         NoticeTimer = NoticeTimer - dt
         if NoticeTimer <= 0 then M.HideNoticeBanner() end
     end
+end
+
+-- ============================================================================
+-- UI 진화 (Tier 0 / 1 / 2)
+--   Tier 0 (Evo.Stage 0)   : 단색 박스, Galmuri11 픽셀 폰트, 초상화 = 직업 대표 색 블록, 장식 숨김
+--   Tier 1 (Evo.Stage 1~4) : 패널·초상화 텍스처 복원, 픽셀 폰트 유지, 장식 숨김
+--   Tier 2 (Evo.Stage 5~9) : Pretendard + 원래 제목 폰트(CookieRun), 장식 전부 표시
+-- 엔진에 Get 계열 바인딩이 없으므로 복원할 원본 텍스처·색은 아래 표에 고정해 둔다.
+-- ============================================================================
+local FONT_PIXEL = "Content/Fonts/Galmuri11.json"
+local FONT_HD    = "Engine/Fonts/Pretendard.json"
+local FONT_TITLE = "Engine/Fonts/CookieRun.json"
+local TEX_DIR    = "Content/UI/JRPG/Textures/"
+
+-- Tier 2에서 FONT_TITLE로 되돌릴 텍스트 (위젯 파일 원본 기준)
+local TITLE_FONT_TEXTS = {
+    Battle   = { "QteKeyText" },
+    Boot     = { "BootEngineTitle" },
+    Credits  = { "CreditsHeader" },
+    GameOver = { "GameOverTitle" },
+    Help     = { "HelpTitle" },
+    Result   = { "ResultTitle", "TotalScore", "RankLetter" },
+    Title    = { "TitleMain" },
+}
+
+-- JRPG_Battle.widget 텍스처 위젯: { 이름, 텍스처, 원본 색(Tier 1·2), Tier 0 단색 }
+local BATTLE_SKIN = {}
+local function AddSkin(name, tex, orig, flat)
+    table.insert(BATTLE_SKIN, { name = name, tex = TEX_DIR .. tex, orig = orig, flat = flat })
+end
+AddSkin("BossBarFrame",    "T_UI_BossBarFrame.png", { 1, 1, 1, 0.96 }, { 0.08, 0.08, 0.10, 0.90 })
+AddSkin("SharedApDiamond", "T_UI_ApDiamond.png",    { 1, 1, 1, 1.00 }, { 0.90, 0.90, 0.92, 1.00 })
+for p = 1, 5 do
+    AddSkin("SharedApPip" .. p .. "_Off", "T_UI_ApPipOff.png", { 1, 1, 1, 0.85 }, { 0.25, 0.26, 0.30, 0.90 })
+    AddSkin("SharedApPip" .. p .. "_On",  "T_UI_ApPipOn.png",  { 1, 1, 1, 1.00 }, { 0.95, 0.95, 0.95, 1.00 })
+end
+for q = 1, 6 do
+    AddSkin("TurnQueueBg" .. q, "T_UI_TurnPillBg.png", { 1, 1, 1, 0.88 }, { 0.10, 0.11, 0.14, 0.92 })
+end
+for i = 1, 3 do
+    AddSkin("PartyCardBg" .. i,    "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("PartyActiveBar" .. i, "T_UI_PartyCardActive.png", { 1, 1, 1, 0.96 }, { 0.94, 0.78, 0.34, 0.90 })
+end
+AddSkin("CommandPanel", "T_UI_CommandBg.png", { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0.10, 0.94 })  -- UBorder
+
+-- Tier 2에서만 보이는 장식 (모두 Visibility 3 표시 전용이라 Opacity로 제어)
+local TIER2_DECOR = { "TopLeftCrest" }
+
+function M.StageToUITier(stage)
+    stage = math.floor(stage or 0)
+    if stage <= 0 then return 0 end
+    if stage <= 4 then return 1 end
+    return 2
+end
+
+function M.GetUITier()
+    return CurrentUITier
+end
+
+local function ApplyFonts(tier)
+    local font = (tier >= 2) and FONT_HD or FONT_PIXEL
+    for key, w in pairs(W) do
+        if w and w:IsValid() then
+            w:SetFontAll(font)
+            if tier >= 2 and TITLE_FONT_TEXTS[key] then
+                for _, name in ipairs(TITLE_FONT_TEXTS[key]) do
+                    SetChildFont(w, name, FONT_TITLE)
+                end
+            end
+        end
+    end
+end
+
+local function ApplyBattleSkin(tier)
+    local root = W.Battle
+    if not root or not root:IsValid() then return end
+    for _, s in ipairs(BATTLE_SKIN) do
+        local c = (tier == 0) and s.flat or s.orig
+        SetChildTexture(root, s.name, (tier == 0) and "" or s.tex)
+        SetChildColor(root, s.name, c[1], c[2], c[3], c[4])
+    end
+    -- 초상화: Tier 0은 직업 대표 색 단색 블록, Tier 1+는 원래 그림
+    for i = 1, 3 do
+        for _, hid in ipairs(PartyData.HERO_PORTRAIT_IDS) do
+            local name = "Portrait" .. i .. "_" .. hid
+            if tier == 0 then
+                local c = M.GetHeroColor(hid)
+                SetChildTexture(root, name, "")
+                SetChildColor(root, name, c[1], c[2], c[3], 1.0)
+            else
+                SetChildTexture(root, name, TEX_DIR .. "T_Portrait_" .. hid .. ".png")
+                SetChildColor(root, name, 1.0, 1.0, 1.0, 1.0)
+            end
+        end
+    end
+    for _, name in ipairs(TIER2_DECOR) do
+        SetChildShown(root, name, tier >= 2)
+    end
+end
+
+-- stage: Evo.Stage (0~9). force = true면 같은 티어여도 다시 적용 (위젯을 새로 만든 직후 등)
+function M.ApplyUIEvolution(stage, force)
+    local tier = M.StageToUITier(stage)
+    if tier == CurrentUITier and not force then return tier end
+    CurrentUITier = tier
+    ApplyFonts(tier)
+    ApplyBattleSkin(tier)
+    return tier
+end
+
+-- 매 프레임 호출해도 되는 동기화: Evo.Stage가 티어 경계를 넘을 때만 실제로 전환
+function M.SyncUIEvolution()
+    return M.ApplyUIEvolution(GetGameValue("Evo.Stage", 0))
 end
 
 return M
