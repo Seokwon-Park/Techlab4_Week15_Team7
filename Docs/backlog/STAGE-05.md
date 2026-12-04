@@ -2,7 +2,7 @@
 id: STAGE-05
 title: Stages 6 to 9, Heightfield Terrain Stage and Final Boss Arena
 status: Waiting
-assignee: 김종곤
+assignee: 고준원
 branch:
 area: STAGE
 depends_on: [STAGE-04, EVO-04]

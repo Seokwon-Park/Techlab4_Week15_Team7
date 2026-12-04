@@ -4,7 +4,7 @@
 
 ### 2026-12-04: EVO-01 - Evolution Core, 9 Feature Toggles & Action Router
 
-- Owner: `고준원` (Role B). Merged to `main` via PR #2 (`f757637`).
+- Owner: `김종곤` (Role B). Merged to `main` via PR #2 (`f757637`).
 - Implemented evolution core registry (`jrpg_evolution.lua`), stage director (`jrpg_evolution_director.lua` with debug keys `PageUp`/`PageDown`/`Home`/`End`), action tween router (`jrpg_action.lua`: `Attack`, `Hit`, `Dodge`, `Jump`, `Crouch`, `Recenter`, `Death`, `Revive` pre-animation fallbacks + skeletal anim routing), and all 9 global feature toggles with boss exception support:
   - Stage 1 Texture (`jrpg_evo_look.lua`, average-color monochrome <-> textured, hit flash & KO gray)
   - Stage 2 3D View (`jrpg_evo_view.lua`, orthographic top-view <-> perspective dolly transition)

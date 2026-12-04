@@ -2,7 +2,7 @@
 id: STAGE-02
 title: Stage Scene Template, Field Movement, Vending Machine and Stage Warp
 status: Waiting
-assignee: 김종곤
+assignee: 고준원
 branch:
 area: STAGE
 depends_on: [STAGE-01]
