@@ -72,6 +72,7 @@ namespace
 			{ "World Settings",   EEditorIcon::World },
 			{ "Output Log",       EEditorIcon::OutputLog },
 			{ "Settings",         EEditorIcon::Settings },
+			{ "Project Settings", EEditorIcon::Settings },
 			{ "Preview Controls", EEditorIcon::Settings },
 			{ "Content Drawer",   EEditorIcon::BrowseContent },
 			{ "Asset Browser",    EEditorIcon::BrowseContent },
