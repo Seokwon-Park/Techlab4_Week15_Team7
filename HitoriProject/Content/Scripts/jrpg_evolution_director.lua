@@ -15,8 +15,27 @@ local Anim = require("jrpg_evo_anim")
 local Shadow = require("jrpg_evo_shadow")
 local Particle = require("jrpg_evo_particle")
 local Terrain = require("jrpg_evo_terrain")
-local Hero = require("jrpg_evo_hero")
-local BattleVFX = require("jrpg_evo_battlevfx")
+-- 겉모습·연출 모듈은 하나가 깨져도(로드 에러) 디렉터와 단계 키는 살아 있게 따로 불러온다
+local function SafeRequire(name)
+    local ok, mod = pcall(require, name)
+    if ok and type(mod) == "table" then return mod end
+    print("[Evo] " .. name .. " load error: " .. tostring(mod))
+    return nil
+end
+local Hero = SafeRequire("jrpg_evo_hero")
+local Enemy = SafeRequire("jrpg_evo_enemy")
+local BattleVFX = SafeRequire("jrpg_evo_battlevfx")
+
+-- 한 시스템의 에러가 매 프레임 Tick 전체를 멈추지 않게 따로 감싼다. 같은 에러는 한 번만 알린다
+local Reported = {}
+local function Guard(label, fn, ...)
+    if not fn then return end
+    local ok, err = pcall(fn, ...)
+    if not ok and not Reported[label] then
+        Reported[label] = true
+        print("[Evo] " .. label .. " error: " .. tostring(err))
+    end
+end
 
 local Keys = { "PageUp", "PageDown", "Home", "End" }
 local Prev = {}
@@ -37,17 +56,20 @@ function BeginPlay()
     Shadow.InitScene()   -- 그림자 토글 (CastShadow 끔 ↔ 원래 값)
     Particle.InitScene() -- 파티클 토글 (파티클 컴포넌트 숨김 ↔ 원래 값)
     Terrain.InitScene()  -- 지형 토글 (_Flat ↔ _Terrain 액터, 보이기 + 충돌)
-    Hero.InitScene()     -- 아군 겉모습 (직업 도형 ↔ 직업 색 마네킹, EVO-04)
     for _, k in ipairs(Keys) do Prev[k] = IsInputKeyDown(k) end
+    Guard("Hero.InitScene", Hero and Hero.InitScene)     -- 아군 겉모습 (직업 도형 ↔ 직업 색 마네킹, EVO-04)
+    Guard("Enemy.InitScene", Enemy and Enemy.InitScene)  -- 적 겉모습 (몹 X자 · 보스 가시 도형 ↔ 메시, EVO-04)
     print(string.format("[Evo] director ready (stage %d). PageUp/PageDown +-1, Home 0, End 9", Evo.GetStage()))
 end
 
 function Tick(dt)
-    Particle.Tick(dt)
-    Hero.Tick(dt)        -- 자리의 파티원이 바뀌면 도형·색을 다시 입힌다
-    BattleVFX.Tick(dt)   -- 전투 이벤트 → 파티클 (리본·마법·힐·쳐내기·회피, EVO-04)
-    if Pressed("PageUp") then Evo.Advance() end
-    if Pressed("PageDown") then Evo.SetStage(Evo.GetStage() - 1) end
-    if Pressed("Home") then Evo.SetStage(0) end
-    if Pressed("End") then Evo.SetStage(Evo.MaxStage) end
+    -- 단계 키를 먼저 본다 (아래 시스템이 에러를 내도 디버그 키는 늘 듣는다)
+    if Pressed("PageUp") then Guard("PageUp", Evo.Advance) end
+    if Pressed("PageDown") then Guard("PageDown", Evo.SetStage, Evo.GetStage() - 1) end
+    if Pressed("Home") then Guard("Home", Evo.SetStage, 0) end
+    if Pressed("End") then Guard("End", Evo.SetStage, Evo.MaxStage) end
+    Guard("Particle.Tick", Particle.Tick, dt)
+    Guard("Hero.Tick", Hero and Hero.Tick, dt)          -- 자리의 파티원이 바뀌면 도형·색을 다시 입힌다
+    Guard("Enemy.Tick", Enemy and Enemy.Tick, dt)       -- 자리의 적이 바뀌거나 2D↔3D가 바뀌면 적 도형을 다시 놓는다
+    Guard("BattleVFX.Tick", BattleVFX and BattleVFX.Tick, dt) -- 전투 이벤트 → 파티클 (리본·마법·힐·쳐내기·회피, EVO-04)
 end
