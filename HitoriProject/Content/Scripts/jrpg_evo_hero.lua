@@ -16,11 +16,13 @@
 --   Hero.Shapes             직업별 도형 표 (크기는 m, 파티원 scale이 곱해진다)
 --
 -- 피격 깜빡임·쓰러짐 회색은 jrpg_evo_look이 도형에도 똑같이 칠한다 (Look.AddComponent로 넣어 둔다).
--- 무기 메시는 에셋을 구한 뒤 (EVO-04 나머지).
+-- 직업 메시: Hero.Meshes에 있는 파티원이면 스켈레탈 메시를 그 영웅 메시(믹사모 리그)로 바꾸고,
+--   빠진 텍스처를 채우고, 애니 그래프를 믹사모 세트(jrpg_evo_animset)로 다시 만든다. 그래프는 Tick에서 지켜본다.
 -- ============================================================================
 
 local Evo = require("jrpg_evolution")
 local Look = require("jrpg_evo_look")
+local AnimSet = require("jrpg_evo_animset")
 
 local Hero = {}
 
@@ -47,6 +49,26 @@ Hero.Shapes = {
     jeonghwan = { Mesh = "Cone",     Size = { 1.20, 1.20, 1.80 } },  -- 성기사 · 원뿔
 }
 Hero.DefaultShape = { Mesh = "Cube", Size = { 0.9, 0.9, 1.6 } }
+
+-- 직업별 스켈레탈 메시 (4단계 스태틱 메시부터 보인다). 여섯 메시 모두 믹사모 리그 → 공용 스켈레톤 Hero_Archer.skeleton,
+-- 애니는 jrpg_evo_animset의 Mixamo 세트. 믹사모 메시는 +X를 보고 cm 단위라 Yaw 0, 크기 0.01 (마네킹 UAL은 Yaw 180)
+--   MeshScale: 메시가 원래부터 작게 나온 경우 곱한다 (마법사 FBX는 1/100 크기)
+--   Textures: 임포트 때 텍스처가 안 들어온 슬롯을 채운다. When = 지금 색 텍스처 경로에 든 글자, false = 색 텍스처 없는 슬롯
+local Tex = "Content/FBX/"
+Hero.Meshes = {
+    junwon    = { Mesh = "FBX/Hero_Barbarian/Hero_Barbarian.fbx.bin",
+                  Textures = { { When = false, Base = Tex .. "Hero_Barbarian/Textures/Barbare_SHD_albedo.jpg",
+                                 Normal = Tex .. "Hero_Barbarian/Textures/Barbare_SHD_normal.png" } } },
+    seongmin  = { Mesh = "FBX/Hero_WarriorTanker/Hero_WarriorTanker.fbx.bin" },
+    jonggon   = { Mesh = "FBX/Hero_Archer/Hero_Archer.fbx.bin" },
+    seokwon   = { Mesh = "FBX/Hero_Mage/Hero_Mage.fbx.bin", MeshScale = 100,
+                  Textures = { { When = "Daphne_R_diff", Normal = Tex .. "Hero_Mage/Textures/Daphne_R_norm.png" },
+                               { When = false, Base = Tex .. "Hero_Mage/Textures/Daphne_R_hair_diff.png" } } },
+    seunghyun = { Mesh = "FBX/Hero_Cleric/Hero_Cleric.fbx.bin" },
+    jeonghwan = { Mesh = "FBX/Hero_Paladin/Hero_Paladin.fbx.bin" },
+}
+Hero.MeshBaseScale = 0.01
+Hero.MeshYaw = 0
 Hero.DefaultColor = { 0.86, 0.86, 0.88 }
 
 -- 직업 색은 D의 UI 표를 그대로 쓴다 (UI가 없는 테스트 씬이면 기본값)
@@ -74,6 +96,45 @@ local function ShowVersion(entry)
     local mesh = Evo.HasFor(entry.Actor, "StaticMesh")
     if entry.Shape and entry.Shape:IsValid() and entry.Shape.Visible == mesh then entry.Shape.Visible = not mesh end
     if entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Visible ~= mesh then entry.Skeletal.Visible = mesh end
+end
+
+-- 임포트 때 빠진 텍스처를 슬롯에 채운다 (Hero.Meshes[].Textures 규칙)
+local function FillTextures(comp, rules)
+    if not rules then return end
+    for slot = 0, comp:GetNumMaterials() - 1 do
+        local cur = comp:GetMaterialTexture(slot, "BaseColorTexture")
+        local has = cur ~= nil and cur ~= "" and cur ~= "WhiteTexture"
+        for _, rule in ipairs(rules) do
+            local hit
+            if rule.When == false then hit = not has else hit = has and cur:find(rule.When, 1, true) ~= nil end
+            if hit then
+                if rule.Base then comp:SetMaterialTexture(slot, "BaseColorTexture", rule.Base) end
+                if rule.Normal then comp:SetMaterialTexture(slot, "NormalTexture", rule.Normal) end
+                break
+            end
+        end
+    end
+end
+
+-- 이 액터가 쓸 애니 그래프: 필드 플레이어는 이동 블렌드, 전투 슬롯은 전투 상태 머신
+local function BuildGraph(entry)
+    if entry.Actor.Name == Hero.FieldActor then AnimSet.BuildField(entry.Actor, entry.GraphHero) else AnimSet.BuildBattle(entry.Actor, entry.GraphHero) end
+end
+
+local function DressSkeletal(entry, heroId, heroMesh, scale)
+    local comp = entry.Skeletal
+    if entry.MeshPath ~= heroMesh.Mesh then
+        comp.SkeletalMesh = heroMesh.Mesh          -- 덮어쓴 머티리얼은 엔진이 지운다 → 텍스처 채우기·Look 다시 읽기
+        FillTextures(comp, heroMesh.Textures)
+        Look.RescanComponent(entry.Actor, comp)
+        comp.Rotation = FRotator(0, Hero.MeshYaw, 0)
+        entry.MeshPath, entry.GraphFailed, entry.GraphHero = heroMesh.Mesh, nil, heroId
+        BuildGraph(entry)
+    end
+    local s = Hero.MeshBaseScale * (heroMesh.MeshScale or 1) * scale
+    entry.Actor:SetComponentRelativeScale(comp.Name, FVector(s, s, s))
+    -- 전투·세션 코드(A)는 스켈레탈 크기를 0.01 × 파티원 크기로 다시 쓴다. MeshScale이 1이 아닌 메시는 Tick에서 매번 되돌린다
+    entry.ScaleFix = (heroMesh.MeshScale or 1) ~= 1 and FVector(s, s, s) or nil
 end
 
 function Hero.Apply(actor, heroId, scale)
@@ -107,11 +168,15 @@ function Hero.Apply(actor, heroId, scale)
     local feet = entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Location or FVector(0, 0, 0)
     entry.Shape.Location = FVector(feet.x, feet.y, feet.z + (info.Centered and sz * 0.5 or 0))
 
-    -- 색: 도형·마네킹 둘 다 직업 색 (텍스처·빛·깜빡임·회색은 Look이 이 색 위에 얹는다)
+    -- 스켈레탈: 직업 메시가 있으면 그 메시로 바꾸고 그 스켈레톤용 애니 그래프를 다시 만든다
+    local heroMesh = Hero.Meshes[heroId]
+    if heroMesh and entry.Skeletal and entry.Skeletal:IsValid() then DressSkeletal(entry, heroId, heroMesh, scale) end
+
+    -- 색: 도형은 직업 색. 마네킹(직업 메시 없음)도 직업 색, 직업 메시는 텍스처 색 그대로 (텍스처·빛·깜빡임·회색은 Look이 이 색 위에 얹는다)
     local c = HeroColor(heroId)
     Look.AddComponent(actor, entry.Shape)
     Look.SetColor(actor, entry.Shape, c[1], c[2], c[3])
-    if entry.Skeletal and entry.Skeletal:IsValid() then Look.SetColor(actor, entry.Skeletal, c[1], c[2], c[3]) end
+    if not heroMesh and entry.Skeletal and entry.Skeletal:IsValid() then Look.SetColor(actor, entry.Skeletal, c[1], c[2], c[3]) end
 
     -- 새로 붙인 도형도 그림자 토글을 따르게 한다
     if created then
@@ -185,7 +250,20 @@ function Hero.Tick(dt)
         for i, name in ipairs(Hero.Slots) do Sync(ActorNamed(name), run.party[i]) end
         Sync(ActorNamed(Hero.FieldActor), run.party[run.leaderIndex or 1])
     end
-    for _, entry in pairs(Dressed) do pcall(LockYaw, entry) end
+    for _, entry in pairs(Dressed) do
+        pcall(LockYaw, entry)
+        if entry.ScaleFix and entry.Actor:IsValid() and entry.Skeletal:IsValid() then
+            entry.Actor:SetComponentRelativeScale(entry.Skeletal.Name, entry.ScaleFix)
+        end
+        -- 액터 스크립트(필드 jrpg_player_anim 등)가 BeginPlay·리로드에서 UAL 그래프를 다시 만들면 믹사모 그래프로 되돌린다
+        if entry.MeshPath and not entry.GraphFailed and entry.Actor:IsValid() and not AnimSet.IsBuiltFor(entry.Actor, "Mixamo", entry.GraphHero) then
+            local ok, err = pcall(BuildGraph, entry)
+            if not ok then
+                entry.GraphFailed = true
+                print("[EvoHero] " .. entry.Actor.Name .. " anim graph: " .. tostring(err))
+            end
+        end
+    end
 end
 
 function Hero.RefreshAll()
