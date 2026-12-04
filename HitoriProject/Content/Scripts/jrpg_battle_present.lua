@@ -61,7 +61,12 @@ end
 -- ============================================================================
 local function WarningPrompt(seq, h)
     if h.element == "fire" then
-        return seq.allowVertical and "화염: 회피만 가능 [A / D / W / S]" or "화염: 회피만 가능 [A / D]"
+        local keys = {}   -- 빨간 칸으로 가는 키는 빼고 알려 준다
+        if not h.cells.LEFT then table.insert(keys, "A") end
+        if not h.cells.RIGHT then table.insert(keys, "D") end
+        if seq.allowVertical and not h.cells.UP then table.insert(keys, "W") end
+        if seq.allowVertical and not h.cells.DOWN then table.insert(keys, "S") end
+        return "화염: 회피만 가능 [" .. table.concat(keys, " / ") .. "]"
     elseif h.element == "electric" then
         return "전기: 쳐내기만 가능 [E]"
     end

@@ -80,7 +80,13 @@
   - `"VERTICAL"` = `{ "UP", "CENTER", "DOWN" }` (`A/D` 회피 또는 쳐내기)
   - `"ALL_CELLS"` = `{ "UP", "DOWN", "LEFT", "CENTER", "RIGHT" }` (쳐내기 전용)
 - `telegraph`: `"grid"`, `"pattern"`, `"audio"`, `"weapon"`, `"windup"`, `"feint"`, `"flash"`, `"shadow"`, `"particle"`
+  - 전투가 직접 보여 주는 것과 필요한 기능: `"audio"`(`audio`, 타격 220ms 전 예고음), `"feint"`(`anim`, 가짜 돌진), `"flash"`(`light`, 타격 280ms 전 번쩍임), `"shadow"`(`shadow`, 4.2m 뛰어올랐다가 타격 시각에 착지)
+  - 기능을 얻지 못했고 `bossException`도 아니면 예고 없이 보통 공격으로 나온다
+  - `"pattern"`(`texture`)과 `"weapon"`(`static_mesh`)은 안내 문구만 나온다. 무늬와 무기 모양은 적의 에셋으로 보여 준다
+  - `"windup"`과 `"particle"`은 전투 코드가 쓰지 않는다. 낙하 공격의 바닥 그림자 크기도 전투 코드가 바꾸지 않는다
 - `element`: `"none"`(기본), `"fire"`(회피만 가능), `"electric"`(쳐내기만 가능)
+  - `particle`을 얻었거나 `bossException = "particle"`인 적만 속성이 적용된다. 아니면 `"none"`으로 다룬다
+  - `"fire"`는 `"ALL_CELLS"`와 함께 쓰지 않는다. 회피할 칸도 없고 쳐낼 수도 없다
 - `targetRule` (패턴마다): `"random"`(기본), `"lowest_hp"`, `"all_allies"`(파티 전체)
   - 도발 중이면 `"random"`과 `"lowest_hp"`는 도발한 탱커를 노린다. `"all_allies"`에는 도발이 듣지 않는다
 - `patternSelect` (적마다): `"cycle"`(순서대로, 기본), `"random"`, `"hp_phase"`
