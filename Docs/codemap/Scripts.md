@@ -33,6 +33,7 @@
 | `jrpg_text.lua` | D | Team 7 story (`STORY` table), dialogue beats, staff roll, tutorial/unlock/join notices |
 | `jrpg_fx.lua` | D | Sound playback wrapper & combat presentation (hitstop, timestop, slowmo, camera zoom) |
 | `jrpg_present.lua` | D | Presentation integration facade combining `jrpg_ui`, `jrpg_fx`, and `jrpg_text` |
+| `Test/test_d_ui_showcase.lua` | D | Interactive hotkey QA harness cycling all 11 widgets, Tier 0/1/2, battle overlays, and 24 SFX cues (`UI-11`) |
 
 ## Key Engine C++ Binding Files (`Source/Runtime/`)
 
