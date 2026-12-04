@@ -15,7 +15,7 @@
 --   EvoCut.IsPlaying()
 --   EvoCut.TurnOn[기능 Id] = function(ctx) … end   -- 기능별 켜짐 연출 (계획 16번). ctx.Apply()로 기능을 켠다.
 --                                                   -- 함수가 끝날 때까지 기다린다 (ctx.Wait(초) 사용). 없으면 공통 연출(번쩍 + 전환)
---   EvoCut.ShowText(title, sub) / EvoCut.HideText()  -- 문구 표시. D가 위젯을 바꾸려면 이 두 함수를 덮어쓴다
+--   EvoCut.ShowText(title, sub, stage) / EvoCut.HideText()  -- 문구 표시. D의 진화 배너(JRPG_Notice)가 있으면 그것, 없으면 EvoUnlock.widget
 --
 -- 시간은 실제 시간(GetDeltaTime)으로 잰다. 슬로모·정지는 엔진 히트스톱(StartHitStop: 실제 시간 동안 월드 시간 배율)을 쓴다.
 -- ============================================================================
@@ -41,7 +41,22 @@ local Widget = nil
 
 -- ── 문구 (D가 덮어써도 된다) ────────────────────────────────────────────
 
-function EvoCut.ShowText(title, sub)
+-- D의 진화 배너(JRPG_Notice, Text.EVOLUTION_NOTICES)가 떠 있으면 그것을 쓴다.
+-- jrpg_present도 단계가 바뀔 때 같은 배너를 띄우므로, 같은 배너를 다시 채울 뿐 두 개가 겹치지 않는다.
+local UsingNotice = false
+
+local function DUI()
+    local ok, UI = pcall(require, "jrpg_ui")
+    if ok and type(UI) == "table" and UI.W and UI.W.Notice and UI.W.Notice:IsValid() then return UI end
+    return nil
+end
+
+function EvoCut.ShowText(title, sub, stage)
+    local UI = stage and DUI()
+    if UI and UI.ShowEvolutionNotice(stage, 30.0) then   -- 끝날 때 HideText로 내린다
+        UsingNotice = true
+        return
+    end
     if not (Widget and Widget:IsValid()) then
         local ok, w = pcall(CreateWidget, EvoCut.WidgetPath)
         Widget = ok and w or nil
@@ -56,6 +71,11 @@ function EvoCut.ShowText(title, sub)
 end
 
 function EvoCut.HideText()
+    if UsingNotice then
+        local UI = DUI()
+        if UI then UI.HideNoticeBanner() end
+        UsingNotice = false
+    end
     if Widget and Widget:IsValid() then
         Widget.Visible = false
         Widget:RemoveFromViewport()
@@ -149,7 +169,7 @@ function EvoCut.Play(opts)
             Flash(0.5, EvoCut.FreezeTime)
             if not Wait(EvoCut.FreezeTime) then break end
             TimeScale(1.0)
-            EvoCut.ShowText(feature.Name .. " 기능 획득!", "세계가 한 단계 진화했다")  -- 3 문구
+            EvoCut.ShowText(feature.Name .. " 기능 획득!", "세계가 한 단계 진화했다", stage)  -- 3 문구 (D 배너가 있으면 그것)
             if not Wait(EvoCut.TextLeadTime) then break end
             local custom = EvoCut.TurnOn[feature.Id]                   -- 4 켜짐
             if custom then
