@@ -21,6 +21,72 @@ namespace
 	constexpr int32 MaxAnimationReferenceRate = 1920;
 	constexpr double AnimationTimePrecision = 1.e-4;
 
+	// 애니만 든 FBX를 공용 스켈레톤에 넣을 때: 스케일 키를 "원본 리그의 바인드 스케일" 기준에서 "스켈레톤 기본 스케일" 기준으로 옮긴다.
+	// 믹사모는 애니를 받은 캐릭터 리그의 본 스케일을 그대로 굽는다 (Hips 100 리그에서 받으면 Hips 키 = 100).
+	// 재생 때 UAnimSequence::RetargetScale이 스켈레톤 기본 → 메시 바인드로 다시 옮기므로, 어느 리그에서 받은 애니든 같은 크기가 된다.
+	void NormalizeScaleToSkeleton(UAnimSequence& Sequence, const TArray<FBoneInfo>& SourceBones, const USkeleton& Skeleton)
+	{
+		const UAnimDataModel* Model = Sequence.GetDataModel();
+		if (!Model) return;
+		const FFrameRate FrameRate = Model->GetFrameRate();
+		const float PlayLength = Model->GetPlayLength();
+		TArray<FBoneAnimationTrack> Tracks = Model->GetBoneAnimationTracks();
+		auto Ratio = [](float To, float From) { return std::abs(From) > KINDA_SMALL_NUMBER ? To / From : 1.0f; };
+		bool bChanged = false;
+		for (FBoneAnimationTrack& Track : Tracks)
+		{
+			const auto Source = std::find_if(SourceBones.begin(), SourceBones.end(),
+				[&Track](const FBoneInfo& Bone) { return Bone.Name == Track.Name; });
+			const int32 SkeletonBone = Skeleton.FindBoneIndex(Track.Name);
+			if (Source == SourceBones.end() || SkeletonBone < 0) continue;
+			const FVector& From = Source->LocalBindPose.Scale;
+			const FVector& To = Skeleton.GetBones()[SkeletonBone].RefPose.Scale;
+			const FVector Factor(Ratio(To.X, From.X), Ratio(To.Y, From.Y), Ratio(To.Z, From.Z));
+			if (std::abs(Factor.X - 1.0f) < 1.e-4f && std::abs(Factor.Y - 1.0f) < 1.e-4f && std::abs(Factor.Z - 1.0f) < 1.e-4f) continue;
+			for (FVector& Key : Track.InternalTrack.ScaleKeys)
+			{
+				Key = FVector(Key.X * Factor.X, Key.Y * Factor.Y, Key.Z * Factor.Z);
+			}
+			bChanged = true;
+		}
+		if (bChanged)
+		{
+			Sequence.Initialize(Sequence.GetClipName(), std::move(Tracks), FrameRate, PlayLength);
+		}
+	}
+
+	// FFbxAnimationImportOptions::bInPlace. 루트 본 트랙의 X·Y에서 첫 키→끝 키 직선 이동을 시간에 비례해 뺀다.
+	// 걷기·달리기는 한 걸음 안의 흔들림만 남고, 구르기·쓰러짐처럼 끝이 다른 곳인 클립은 제자리에서 끝난다.
+	void MakeRootInPlace(UAnimSequence& Sequence, const TArray<FBoneInfo>& Bones)
+	{
+		const UAnimDataModel* Model = Sequence.GetDataModel();
+		if (!Model) return;
+		const FFrameRate FrameRate = Model->GetFrameRate();
+		const float PlayLength = Model->GetPlayLength();
+		TArray<FBoneAnimationTrack> Tracks = Model->GetBoneAnimationTracks();
+		bool bChanged = false;
+		for (FBoneAnimationTrack& Track : Tracks)
+		{
+			const bool bRoot = std::any_of(Bones.begin(), Bones.end(),
+				[&Track](const FBoneInfo& Bone) { return Bone.ParentIndex < 0 && Bone.Name == Track.Name; });
+			TArray<FVector>& Keys = Track.InternalTrack.PosKeys;
+			if (!bRoot || Keys.Num() < 2) continue;
+			const FVector First = Keys[0];
+			const FVector Drift = Keys[Keys.Num() - 1] - First;
+			for (int32 Index = 0; Index < Keys.Num(); ++Index)
+			{
+				const float Alpha = static_cast<float>(Index) / static_cast<float>(Keys.Num() - 1);
+				Keys[Index].X -= Drift.X * Alpha;
+				Keys[Index].Y -= Drift.Y * Alpha;
+			}
+			bChanged = true;
+		}
+		if (bChanged)
+		{
+			Sequence.Initialize(Sequence.GetClipName(), std::move(Tracks), FrameRate, PlayLength);
+		}
+	}
+
 	int32 GetTimeSampleRate(double DeltaTime)
 	{
 		const double OriginalRate = 1.0 / DeltaTime;
@@ -485,11 +551,16 @@ namespace
 		
 		std::vector<TArray<uint32>> SlotIndices(Geometry.MaterialSlots.Num());
 		TMap<FVertexKey, uint32, FVertexKeyHash> VerticesByValue;
+		int32 BrokenUVCount = 0;
+		bool bBrokenColorWarned = false;
 		// 삼각형마다 Material Slot을 정하고, 세 Polygon Vertex를 엔진 정점 번호로 변환한다.
 		// 정점 조합은 Node 전체에서 공유하고, 삼각형 Index는 Slot별로 모아 나중에 Section으로 묶는다.
 		for (int Polygon = 0; Polygon < Mesh->GetPolygonCount(); ++Polygon)
 		{
-			if (Mesh->GetPolygonSize(Polygon) != 3) { Error = "triangulation left a non-triangle"; return false; }
+			// 사각형은 SDK Triangulate를 거치지 않고 여기서 부채꼴(0,1,2)(0,2,3)로 나눈다 (ReadMeshData 참고)
+			const int PolygonSize = Mesh->GetPolygonSize(Polygon);
+			if (PolygonSize < 3) continue;
+			if (PolygonSize > 4) { Error = "triangulation left a polygon with more than 4 corners"; return false; }
 			int Slot = 0;
 			// ByPolygon이면 현재 Polygon 칸, AllSame이면 0번 칸을 읽는다.
 			// Material IndexArray의 값은 Node의 Material Slot 번호다. 누락되거나 범위를 벗어나면 Slot 0을 사용한다.
@@ -503,6 +574,9 @@ namespace
 				if (Slot < 0 || Slot >= Geometry.MaterialSlots.Num()) { Slot = 0; Warn(Warnings, "Invalid material assignment uses slot 0: " + FString(Node->GetName())); }
 			}
 			else Warn(Warnings, "Missing material layer uses slot 0: " + FString(Node->GetName()));
+			for (int Fan = 1; Fan + 1 < PolygonSize; ++Fan)
+			{
+			const int Corners[3] = { 0, Fan, Fan + 1 };
 			uint32 Triangle[3];
 			// 각 꼭짓점의 CP(위치 번호)와 PV(Polygon Vertex 칸 번호)로 Normal/UV/Color를 조회한다.
 			// 엔진 좌표계의 Position/Normal을 옮기고 Normal 정규화와 UV의 V 반전을 적용한다.
@@ -510,15 +584,34 @@ namespace
 			// Triangle에 넣는 값은 CP 번호가 아니라 최종 Geometry.Vertices의 정점 번호다.
 			for (int Corner = 0; Corner < 3; ++Corner)
 			{
-				const int CP = Mesh->GetPolygonVertex(Polygon, Corner);
+				const int CP = Mesh->GetPolygonVertex(Polygon, Corners[Corner]);
 				if (CP < 0 || CP >= Mesh->GetControlPointsCount()) { Error = "control point index out of range"; return false; }
-				const int PV = Mesh->GetPolygonVertexIndex(Polygon) + Corner;
+				const int PV = Mesh->GetPolygonVertexIndex(Polygon) + Corners[Corner];
 				FbxVector4 Normal;
 				FbxVector2 UV(0, 0);
 				FbxColor Color(1, 1, 1, 1);
 				if (!ReadElement(Normals, CP, PV, Polygon, Normal, Error)) return false;
-				if (UVs && !ReadElement(UVs, CP, PV, Polygon, UV, Error)) return false;
-				if (Colors && !ReadElement(Colors, CP, PV, Polygon, Color, Error)) return false;
+				// UV·정점 색 배열이 깨진 파일(일부 믹사모 출력)은 실패하지 않고 그 꼭짓점만 기본값을 쓴다 (Blender도 이렇게 읽는다)
+				if (UVs && !ReadElement(UVs, CP, PV, Polygon, UV, Error))
+				{
+					// 직접 인덱스가 안 맞으면 SDK가 매핑을 해석하는 GetPolygonVertexUV로 다시 읽는다
+					bool bUnmapped = false;
+					FbxVector2 SdkUV;
+					if (Mesh->GetPolygonVertexUV(Polygon, Corners[Corner], UVs->GetName(), SdkUV, bUnmapped) && !bUnmapped) UV = SdkUV;
+					else
+					{
+						++BrokenUVCount;
+						UV = FbxVector2(0, 0);
+					}
+					Error.clear();
+				}
+				if (Colors && !ReadElement(Colors, CP, PV, Polygon, Color, Error))
+				{
+					if (!bBrokenColorWarned) Warn(Warnings, "Broken vertex color layer (" + Error + ") uses white: " + FString(Node->GetName()));
+					bBrokenColorWarned = true;
+					Color = FbxColor(1, 1, 1, 1);
+					Error.clear();
+				}
 				// 방향에는 3x3 성분만 곱하여 평행이동을 제외한다.
 				FbxVector4 TransformedNormal(0, 0, 0, 0);
 				for (int Row = 0; Row < 3; ++Row)
@@ -549,7 +642,9 @@ namespace
 			}
 			if (FinalDeterminant < 0) std::swap(Triangle[1], Triangle[2]);
 			for (uint32 Index : Triangle) SlotIndices[Slot].Add(Index);
+			}
 		}
+		if (BrokenUVCount > 0) Warn(Warnings, "Broken UV layer: " + std::to_string(BrokenUVCount) + " corners use (0,0): " + FString(Node->GetName()));
 		// Slot별로 모아 둔 Index를 최종 배열에 이어 붙여 같은 Material을 쓰는 삼각형이 연속하도록 한다.
 		// 각 Section에는 이어 붙이기 전 시작 위치, Index 개수, Material Slot 번호를 기록한다. 사용하지 않은 Slot은 Section을 만들지 않는다.
 		for (int Slot = 0; Slot < Geometry.MaterialSlots.Num(); ++Slot)
@@ -670,7 +765,7 @@ void FFbxImporter::Close()
 
 // 열린 Scene의 축/단위를 변환한 뒤, Mesh Node별 Geometry/Material과 Control Point 대응표를 만든다.
 // 모든 Node 추출이 성공했을 때만 Results를 MeshNodes에 보관한다.
-bool FFbxImporter::ReadMeshData(TArray<FString>& OutWarnings, FString& OutError)
+bool FFbxImporter::ReadMeshData(TArray<FString>& OutWarnings, FString& OutError, bool bAllowNoMesh)
 {
 	ClearSkeletonData();
 	MeshNodes.Empty();
@@ -720,11 +815,16 @@ bool FFbxImporter::ReadMeshData(TArray<FString>& OutWarnings, FString& OutError)
 			return false; 
 		}
 
+		// 삼각형·사각형만 있으면 SDK Triangulate를 부르지 않는다. 사각형은 ReadMeshNode가 직접 나눈다.
+		// (믹사모에서 받은 사각형 섞인 메시에서 SDK Triangulate가 프로세스째 죽는 경우가 있다)
+		bool bNeedsTriangulate = false;
+		for (int Polygon = 0; Polygon < Node->GetMesh()->GetPolygonCount() && !bNeedsTriangulate; ++Polygon)
+			bNeedsTriangulate = Node->GetMesh()->GetPolygonSize(Polygon) > 4;
 		// replace를 true로 하였기때문에, 기존 데이터는 사라지고, 삼각형으로 변환된 데이터만 남게 된다.
-		if (!Converter.Triangulate(Node->GetMesh(), true)) 
-		{ 
-			OutError = "FBX: triangulation failed: " + FString(Node->GetName()); 
-			return false; 
+		if (bNeedsTriangulate && !Converter.Triangulate(Node->GetMesh(), true))
+		{
+			OutError = "FBX: triangulation failed: " + FString(Node->GetName());
+			return false;
 		}
 		// Triangulate가 기존 Mesh를 교체할 수 있으므로 Node에서 다시 얻는다.
 		FFbxMeshNodeData Result;
@@ -735,7 +835,7 @@ bool FFbxImporter::ReadMeshData(TArray<FString>& OutWarnings, FString& OutError)
 		}
 		Results.Add(std::move(Result));
 	}
-	if (Results.IsEmpty()) { OutError = "FBX: no mesh nodes"; return false; }
+	if (Results.IsEmpty() && !bAllowNoMesh) { OutError = "FBX: no mesh nodes"; return false; }
 	MeshNodes = std::move(Results);
 	return true;
 }
@@ -764,7 +864,7 @@ bool FFbxImporter::ReadSkeletonData(TArray<FString>& OutWarnings, FString& OutEr
 	ClearSkeletonData();
 	OutWarnings.Empty();
 	OutError.clear();
-	if (!Scene || MeshNodes.IsEmpty()) { OutError = "FBX: read mesh data before skeleton data"; return false; }
+	if (!Scene) { OutError = "FBX: read mesh data before skeleton data"; return false; }
 
 	// 여러 Mesh의 Cluster를 모아 Bone 계층과 Bind를 조회한다. Weight 값은 읽지 않는다.
 	TArray<FbxCluster*> Clusters;
@@ -776,7 +876,13 @@ bool FFbxImporter::ReadSkeletonData(TArray<FString>& OutWarnings, FString& OutEr
 		for (int S = 0; S < Geometry->GetDeformerCount(FbxDeformer::eSkin); ++S)
 		{
 			auto* Skin = static_cast<FbxSkin*>(Geometry->GetDeformer(S, FbxDeformer::eSkin));
-			if (!Skin->GetClusterCount()) { OutError = "FBX: Skin has no clusters: " + FString(Mesh.Node->GetName()); return false; }
+			// 빈 메시에 붙은 빈 Skin(일부 믹사모 출력)은 건너뛴다. 정점이 있는 메시의 빈 Skin은 여전히 오류다
+			if (!Skin->GetClusterCount())
+			{
+				if (Mesh.Geometry.Vertices.IsEmpty()) { Warn(OutWarnings, "Empty skin skipped: " + FString(Mesh.Node->GetName())); continue; }
+				OutError = "FBX: Skin has no clusters: " + FString(Mesh.Node->GetName());
+				return false;
+			}
 			for (int C = 0; C < Skin->GetClusterCount(); ++C)
 			{
 				FbxCluster* Cluster = Skin->GetCluster(C);
@@ -787,6 +893,19 @@ bool FFbxImporter::ReadSkeletonData(TArray<FString>& OutWarnings, FString& OutEr
 				Root = Candidate;
 				Clusters.Add(Cluster);
 			}
+		}
+	}
+	// Skin이 없는 파일(애니메이션만 든 FBX)은 Skeleton Node 자체에서 루트를 찾는다. Bind는 기본 Transform이다.
+	if (!Root)
+	{
+		for (int I = 0; I < Scene->GetNodeCount(); ++I)
+		{
+			FbxNode* Node = Scene->GetNode(I);
+			const FbxNodeAttribute* Attribute = Node->GetNodeAttribute();
+			if (!Attribute || Attribute->GetAttributeType() != FbxNodeAttribute::eSkeleton) continue;
+			FbxNode* Candidate = FindSkeletonRoot(Node, Scene, bIsBlender);
+			if (Root && Root != Candidate) { OutError = "FBX: multiple skeleton roots"; return false; }
+			Root = Candidate;
 		}
 	}
 	if (!Root) { OutError = "FBX: no skeleton bones"; return false; }
@@ -815,7 +934,10 @@ bool FFbxImporter::ReadSkeletonData(TArray<FString>& OutWarnings, FString& OutEr
 			Bone.ParentIndex = *Parent;
 		}
 
-		const FbxAMatrix Global = ReadBindGlobal(Scene, Node, Clusters, OutWarnings);
+		// 애니메이션만 든 파일은 Bind Pose가 없는 것이 정상이라 본마다 경고하지 않고 기본 Transform을 쓴다
+		TArray<FString> BindWarnings;
+		const FbxAMatrix Global = ReadBindGlobal(Scene, Node, Clusters, BindWarnings);
+		if (!Clusters.IsEmpty()) OutWarnings.Append(BindWarnings);
 		const double GlobalDeterminant = Global.Determinant();
 		if (!IsFiniteMatrix(Global) || !std::isfinite(GlobalDeterminant) || GlobalDeterminant == 0) { OutError = "FBX: invalid Bind Global: " + Bone.Name; return false; }
 		const FbxAMatrix Local = Bone.ParentIndex < 0 ? Global : BindGlobals[Bone.ParentIndex].Inverse() * Global;
@@ -965,6 +1087,10 @@ bool FFbxImporter::ImportAnimations(TArray<UAnimSequence*>& OutSequences, TArray
 		{
 			OutWarnings.Add("FBX: skipped animation stack " + FString(AnimStack->GetName()) + ": no valid bone tracks");
 			continue;
+		}
+		if (Options.bInPlace)
+		{
+			MakeRootInPlace(*Sequence, Bones);
 		}
 		Sequences.Add(std::move(Sequence));
 	}
@@ -1473,7 +1599,7 @@ namespace
 }
 
 bool FFbxImporter::ImportToAssets(const FString& Path, EFbxImportMode Mode, FFbxImportResult& OutResult, FString& OutError,
-	const FString& SkeletonPath)
+	const FString& SkeletonPath, const FFbxAnimationImportOptions& AnimationOptions)
 {
 	OutResult = {};
 	OutError.clear();
@@ -1588,8 +1714,75 @@ bool FFbxImporter::ImportToAssets(const FString& Path, EFbxImportMode Mode, FFbx
 			}
 			if (!bHasSkinnedMesh)
 			{
-				OutError = "FBX: Skeletal Mesh import requires a mesh with skin weights. Use Static Mesh import for geometry.";
-				return false;
+				// 애니메이션만 든 FBX (믹사모 "Without Skin"): 고른 스켈레톤에 본을 합치고 애니메이션만 저장한다.
+				// Unreal에서 FBX 애니메이션을 스켈레톤을 골라 임포트하는 것과 같다. 메시는 만들지 않는다.
+				if (RequestedSkeleton.empty() || Scene->GetSrcObjectCount<FbxAnimStack>() == 0)
+				{
+					OutError = "FBX: Skeletal Mesh import requires a mesh with skin weights. Use Static Mesh import for geometry, "
+						"or choose an existing skeleton to import an animation-only FBX.";
+					return false;
+				}
+				TArray<FString> Warnings;
+				if (!Importer.ReadMeshData(Warnings, OutError, true)) { OutResult.Warnings.Append(Warnings); return false; }
+				OutResult.Warnings.Append(Warnings);
+				if (!Importer.ReadSkeletonData(Warnings, OutError)) { OutResult.Warnings.Append(Warnings); return false; }
+				OutResult.Warnings.Append(Warnings);
+				std::unique_ptr<USkeleton> AnimSkeleton(NewObject<USkeleton>());
+				if (!PrepareSkeleton(RequestedSkeleton, FString(), SkeletalPath, Importer.GetBones(), *AnimSkeleton, OutError)) return false;
+				const auto SkeletonTarget = PathOf(FAssetUtils::ResolveAssetFilePath(AnimSkeleton->GetAssetPath()));
+				const auto SkeletonTemp = Staged.Folder / "skeleton.tmp";
+				if (!SkeletonFile::Write(SkeletonTemp, *AnimSkeleton, OutError)) return false;
+				Staged.Files.Add({ SkeletonTemp, SkeletonTarget });
+
+				TArray<UAnimSequence*> ImportedSequences;
+				FString AnimationError;
+				const bool bImported = Importer.ImportAnimations(ImportedSequences, Warnings, AnimationError, AnimationOptions);
+				OutResult.Warnings.Append(Warnings);
+				TArray<std::unique_ptr<UAnimSequence>> Sequences;
+				for (UAnimSequence* Imported : ImportedSequences) Sequences.Add(std::unique_ptr<UAnimSequence>(Imported));
+				if (!bImported || Sequences.IsEmpty()) { OutError = AnimationError.empty() ? FString("FBX: no animation imported") : AnimationError; return false; }
+
+				// 미리보기 메시: 스켈레톤 옆의 같은 이름 메시 (Name.skeleton ↔ Name.fbx.bin)
+				auto PreviewMesh = SkeletonTarget;
+				PreviewMesh.replace_extension(".fbx.bin");
+				TSet<FString> UsedFiles;
+				for (int32 SequenceIndex = 0; SequenceIndex < Sequences.Num(); ++SequenceIndex)
+				{
+					UAnimSequence& Sequence = *Sequences[SequenceIndex];
+					NormalizeScaleToSkeleton(Sequence, Importer.GetBones(), *AnimSkeleton);
+					const FString Base = Sequences.Num() == 1 ? Name : Name + "_" + SanitizeFileName(Sequence.GetClipName(), "Anim");
+					FString File = Base + ".anim.bin";
+					for (int32 Suffix = 1; UsedFiles.Contains(ToLowerAscii(File)); ++Suffix) File = Base + "_" + std::to_string(Suffix) + ".anim.bin";
+					UsedFiles.Add(ToLowerAscii(File));
+					const auto Target = Folder / File;
+					const auto Temp = Staged.Folder / ("animation_" + std::to_string(SequenceIndex) + ".tmp");
+					Sequence.SetPreviewMeshPath(Utf8Path(PreviewMesh));
+					Sequence.SetSkeletonPath(AnimSkeleton->GetAssetPath());
+					Sequence.SetRetargetSource(Importer.GetBones());
+					if (std::filesystem::exists(Target))
+					{
+						const std::unique_ptr<UAnimSequence> Existing(NewObject<UAnimSequence>());
+						FString ExistingError;
+						if (AnimSequenceFile::Read(Target, *Existing, ExistingError))
+						{
+							Sequence.SetEnableRootMotion(Existing->GetEnableRootMotion());
+							Sequence.SetForceRootLock(Existing->GetForceRootLock());
+						}
+					}
+					if (!AnimSequenceFile::Write(Temp, Sequence, OutError)) return false;
+					Staged.Files.Add({ Temp, Target });
+					OutResult.AnimationPaths.Add(Utf8Path(Target));
+				}
+				Importer.Close();
+				if (!Staged.Commit(OutError)) return false;
+				if (USkeleton* Loaded = UAssetManager::LoadSkeleton(AnimSkeleton->GetAssetPath()))
+				{
+					Loaded->SetBones(AnimSkeleton->GetBones(), OutError);
+					Loaded->SetDirty(false);
+				}
+				UAssetManager::RelinkSkeletons();
+				HTR_LOG(Info, "FBX animation-only import saved: {} files in {}", OutResult.AnimationPaths.Num(), Utf8Path(Folder));
+				return true;
 			}
 		}
 		TArray<FString> Warnings;
@@ -1614,7 +1807,7 @@ bool FFbxImporter::ImportToAssets(const FString& Path, EFbxImportMode Mode, FFbx
 			{
 				TArray<UAnimSequence*> ImportedSequences;
 				FString AnimationError;
-				const bool bImported = Importer.ImportAnimations(ImportedSequences, Warnings, AnimationError);
+				const bool bImported = Importer.ImportAnimations(ImportedSequences, Warnings, AnimationError, AnimationOptions);
 				OutResult.Warnings.Append(Warnings);
 				for (UAnimSequence* Imported : ImportedSequences) Sequences.Add(std::unique_ptr<UAnimSequence>(Imported));
 				if (!bImported) OutResult.Warnings.Add(AnimationError + "; animation was not imported");

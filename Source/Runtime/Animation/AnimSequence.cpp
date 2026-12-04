@@ -430,6 +430,27 @@ FVector UAnimSequence::RetargetTranslation(const FVector& Location, int32 TrackI
 	}
 }
 
+FVector UAnimSequence::RetargetScale(const FVector& Scale, const FBoneInfo& TargetBone) const
+{
+	const int32 SkeletonBone = Skeleton ? Skeleton->FindBoneIndex(TargetBone.Name) : -1;
+	if (SkeletonBone < 0)
+	{
+		return Scale;
+	}
+
+	const FSkeletonBone& Bone = Skeleton->GetBones()[SkeletonBone];
+	if (Bone.TranslationRetargetingMode == EBoneTranslationRetargetingMode::Animation)
+	{
+		return Scale;
+	}
+
+	// 스켈레톤 기본 스케일이 0이면 비율을 정할 수 없으므로 그 축은 그대로 둔다
+	const FVector& Ref = Bone.RefPose.Scale;
+	const FVector& Target = TargetBone.LocalBindPose.Scale;
+	auto Ratio = [](float Value, float From, float To) { return std::abs(From) > KINDA_SMALL_NUMBER ? Value * (To / From) : Value; };
+	return FVector(Ratio(Scale.X, Ref.X, Target.X), Ratio(Scale.Y, Ref.Y, Target.Y), Ratio(Scale.Z, Ref.Z, Target.Z));
+}
+
 bool GDebugSkipRootLock = false;
 
 void UAnimSequence::GetAnimationPose(float Time, FCompactPose& OutPose, const TArray<FBoneInfo>& RefSkeleton, bool bExtractRootMotion) const
@@ -493,6 +514,7 @@ void UAnimSequence::GetAnimationPose(float Time, FCompactPose& OutPose, const TA
         Sample(Keys.PosKeys, Bone.Location, Lerp);
         Bone.Location = RetargetTranslation(Bone.Location, TrackIndex, RefSkeleton[BoneIndex]);
         Sample(Keys.ScaleKeys, Bone.Scale, Lerp);
+        Bone.Scale = RetargetScale(Bone.Scale, RefSkeleton[BoneIndex]);
         Sample(Keys.RotKeys, Bone.Rotation, [](const FQuat& A, const FQuat& B, float Alpha)
         {
             return FMath::Slerp(A, B, Alpha).Normalized();

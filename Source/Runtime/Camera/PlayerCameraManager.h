@@ -79,6 +79,7 @@ struct FTopDownViewSettings
 	float Height = 60.0f;    // 직교 카메라 높이 (초점 위, m)
 	float MinFOV = 2.0f;     // 돌리 줌이 시작하는 FOV (도). 작을수록 직교에 가깝다
 	float ViewportAspect = 0.0f;  // 실제 화면 비율 (GameViewportClient가 채운다. 0이면 POV 값)
+	float LastYaw = 0.0f;         // 마지막 프레임에 실제로 쓴 화면 위쪽 방향(도). 2D 도형을 화면 축에 맞출 때 Lua가 읽는다
 };
 
 UCLASS()
