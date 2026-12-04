@@ -300,6 +300,7 @@ function P.OnBattleStart(info)
     UI.SetEnemyMode(info.isBoss ~= false)
     RhythmActive, RhythmFlash = false, 0.0
     LastBuffIds = {}
+    if not info.skipShatterSfx then FX.PlaySfx("battle_shatter") end
     FX.PlayBgm(info.isBoss and "boss" or "battle")
     if info.storyKey then P.QueueStory("battle_" .. tostring(info.storyKey)) end
 end
