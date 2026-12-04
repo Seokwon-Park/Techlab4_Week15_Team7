@@ -16,6 +16,10 @@ public:
 
 	void SetText(const FString& InText) { Text = InText; }
 	const FString& GetText() const { return Text; }
+	void SetFontPath(const FString& InPath) { FontPath = InPath; ResolveFont(); }
+	const FString& GetFontPath() const { return FontPath; }
+	void SetFontSize(float InFontSize) { FontSize = InFontSize; }
+	void SetColorAndOpacity(const FLinearColor& InColor) { ColorAndOpacity = InColor; }
 
 	virtual FVector2 GetDesiredSize() const override;
 	virtual void Paint(FUIDrawList& DrawList, float ParentOpacity) const override;
