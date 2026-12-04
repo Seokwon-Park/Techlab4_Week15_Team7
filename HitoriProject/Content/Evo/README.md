@@ -66,6 +66,17 @@ Content/Fonts/           폰트 (D에게 전달)
 | 이름 끝 `_ShadowOnly` | 그림자 | 안 보이는 다리·발판. 그림자만 드리우고 충돌은 있다. 그림자 기능 전에는 그림자도 없다 |
 | `_Flat` / `_Terrain` | 지형 | 위 "바닥" 규칙 그대로. 지형이 아래에서 솟아오른다 |
 
+## 새로 열린 길 (연출 마지막, `jrpg_evo_path.lua`)
+
+필드로 돌아온 뒤 카메라가 그 기능으로 열린 길을 비추고 플레이어에게 돌아온다. 보는 동안 입력은 잠기고 Tab으로 넘긴다. 비출 곳이 없으면 건너뛴다.
+
+| 이름 | 내용 |
+|---|---|
+| `EvoPath_<기능 Id>` | 비출 곳 (빈 액터나 길 자체). 예: `EvoPath_Light` |
+| `EvoPath_<기능 Id>_1`, `_2` … | 여러 곳이면 번호 순서로 |
+| `EvoPathCam` | 3D 이후 자동 위치로 움직일 카메라(`ACameraActor`). 씬에 하나만. 2D 단계는 없어도 된다 |
+| `EvoPathCam_<기능 Id>` | (선택) 첫 곳을 원하는 각도로 보여 줄 고정 카메라 |
+
 ## 캐릭터 액터
 
 - **버전이 있는 캐릭터는 액터 클래스를 `AActor`로 만든다.** `ASkeletalMeshActor`는 `USkeletalMeshComponent`라는 기본 컴포넌트에 테스트용 막대 메시를 넣어 두므로, 스켈레탈 컴포넌트 이름을 `Body_Mesh`로 바꾸면 막대가 따로 남는다.
@@ -82,3 +93,8 @@ Content/Fonts/           폰트 (D에게 전달)
 local Evo = require("jrpg_evolution")
 Evo.SetAlwaysOn("Boss_06", "Light")      -- 액터 이름, 기능 Id
 ```
+
+## 시연 씬
+- `Scenes/evotest.scene` — JRPG_Prototype 복사본에 진화를 붙인 시연 씬. 단계 키 PageUp/PageDown/Home/End, G 다음 기능 획득 연출, K 마지막 기능의 새 길 다시 보기.
+- `Scenes/evotest_unit.scene` — 기능별 단위 테스트 씬(예전 evotest).
+- 씬에 인스턴스로 적은 머티리얼은 색 텍스처 칸이 비면 검게 나온다. `jrpg_evo_look`이 시작 때 WhiteTexture로 채운다.
