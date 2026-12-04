@@ -17,6 +17,7 @@ ADirectionalLightActor::ADirectionalLightActor()
     ArrowComponent->SetRelativeRotation(FRotator(90.0f, 0.0f, 0.0f));
     ArrowComponent->SetRelativeScale3D(FVector(0.5f, 0.5f, 1.6f));   // 길이 2.4: 아이콘(반지름 1) 밖으로 1.4만큼 나온다
     ArrowComponent->SetHiddenInDetails(true);
+    ArrowComponent->SetHiddenInGame(true);   // 방향 표시는 에디터 전용 (PIE에서 막대로 보이던 문제)
     ArrowComponent->SetCastShadow(false);
     ArrowComponent->SetReceiveShadow(false);
 
