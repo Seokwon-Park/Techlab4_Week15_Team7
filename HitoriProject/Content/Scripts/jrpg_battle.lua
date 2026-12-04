@@ -1048,6 +1048,15 @@ end
 -- ============================================================================
 -- 아군 공격 실행 / QTE / 회복 (전투 중 부활 없음)
 -- ============================================================================
+-- 근접 기사(PartyData melee = true)만 기본 공격 때 적 앞으로 다가간다. 궁수·마법사·사제는 제자리에서 공격
+local function IsMeleeHero(hero)
+    if not hero then return false end
+    for _, tpl in ipairs(PartyData.ROSTER_TEMPLATE) do
+        if tpl.id == hero.id then return tpl.melee == true end
+    end
+    return false
+end
+
 local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpell)
     local active = GetActiveHero()
     local targetEnemy = GetSelectedEnemy()
@@ -1068,7 +1077,7 @@ local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpel
     Battle.pendingTargetEnemyIdx = targetEnemy.idx
     Battle.pendingGrade = gradeLabel
     Battle.pendingIsSkill = isSkill
-    Battle.pendingRanged = isRangedSpell or false
+    Battle.pendingRanged = isRangedSpell or not IsMeleeHero(active)
     active.acted = true
 
     SetChildVisible(W.Battle, "TimingPanel", false)
@@ -2323,7 +2332,7 @@ function M.Tick(dt, pressed)
         -- 공격 돌진 모션 중 슬로모션과 동기화해 전진
         local targetEnemy = GetSelectedEnemy()
         local heroActor = GetSlotActor(Battle.activeSlot)
-        if heroActor and heroActor:IsValid() and targetEnemy then
+        if heroActor and heroActor:IsValid() and targetEnemy and IsMeleeHero(GetActiveHero()) then
             local lungeT = math.min(1.0, math.max(0.0, Battle.timingPos / 0.65))
             local lunge = 0.55 + lungeT * 2.05
             local dir = Dir2DToEnemy(SLOT_POSITIONS[Battle.activeSlot], targetEnemy)
