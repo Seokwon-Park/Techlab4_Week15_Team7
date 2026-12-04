@@ -42,7 +42,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 30.0,
                             "Justification": 0,
-                            "Text": "마을 · 정글 전초기지"
+                            "Text": "스테이지 1 - 1주차 엔진"
                         }
                     },
                     {
@@ -76,7 +76,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 22.0,
                             "Justification": 0,
-                            "Text": "목표: 교관 NPC와 대화해 튜토리얼 전투를 완료하세요"
+                            "Text": "목표: 엔진 속 적을 물리치고 다음 기능을 획득하세요"
                         }
                     }
                 ],
@@ -149,7 +149,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 23.0,
                             "Justification": 2,
-                            "Text": "TIME  00:00   |   예상 SCORE  0"
+                            "Text": "PLAY TIME  00:00   |   SCORE  0"
                         }
                     },
                     {
@@ -171,7 +171,7 @@
                             },
                             "RenderOpacity": 1.0,
                             "Visibility": 3,
-                            "WidgetName": "GoldKillsText",
+                            "WidgetName": "EvoKillsText",
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
@@ -183,7 +183,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 21.0,
                             "Justification": 2,
-                            "Text": "GOLD 0 G  |  포션 x2  |  처치 0/3"
+                            "Text": "진화 단계  0 / 9   |   처치  0 / 3"
                         }
                     },
                     {
@@ -217,7 +217,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 20.0,
                             "Justification": 2,
-                            "Text": "체크포인트: 정글 마을"
+                            "Text": "체크포인트: 전투 직전 자동 저장"
                         }
                     }
                 ],
@@ -336,7 +336,7 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.02,
-                        "Y": 0.72,
+                        "Y": 0.74,
                         "Z": 0.57,
                         "W": 0.975
                     },
@@ -367,9 +367,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.03,
-                        "Y": 0.726,
+                        "Y": 0.748,
                         "Z": 0.56,
-                        "W": 0.766
+                        "W": 0.784
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -391,7 +391,7 @@
                     "FontPath": "Engine/Fonts/Pretendard.json",
                     "FontSize": 20.0,
                     "Justification": 0,
-                    "Text": "출전 파티 (3인)  |  대기: 리나(암살자), 브람(버서커)"
+                    "Text": "출전 파티 (3인)  |  대기: 박석원 (마법사)"
                 }
             },
             {
@@ -401,9 +401,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.03,
-                        "Y": 0.762,
+                        "Y": 0.786,
                         "Z": 0.56,
-                        "W": 0.79
+                        "W": 0.814
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -425,7 +425,7 @@
                     "FontPath": "Engine/Fonts/Pretendard.json",
                     "FontSize": 16.0,
                     "Justification": 0,
-                    "Text": "※ 파티원 카드 클릭 또는 [1/2/3] 선택 후 [Q]로 대기 파티원과 교체!"
+                    "Text": "[1/2/3] 선택 후 [Q] 대기 교체  |  [F] 상호작용  |  [ESC] 일시정지"
                 }
             },
             {
@@ -471,9 +471,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.028,
-                        "Y": 0.79,
+                        "Y": 0.822,
                         "Z": 0.196,
-                        "W": 0.845
+                        "W": 0.88
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -513,9 +513,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.033,
-                        "Y": 0.855,
+                        "Y": 0.892,
                         "Z": 0.191,
-                        "W": 0.885
+                        "W": 0.924
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -547,9 +547,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.033,
-                        "Y": 0.895,
+                        "Y": 0.942,
                         "Z": 0.191,
-                        "W": 0.895
+                        "W": 0.942
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -566,7 +566,7 @@
                     "MinValue": 0.0,
                     "MaxValue": 1.0,
                     "StepSize": 0.0,
-                    "BarThickness": 12.0,
+                    "BarThickness": 10.0,
                     "HandleSize": 0.0,
                     "BarColor": {
                         "R": 0.08,
@@ -578,88 +578,6 @@
                         "R": 0.22,
                         "G": 0.84,
                         "B": 0.42,
-                        "A": 1.0
-                    },
-                    "HandleColor": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.0
-                    }
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.033,
-                        "Y": 0.915,
-                        "Z": 0.191,
-                        "W": 0.945
-                    },
-                    "Offsets": {
-                        "X": 0.0,
-                        "Y": 0.0,
-                        "Z": 0.0,
-                        "W": 0.0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "FieldMpText1",
-                    "ZOrder": 2,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.55,
-                        "G": 0.84,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 18.0,
-                    "Justification": 0,
-                    "Text": "MP 45/45"
-                }
-            },
-            {
-                "Class": "USlider",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.033,
-                        "Y": 0.955,
-                        "Z": 0.191,
-                        "W": 0.955
-                    },
-                    "Offsets": {
-                        "X": 0.0,
-                        "Y": -7.0,
-                        "Z": 0.0,
-                        "W": 14.0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "FieldMpBar1",
-                    "ZOrder": 2,
-                    "bAutoSize": false,
-                    "Value": 1.0,
-                    "MinValue": 0.0,
-                    "MaxValue": 1.0,
-                    "StepSize": 0.0,
-                    "BarThickness": 12.0,
-                    "HandleSize": 0.0,
-                    "BarColor": {
-                        "R": 0.08,
-                        "G": 0.09,
-                        "B": 0.13,
-                        "A": 0.95
-                    },
-                    "FillColor": {
-                        "R": 0.24,
-                        "G": 0.62,
-                        "B": 0.96,
                         "A": 1.0
                     },
                     "HandleColor": {
@@ -713,9 +631,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.20299999999999999,
-                        "Y": 0.79,
+                        "Y": 0.822,
                         "Z": 0.371,
-                        "W": 0.845
+                        "W": 0.88
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -755,9 +673,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.208,
-                        "Y": 0.855,
+                        "Y": 0.892,
                         "Z": 0.366,
-                        "W": 0.885
+                        "W": 0.924
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -789,9 +707,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.208,
-                        "Y": 0.895,
+                        "Y": 0.942,
                         "Z": 0.366,
-                        "W": 0.895
+                        "W": 0.942
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -808,7 +726,7 @@
                     "MinValue": 0.0,
                     "MaxValue": 1.0,
                     "StepSize": 0.0,
-                    "BarThickness": 12.0,
+                    "BarThickness": 10.0,
                     "HandleSize": 0.0,
                     "BarColor": {
                         "R": 0.08,
@@ -820,88 +738,6 @@
                         "R": 0.22,
                         "G": 0.84,
                         "B": 0.42,
-                        "A": 1.0
-                    },
-                    "HandleColor": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.0
-                    }
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.208,
-                        "Y": 0.915,
-                        "Z": 0.366,
-                        "W": 0.945
-                    },
-                    "Offsets": {
-                        "X": 0.0,
-                        "Y": 0.0,
-                        "Z": 0.0,
-                        "W": 0.0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "FieldMpText2",
-                    "ZOrder": 2,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.55,
-                        "G": 0.84,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 18.0,
-                    "Justification": 0,
-                    "Text": "MP 45/45"
-                }
-            },
-            {
-                "Class": "USlider",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.208,
-                        "Y": 0.955,
-                        "Z": 0.366,
-                        "W": 0.955
-                    },
-                    "Offsets": {
-                        "X": 0.0,
-                        "Y": -7.0,
-                        "Z": 0.0,
-                        "W": 14.0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "FieldMpBar2",
-                    "ZOrder": 2,
-                    "bAutoSize": false,
-                    "Value": 1.0,
-                    "MinValue": 0.0,
-                    "MaxValue": 1.0,
-                    "StepSize": 0.0,
-                    "BarThickness": 12.0,
-                    "HandleSize": 0.0,
-                    "BarColor": {
-                        "R": 0.08,
-                        "G": 0.09,
-                        "B": 0.13,
-                        "A": 0.95
-                    },
-                    "FillColor": {
-                        "R": 0.24,
-                        "G": 0.62,
-                        "B": 0.96,
                         "A": 1.0
                     },
                     "HandleColor": {
@@ -955,9 +791,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.378,
-                        "Y": 0.79,
+                        "Y": 0.822,
                         "Z": 0.546,
-                        "W": 0.845
+                        "W": 0.88
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -997,9 +833,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.383,
-                        "Y": 0.855,
+                        "Y": 0.892,
                         "Z": 0.541,
-                        "W": 0.885
+                        "W": 0.924
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -1031,9 +867,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.383,
-                        "Y": 0.895,
+                        "Y": 0.942,
                         "Z": 0.541,
-                        "W": 0.895
+                        "W": 0.942
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -1050,7 +886,7 @@
                     "MinValue": 0.0,
                     "MaxValue": 1.0,
                     "StepSize": 0.0,
-                    "BarThickness": 12.0,
+                    "BarThickness": 10.0,
                     "HandleSize": 0.0,
                     "BarColor": {
                         "R": 0.08,
@@ -1062,88 +898,6 @@
                         "R": 0.22,
                         "G": 0.84,
                         "B": 0.42,
-                        "A": 1.0
-                    },
-                    "HandleColor": {
-                        "R": 1.0,
-                        "G": 1.0,
-                        "B": 1.0,
-                        "A": 0.0
-                    }
-                }
-            },
-            {
-                "Class": "UTextBlock",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.383,
-                        "Y": 0.915,
-                        "Z": 0.541,
-                        "W": 0.945
-                    },
-                    "Offsets": {
-                        "X": 0.0,
-                        "Y": 0.0,
-                        "Z": 0.0,
-                        "W": 0.0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "FieldMpText3",
-                    "ZOrder": 2,
-                    "bAutoSize": false,
-                    "ColorAndOpacity": {
-                        "R": 0.55,
-                        "G": 0.84,
-                        "B": 1.0,
-                        "A": 1.0
-                    },
-                    "FontPath": "Engine/Fonts/Pretendard.json",
-                    "FontSize": 18.0,
-                    "Justification": 0,
-                    "Text": "MP 45/45"
-                }
-            },
-            {
-                "Class": "USlider",
-                "Properties": {
-                    "AlignmentX": 0.0,
-                    "AlignmentY": 0.0,
-                    "Anchors": {
-                        "X": 0.383,
-                        "Y": 0.955,
-                        "Z": 0.541,
-                        "W": 0.955
-                    },
-                    "Offsets": {
-                        "X": 0.0,
-                        "Y": -7.0,
-                        "Z": 0.0,
-                        "W": 14.0
-                    },
-                    "RenderOpacity": 1.0,
-                    "Visibility": 3,
-                    "WidgetName": "FieldMpBar3",
-                    "ZOrder": 2,
-                    "bAutoSize": false,
-                    "Value": 1.0,
-                    "MinValue": 0.0,
-                    "MaxValue": 1.0,
-                    "StepSize": 0.0,
-                    "BarThickness": 12.0,
-                    "HandleSize": 0.0,
-                    "BarColor": {
-                        "R": 0.08,
-                        "G": 0.09,
-                        "B": 0.13,
-                        "A": 0.95
-                    },
-                    "FillColor": {
-                        "R": 0.24,
-                        "G": 0.62,
-                        "B": 0.96,
                         "A": 1.0
                     },
                     "HandleColor": {
@@ -1188,7 +942,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 26.0,
                             "Justification": 1,
-                            "Text": "[E] 상호작용하기"
+                            "Text": "[F] 상호작용"
                         }
                     }
                 ],
