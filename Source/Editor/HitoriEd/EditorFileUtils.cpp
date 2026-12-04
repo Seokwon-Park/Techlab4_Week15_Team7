@@ -3,7 +3,10 @@
 #include "Editor/EditorUI/EditorDialogs.h"
 
 #include "Core/EngineLog.h"
+#include "Core/CoreGlobals.h"
 #include <commdlg.h>
+#include <shellapi.h>
+#include <fstream>
 #include "Serialization/JsonArchive.h"
 #include "Engine/World.h"
 #include "Engine/Level.h"
@@ -60,6 +63,83 @@ void FEditorFileUtils::ImportFbx(EFbxImportMode Mode)
 		{
 			Import(Choice > 0 ? Skeletons[Choice - 1] : FString());
 		});
+}
+
+bool FEditorFileUtils::RunCommandLineImport()
+{
+	int32 Count = 0;
+	LPWSTR* Args = CommandLineToArgvW(GetCommandLineW(), &Count);
+	if (!Args) return false;
+	std::filesystem::path ListPath;
+	constexpr std::wstring_view Prefix = L"-ImportFbx=";
+	for (int32 Index = 1; Index < Count; ++Index)
+	{
+		const std::wstring_view Arg = Args[Index];
+		if (Arg.size() > Prefix.size() && _wcsnicmp(Arg.data(), Prefix.data(), Prefix.size()) == 0)
+			ListPath = std::filesystem::path(Arg.substr(Prefix.size()));
+	}
+	LocalFree(Args);
+	if (ListPath.empty()) return false;
+
+	std::filesystem::path LogPath = ListPath;
+	LogPath += ".log";
+	std::ofstream Log(LogPath, std::ios::binary | std::ios::trunc);
+	std::ifstream List(ListPath, std::ios::binary);
+	int32 Succeeded = 0, Failed = 0;
+	if (!List)
+	{
+		const auto Utf8 = ListPath.generic_u8string();
+		Log << "ERROR cannot open list: " << std::string(Utf8.begin(), Utf8.end()) << "\n";
+		Failed = 1;
+	}
+	std::string Line;
+	while (List && std::getline(List, Line))
+	{
+		if (!Line.empty() && Line.back() == '\r') Line.pop_back();
+		if (Line.size() >= 3 && static_cast<unsigned char>(Line[0]) == 0xEF) Line.erase(0, 3); // UTF-8 BOM
+		if (Line.empty() || Line[0] == '#') continue;
+
+		TArray<FString> Fields;
+		size_t Start = 0;
+		for (size_t Bar = Line.find('|'); ; Bar = Line.find('|', Start))
+		{
+			Fields.Add(Line.substr(Start, Bar == std::string::npos ? std::string::npos : Bar - Start));
+			if (Bar == std::string::npos) break;
+			Start = Bar + 1;
+		}
+		const bool bSkeletal = Fields[0] == "skeletal";
+		if ((!bSkeletal && Fields[0] != "static") || Fields.Num() < 2)
+		{
+			Log << "ERROR bad line: " << Line << "\n";
+			++Failed;
+			continue;
+		}
+		const FString SkeletonPath = bSkeletal && Fields.Num() >= 3 ? Fields[2] : FString();
+		FFbxImportResult Result;
+		FString Error;
+		// 넷째 칸 "inplace": 루트 본의 수평 이동을 빼고 임포트한다 (루트 모션이 든 믹사모 애니)
+		FFbxAnimationImportOptions AnimationOptions;
+		AnimationOptions.bInPlace = bSkeletal && Fields.Num() >= 4 && Fields[3] == "inplace";
+		const bool bOk = FFbxImporter::ImportToAssets(Fields[1], bSkeletal ? EFbxImportMode::Skeletal : EFbxImportMode::Static, Result, Error, SkeletonPath, AnimationOptions);
+		if (bOk)
+		{
+			++Succeeded;
+			Log << "OK " << Fields[1] << (Result.bSkipped ? " (unchanged, skipped)" : "") << "\n";
+			for (const FString& Path : Result.Paths) Log << "  mesh " << Path << "\n";
+			for (const FString& Path : Result.AnimationPaths) Log << "  anim " << Path << "\n";
+		}
+		else
+		{
+			++Failed;
+			Log << "FAIL " << Fields[1] << " : " << Error << "\n";
+		}
+		for (const FString& Warning : Result.Warnings) Log << "  warn " << Warning << "\n";
+		Log.flush();
+	}
+	Log << "DONE ok=" << Succeeded << " failed=" << Failed << "\n";
+	Log.close();
+	RequestEngineExit("FBX command line import finished");
+	return true;
 }
 
 bool FEditorFileUtils::NewScene(UWorld* World)

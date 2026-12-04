@@ -23,6 +23,7 @@ local function Present()
 end
 local W, Actors, Run = M.W, S.Actors, S.Run
 local SOUNDS = Util.SOUNDS
+local TEX_DIR = "Content/UI/JRPG/Textures/"
 
 -- 마우스 판정 영역 (화면 비율). JRPG_Title.widget / JRPG_FieldHUD.widget 좌표와 동기화 유지.
 -- 기존 jrpg_main.lua의 idx 1~4(NewGame / Help / Credits / Quit) 매핑 호환 유지.
@@ -1234,7 +1235,6 @@ end
 local FONT_PIXEL = "Content/Fonts/Galmuri11.json"
 local FONT_HD    = "Engine/Fonts/Pretendard.json"
 local FONT_TITLE = "Engine/Fonts/CookieRun.json"
-local TEX_DIR    = "Content/UI/JRPG/Textures/"
 
 -- Tier 2에서 FONT_TITLE로 되돌릴 텍스트 (위젯 파일 원본 기준)
 local TITLE_FONT_TEXTS = {

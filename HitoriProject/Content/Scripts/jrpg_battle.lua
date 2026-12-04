@@ -1096,6 +1096,15 @@ end
 -- ============================================================================
 -- 아군 공격 실행 / QTE / 회복 (전투 중 부활 없음)
 -- ============================================================================
+-- 근접 기사(PartyData melee = true)만 기본 공격 때 적 앞으로 다가간다. 궁수·마법사·사제는 제자리에서 공격
+local function IsMeleeHero(hero)
+    if not hero then return false end
+    for _, tpl in ipairs(PartyData.ROSTER_TEMPLATE) do
+        if tpl.id == hero.id then return tpl.melee == true end
+    end
+    return false
+end
+
 local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpell)
     local active = GetActiveHero()
     local targetEnemy = GetSelectedEnemy()
@@ -1116,7 +1125,7 @@ local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpel
     Battle.pendingTargetEnemyIdx = targetEnemy.idx
     Battle.pendingGrade = gradeLabel
     Battle.pendingIsSkill = isSkill
-    Battle.pendingRanged = isRangedSpell or false
+    Battle.pendingRanged = isRangedSpell or not IsMeleeHero(active)
     active.acted = true
 
     SetChildVisible(W.Battle, "TimingPanel", false)
@@ -1292,7 +1301,8 @@ function M.TriggerCommand(cmd)
         SetChildVisible(W.Battle, "TimingPanel", true)
         SetTimingZoneVisual(false)
         -- 공격 모션 시작 (슬로모션은 View.AttackTimingStart -> FX.SetAttackTimingSlowMo가 담당)
-        PlayAction(GetSlotActor(Battle.activeSlot), "Attack", { Target = GetEnemyActor(targetEnemy) })
+        -- 근접 기사만 적 앞으로 다가간다. 궁수·마법사·사제는 제자리에서 공격 (돌진 거리 0)
+        PlayAction(GetSlotActor(Battle.activeSlot), "Attack", { Target = GetEnemyActor(targetEnemy), Distance = (not IsMeleeHero(active)) and 0 or nil })
         BattleCam.Shot("Attack")
         SetChildText(W.Battle, "TimingPrompt",
             string.format("⚡ [%s] 일반 공격 → %s! 황금 구간 [SPACE/클릭] (PERFECT 시 AP +1!)%s",
@@ -1478,6 +1488,18 @@ end
 local function StartBerserkRhythm(firstHitDmg, grade)
     local bCfg = SKILL_CFG.berserkCombo or {}
     Battle.subState = "BERSERK_RHYTHM"
+    -- 광폭 연타 동안 적 코앞에 붙어서 연타하도록 돌격 위치 유지
+    local heroActor = GetSlotActor(Battle.activeSlot)
+    local targetEnemy = GetSelectedEnemy()
+    if heroActor and heroActor:IsValid() and targetEnemy then
+        local base = SLOT_POSITIONS[Battle.activeSlot]
+        local ePos = GetEnemyPos(targetEnemy)
+        local dx, dy = ePos.x - base.x, ePos.y - base.y
+        local dist = math.sqrt(dx * dx + dy * dy)
+        local dir = Dir2DToEnemy(base, targetEnemy)
+        local reach = math.max(2.4, dist - 1.65)
+        heroActor.Location = base + FVector(dir.x * reach, dir.y * reach, 0.0)
+    end
     Battle.rhythmClock = BattleClock.New()
     -- 첫 타의 히트스톱이 끝난 뒤부터 박자를 센다
     Battle.rhythmClock:Pause((grade == "PERFECT" and JUDGE_CFG.perfectHitstopMs)
@@ -2549,9 +2571,14 @@ function M.Tick(dt, pressed)
         local heroActor = GetSlotActor(Battle.activeSlot)
         if heroActor and heroActor:IsValid() and not Battle.pendingRanged then
             local progress = 1.0 - math.max(0, Battle.stateTimer / 0.85)
-            local lunge = 0.55 + math.sin(progress * math.pi) * 2.4
-            local dir = Dir2DToEnemy(SLOT_POSITIONS[Battle.activeSlot], targetEnemy)
-            heroActor.Location = SLOT_POSITIONS[Battle.activeSlot] + FVector(dir.x * lunge, dir.y * lunge, 0.0)
+            local base = SLOT_POSITIONS[Battle.activeSlot]
+            local ePos = GetEnemyPos(targetEnemy)
+            local dx, dy = ePos.x - base.x, ePos.y - base.y
+            local dist = math.sqrt(dx * dx + dy * dy)
+            local maxLunge = math.max(2.6, dist - 1.65)
+            local lunge = 0.55 + math.sin(progress * math.pi) * math.max(0.5, maxLunge - 0.55)
+            local dir = Dir2DToEnemy(base, targetEnemy)
+            heroActor.Location = base + FVector(dir.x * lunge, dir.y * lunge, 0.0)
         end
 
         if not Battle.actionApplied and Battle.stateTimer <= 0.48 then

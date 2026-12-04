@@ -249,6 +249,7 @@ void APlayerCameraManager::ApplyTopDownView(FMinimalViewInfo& POV)
 		S.FocusActor = nullptr;
 
 	const float Yaw = S.bHasYaw ? S.Yaw : POV.Rotation.Yaw;
+	S.LastYaw = Yaw;
 	// 이 엔진은 pitch +가 아래를 본다 (FRotator::LookDirection: Pitch = atan2(-Z, 수평))
 	const FRotator TopRotation(90.0f, Yaw, 0.0f);
 	const float Aspect = S.ViewportAspect > 0.01f ? S.ViewportAspect

@@ -327,6 +327,16 @@ namespace LuaBindingsDetail
 				return PCM ? PCM->TopDownView.Mix : 0.0f;
 			});
 
+		// 탑뷰 화면 위쪽이 가리키는 방향(도). 마지막으로 탑뷰를 그린 프레임 값 (2D 도형을 화면 축에 맞출 때)
+		Lua.set_function("GetTopDownYaw",
+			[](sol::this_environment Env)
+			{
+				UWorld* World = WorldFromEnv(Env, "GetTopDownYaw");
+				APlayerController* PC = World->GetPlayerController();
+				APlayerCameraManager* PCM = PC ? PC->GetCameraManager() : nullptr;
+				return PCM ? PCM->TopDownView.LastYaw : 0.0f;
+			});
+
 		Lua.set_function("StartHitStop",
 			[](sol::this_environment Env, float Duration, float Dilation)
 			{
