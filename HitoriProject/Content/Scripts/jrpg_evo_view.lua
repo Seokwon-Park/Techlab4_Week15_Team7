@@ -13,6 +13,7 @@
 --
 -- 엔진 함수: SetTopDownView{ Mix, Focus, Yaw, Width, Height, MinFOV }, GetTopDownMix()
 -- 2D 단계의 W/S(점프·숙이기) 막기는 A가 Evo.Has("3D")로 처리한다.
+-- 3D 전에는 높이 안개(ExponentialHeightFog)도 끈다 (탑뷰가 멀리서 보므로 화면이 뿌옇게 덮인다).
 -- ============================================================================
 
 local Evo = require("jrpg_evolution")
@@ -63,11 +64,26 @@ function View.SetFocus(focus, yaw, width)
     })
 end
 
+-- 2D 탑뷰는 아주 멀리서 좁은 화각으로 보므로 높이 안개가 화면 전체를 뿌옇게 덮는다 → 3D 전에는 안개를 끈다
+local function ApplyFog()
+    local on = Evo.Has("3D")
+    for _, actor in ipairs(GetAllActors()) do
+        for _, name in ipairs(actor:GetComponentNames()) do
+            local comp = actor:GetComponent(name)
+            if comp and comp.ClassName == "UExponentialHeightFogComponent" and comp.Visible ~= on then
+                comp.Visible = on
+            end
+        end
+    end
+end
+
 function View.InitScene()
     SetTopDownView({ Mix = View.TargetMix() })
+    pcall(ApplyFog)
     Evo.AddApplier(function()
         local target = View.TargetMix()
         if GetTopDownMix() ~= target then View.BlendTo(target, View.TransitionTime) end
+        pcall(ApplyFog)
     end)
 end
 

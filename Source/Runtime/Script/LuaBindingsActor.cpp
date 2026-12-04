@@ -9,6 +9,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/MeshComponent.h"
+#include "Components/LightComponentBase.h"
 #include "Render/MaterialInstanceDynamic.h"
 #include "Render/Texture2D.h"
 #include "GameFramework/Actor.h"
@@ -591,6 +592,26 @@ namespace LuaBindingsDetail
 			"CastShadow", sol::property(
 				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bCastShadow; },
 				[](const FLuaComponentRef& Ref, bool bCast) { PrimitiveOf(Ref).SetCastShadow(bCast); }),
+			// 숨겨져 있어도 그림자는 드리운다 (진화 그림자 연출: 그림자로만 보이는 다리)
+			"CastHiddenShadow", sol::property(
+				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bCastHiddenShadow; },
+				[](const FLuaComponentRef& Ref, bool bCast) { PrimitiveOf(Ref).SetCastHiddenShadow(bCast); }),
+			// 광원 밝기 (광원 컴포넌트만). 렌더러가 매 프레임 컴포넌트 값을 읽는다
+			"IsLight", [](const FLuaComponentRef& Ref) { return Cast<ULightComponentBase>(&Deref(Ref)) != nullptr; },
+			"ClassName", sol::property([](const FLuaComponentRef& Ref) { return FString(Deref(Ref).GetClass()->Name); }),
+			"Intensity", sol::property(
+				[](const FLuaComponentRef& Ref)
+				{
+					ULightComponentBase* Light = Cast<ULightComponentBase>(&Deref(Ref));
+					if (!Light) throw sol::error("Intensity requires a light component.");
+					return Light->GetIntensity();
+				},
+				[](const FLuaComponentRef& Ref, float Value)
+				{
+					ULightComponentBase* Light = Cast<ULightComponentBase>(&Deref(Ref));
+					if (!Light) throw sol::error("Intensity requires a light component.");
+					Light->SetIntensity(std::max(Value, 0.0f));
+				}),
 
 			// ── 머티리얼 (메시 컴포넌트만. 슬롯 번호는 0부터) ──
 			// 값을 바꾸는 함수는 그 슬롯을 이 컴포넌트 전용 머티리얼 인스턴스(MID)로 바꾼 뒤 쓴다. 에셋은 바뀌지 않는다.

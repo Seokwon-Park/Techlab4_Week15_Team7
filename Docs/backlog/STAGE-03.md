@@ -2,7 +2,7 @@
 id: STAGE-03
 title: Enemy Database - 9 Mobs, 9 Feature Bosses and Final Boss Design
 status: Waiting
-assignee: 김종곤
+assignee: 고준원
 branch:
 area: STAGE
 depends_on: [COMBAT-05]

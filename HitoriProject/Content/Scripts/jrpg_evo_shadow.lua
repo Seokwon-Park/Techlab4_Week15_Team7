@@ -34,7 +34,24 @@ function Shadow.Apply()
     return off
 end
 
+-- 이름 끝 _ShadowOnly 액터: 화면에는 안 그리고 그림자만 드리운다 (충돌은 그대로). 그림자 연출의 "안 보이는 다리"
+local function SetupShadowOnly()
+    for _, actor in ipairs(GetAllActors()) do
+        if actor.Name:sub(-11) == "_ShadowOnly" then
+            for _, name in ipairs(actor:GetComponentNames()) do
+                local comp = actor:GetComponent(name)
+                if comp and comp:IsPrimitive() then
+                    comp.Visible = false
+                    comp.CastHiddenShadow = true
+                end
+            end
+        end
+    end
+end
+
 function Shadow.InitScene()
+    local ok, err = pcall(SetupShadowOnly)   -- 빌드 전 엔진이면 CastHiddenShadow가 없다
+    if not ok then print("[Evo] ShadowOnly setup failed: " .. tostring(err)) end
     print(string.format("[Evo] shadow casters turned off: %d", Shadow.Apply()))
     Evo.AddApplier(Shadow.Apply)
 end

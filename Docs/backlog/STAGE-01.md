@@ -2,7 +2,7 @@
 id: STAGE-01
 title: Cross-Stage Persistence and Pre-Battle Snapshot Checkpoints
 status: Waiting
-assignee: 김종곤
+assignee: 고준원
 branch:
 area: STAGE
 depends_on: []
