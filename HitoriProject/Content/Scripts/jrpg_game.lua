@@ -18,24 +18,33 @@
 -- ============================================================================
 
 -- ============================================================================
+-- 0. MODULES (require가 없는 엔진이라 직접 불러온다. 모듈은 테이블을 반환해야 한다)
+-- ============================================================================
+local LoadedModules, LoadingModules = {}, {}
+function Import(name)
+    if LoadedModules[name] then return LoadedModules[name] end
+    if LoadingModules[name] then error("Import 순환: " .. name, 2) end
+    local chunk, err = loadfile("Content/Scripts/" .. name .. ".lua", "t", _ENV)
+    if not chunk then error("Import 실패: " .. tostring(err), 2) end
+    LoadingModules[name] = true
+    local module = chunk()
+    LoadingModules[name] = nil
+    if type(module) ~= "table" then error("Import: 테이블을 반환해야 함: " .. name, 2) end
+    LoadedModules[name] = module
+    return module
+end
+
+local PartyData = Import("jrpg_data_party")
+local EnemyData = Import("jrpg_data_enemy")
+local Text      = Import("jrpg_text")
+
+-- ============================================================================
 -- 1. DATA TABLES
 -- ============================================================================
-local TEAM_CREDITS = {
-    cohort = "KRAFTON JUNGLE  ·  Game Tech Lab 4기  ·  Team 8",
-    gameTitle = "정글 크로니클: 제4원정대",
-    -- 실제 팀원 이름으로 교체해서 사용하세요 (코치님 박제 금지! SVP)
-    members = {
-        { name = "아론 (팀원 A)", role = "Engine Core · Render & Scene Pipeline" },
-        { name = "세라 (팀원 B)", role = "Animation Graph · Physics & Collision" },
-        { name = "카이 (팀원 C)", role = "UI System · Audio & Particles" },
-        { name = "리나 (팀원 D)", role = "Lua Gameplay · Battle & State Machine" },
-    },
-}
 
 -- Fixed 3D Battle Arena Slot Positions, Facings & Actor Names (Slots 1..3)
 -- Rear-angle over-the-shoulder Expedition 33 crescent formation facing the enemy ahead
 local SLOT_ACTORS = { "BattleHero_1", "BattleHero_2", "BattleHero_3" }
-local HERO_PORTRAIT_IDS = { "junwon", "seongmin", "jonggon", "seokwon", "seunghyun", "jeonghwan" }
 local SLOT_POSITIONS = {
     FVector(-3.10, -36.85, 0.0),  -- Slot 1: Center-left foreground
     FVector(-2.00, -39.20, 0.0),  -- Slot 2: Left flank midground
@@ -45,293 +54,11 @@ local SLOT_YAWS = { 19.0, 50.0, -31.0 }
 local SUMMON_POS = FVector(-0.55, -37.25, 0.0)
 local SUMMON_YAW = 32.0
 
--- 6 Playable Expedition Heroes: first 3 start Active, last 3 start in Reserve!
-local ROSTER_TEMPLATE = {
-    -- Active 1: 준원 (바바리안 · 물리 딜러) — 체력이 낮을수록 ATK UP + SPD UP!
-    {
-        id = "junwon",
-        name = "준원",
-        job = "바바리안",
-        display = "준원 (바바리안)",
-        maxHp = 145,
-        maxMp = 45,
-        atk = 25,
-        spd = 11,
-        scale = 1.10,
-        passive = "BERSERK",
-        evadeBonus = 0.0,
-        skillName = "광폭 일격",
-        skillDesc = "잃은 HP 비례 초강력 물리 강타 (저체력 ATK·SPD↑)",
-        skillCost = 14,
-        skillType = "BERSERK_STRIKE",
-        skillMult = 1.75,
-    },
-    -- Active 2: 성민 (회피 탱커 · 탱커) — 높은 HP + 널널한 회피 타이밍 + 도발!
-    {
-        id = "seongmin",
-        name = "성민",
-        job = "회피 탱커",
-        display = "성민 (회피 탱커)",
-        maxHp = 185,
-        maxMp = 50,
-        atk = 19,
-        spd = 10,
-        scale = 1.06,
-        passive = "EVADE_TANK",
-        evadeBonus = 0.115,
-        skillName = "도발",
-        skillDesc = "2턴 적 어그로 집중 + 방어·회피 태세",
-        skillCost = 12,
-        skillType = "TAUNT",
-        skillMult = 1.0,
-    },
-    -- Active 3: 종곤 (활 딜러 · 원거리 딜러) — 속사: 타이밍 맞추는 동안 무한 연사!
-    {
-        id = "jonggon",
-        name = "종곤",
-        job = "활 딜러",
-        display = "종곤 (활 딜러)",
-        maxHp = 110,
-        maxMp = 55,
-        atk = 22,
-        spd = 15,
-        scale = 0.96,
-        passive = "SNIPER",
-        evadeBonus = 0.02,
-        skillName = "속사",
-        skillDesc = "타이밍 성공 시 실패할 때까지 연속 화살 난사!",
-        skillCost = 15,
-        skillType = "RAPID_FIRE",
-        skillMult = 0.68,
-    },
-    -- Reserve 1: 석원 (마법사 딜러 · 마법 딜러) — 주문: 제한시간 연속 QTE 캐스팅!
-    {
-        id = "seokwon",
-        name = "석원",
-        job = "마법사 딜러",
-        display = "석원 (마법사)",
-        maxHp = 105,
-        maxMp = 75,
-        atk = 22,
-        spd = 12,
-        scale = 0.98,
-        passive = "ARCANE_QTE",
-        evadeBonus = 0.0,
-        skillName = "주문",
-        skillDesc = "4.5초 연속 QTE! 많이 누를수록 주문 데미지 폭증",
-        skillCost = 18,
-        skillType = "MAGE_QTE",
-        skillMult = 1.0,
-    },
-    -- Reserve 2: 승현 코치님 (소프트 스킬 서포터) — 소프트 스킬(2턴 타이밍 완화) + 상점 제출하세요(전체 힐)!
-    {
-        id = "seunghyun",
-        name = "승현 코치님",
-        job = "서포터",
-        display = "승현 코치님 (서포터)",
-        maxHp = 125,
-        maxMp = 70,
-        atk = 16,
-        spd = 13,
-        scale = 1.02,
-        passive = "MORALE",
-        evadeBonus = 0.02,
-        skillName = "소프트 스킬",
-        skillDesc = "팀 사기 UP! 2턴 동안 모든 타이밍 판정 대폭 완화",
-        skillCost = 14,
-        skillType = "SOFT_SKILL",
-        skillMult = 1.0,
-        skill2Name = "상점 제출하세요",
-        skill2Desc = "파티 전체 회복 + 쓰러진 동료 부활",
-        skill2Cost = 16,
-        skill2Type = "HEAL_ALL",
-        skill2Mult = 0.48,
-    },
-    -- Reserve 3: 정환 코치님 (소환사) — 수호령 소환: 3턴 간 전장 소환 + 매 공격 후 협동 추격!
-    {
-        id = "jeonghwan",
-        name = "정환 코치님",
-        job = "소환사",
-        display = "정환 코치님 (소환사)",
-        maxHp = 115,
-        maxMp = 65,
-        atk = 18,
-        spd = 11,
-        scale = 1.00,
-        passive = "SUMMONER",
-        evadeBonus = 0.01,
-        skillName = "수호령 소환",
-        skillDesc = "3턴 간 그림자 수호령 소환 + 매 공격 후 추가 협동타!",
-        skillCost = 16,
-        skillType = "SUMMON",
-        skillMult = 1.15,
-    },
-}
-
 local SOUNDS = {
     hit   = "Content/Sounds/Hit.wav",
     heavy = "Content/Sounds/AE86_BackfirePop.wav",
     step  = "Content/Sounds/Footstep_StoneL.flac",
     chime = "Content/Sounds/Footstep_StoneR.flac",
-}
-
-local INTRO_DIALOGUE = {
-    {
-        banner = "PROLOGUE · 정글 왕국 제4원정대",
-        speaker = "기록관 · 카이 (성기사)",
-        line1 = "서기 2026년, 크래프톤 정글 왕국에 어둠의 균열이 열렸습니다.",
-        line2 = "Game Tech Lab 4기 Team 8 — 출전 3인(아론·세라·카이)과 대기 2인(리나·브람)이 집결했습니다.",
-        camPos = FVector(-20.0, -9.5, 4.2),
-        camTarget = FVector(-14.0, 1.0, 1.4),
-    },
-    {
-        banner = "PROLOGUE · 신규 파티원 교체 출전 시스템",
-        speaker = "암살자 · 리나 (대기 멤버)",
-        line1 = "전투 중 화면 좌상단에서 '누구 턴인지' 확인하고, [5 / Q] 파티원 교체로 저나 브람을 투입하세요!",
-        line2 = "체력이 낮거나 상성이 불리할 때 대기 파티원으로 교체하면 즉시 행동할 수 있습니다!",
-        camPos = FVector(-8.5, -9.0, 4.8),
-        camTarget = FVector(6.0, 0.0, 1.2),
-    },
-    {
-        banner = "PROLOGUE · 타이밍 액션 커맨드",
-        speaker = "버서커 · 브람 (대기 멤버)",
-        line1 = "공격이나 스킬을 쓰면 타이밍 게이지가 나타난다! 황금 구간에 맞춰 SPACE나 클릭!",
-        line2 = "PERFECT 판정으로 1.5배 데미지를 넣고, 동쪽 끝 '마왕의 제단' 보스를 박살내자!",
-        camPos = FVector(16.0, -10.5, 5.5),
-        camTarget = FVector(26.5, 0.0, 1.8),
-    },
-    {
-        banner = "CHAPTER 1 · 출정",
-        speaker = "원정대장 · 아론 (전사)",
-        line1 = "모든 준비는 끝났다. The stage is set — 제4원정대, 지금 출정한다!",
-        line2 = "조작법은 언제든 [F1]으로 확인할 수 있다. 먼저 마을 교관에게 가자!",
-        camPos = FVector(-15.5, -6.5, 2.8),
-        camTarget = FVector(-17.5, 0.0, 1.4),
-    },
-}
-
-local ENDING_DIALOGUE = {
-    {
-        banner = "EPILOGUE · 어둠을 걷어낸 새벽",
-        speaker = "원정대장 · 아론 (전사)",
-        line1 = "심연의 군주가 마침내 쓰러졌다! 5명 모두의 교체 연계가 완벽했어!",
-        line2 = "세라, 카이, 리나, 브람 — 제4원정대 모두 정말 수고했다!",
-        camPos = FVector(20.5, -8.0, 3.8),
-        camTarget = FVector(26.5, 0.0, 1.4),
-    },
-    {
-        banner = "EPILOGUE · 정글 왕국의 평화",
-        speaker = "암살자 · 리나",
-        line1 = "적시에 대기 파티원으로 교체 투입한 전략이 보스 페이즈 2를 뚫어냈어요!",
-        line2 = "이제 마을로 돌아가 승리의 축제를 즐깁시다!",
-        camPos = FVector(-12.0, -9.5, 4.4),
-        camTarget = FVector(-15.5, 2.0, 1.4),
-    },
-    {
-        banner = "EPILOGUE · THE STAGE WAS OURS",
-        speaker = "기록관 · 카이 (성기사)",
-        line1 = "Hitori Engine 위에 써 내려간 Team 8의 JRPG 원정 기록 — 완결!",
-        line2 = "이제 스태프롤과 최종 원정 스코어·랭크를 확인해 주세요.",
-        camPos = FVector(-6.0, -13.0, 7.5),
-        camTarget = FVector(4.0, 0.0, 1.2),
-    },
-}
-
-local STAFF_ROLL_PAGES = {
-    {
-        header = "STAFF ROLL  ·  PROJECT",
-        lines = {
-            "정글 크로니클 : 제4원정대 (3인 출전 + 2인 교체 JRPG)",
-            "KRAFTON JUNGLE  ·  Game Tech Lab 4기  ·  Team 8",
-            "",
-            "Powered by HITORI ENGINE",
-            "Custom C++ Engine  +  Lua Scripting Prototype",
-            "",
-            "The stage is set. Let the game begin!",
-        },
-    },
-    {
-        header = "STAFF ROLL  ·  TEAM 8 CREDITS",
-        lines = {
-            "EXPEDITION MEMBERS  (Team 8)",
-            TEAM_CREDITS.members[1].name .. "  —  " .. TEAM_CREDITS.members[1].role,
-            TEAM_CREDITS.members[2].name .. "  —  " .. TEAM_CREDITS.members[2].role,
-            TEAM_CREDITS.members[3].name .. "  —  " .. TEAM_CREDITS.members[3].role,
-            TEAM_CREDITS.members[4].name .. "  —  " .. TEAM_CREDITS.members[4].role,
-            "",
-            "Game Tech Lab 4기  ·  Week 14 Final Showcase",
-        },
-    },
-    {
-        header = "STAFF ROLL  ·  ENGINE COMPONENTS USED",
-        lines = {
-            "HITORI ENGINE COMPONENTS SHOWCASE",
-            "SkeletalMesh · AnimGraph · CharacterMovement · PathFollowing",
-            "StaticMesh · BoxTrigger · Capsule · RotatingMovement",
-            "Directional / Sky / Point Lights · ExponentialHeightFog",
-            "CameraActor · ViewTargetBlend · CameraShake · Fade · HitStop",
-            "ParticleSubUV · TextRender · AudioComponent · UserWidget UI",
-            "Turn Queue UI · Reserve Party Substitution · Timing Action · Score",
-        },
-    },
-    {
-        header = "STAFF ROLL  ·  THANK YOU",
-        lines = {
-            "THANK YOU FOR PLAYING!",
-            "",
-            "KRAFTON JUNGLE  ·  Game Tech Lab 4기",
-            "Team 8 — Hitori Engine JRPG Prototype",
-            "",
-            "잠시 후 최종 원정 결과와 랭크 화면으로 이동합니다...",
-            "Press SPACE / ENTER or Click to view Result & Rank!",
-        },
-    },
-}
-
-local ENEMY_DB = {
-    tutorial = {
-        id = "tutorial",
-        name = "훈련용 슬라임 스카우트 (튜토리얼)",
-        maxHp = 130,
-        atk = 14,
-        gold = 100,
-        scale = 0.88,
-        isBoss = false,
-        introMsg = "교관의 훈련용 모형 적이 나타났다! [5/Q]로 대기 파티원(리나·브람) 교체도 써보자!",
-    },
-    goblin = {
-        id = "goblin",
-        name = "정글 고블린 척후병",
-        maxHp = 200,
-        atk = 22,
-        gold = 140,
-        scale = 1.00,
-        isBoss = false,
-        actorName = "Enemy_Goblin",
-        introMsg = "안개 속에서 정글 고블린 척후병이 덮쳐왔다!",
-    },
-    knight = {
-        id = "knight",
-        name = "어둠의 수문장 기사",
-        maxHp = 285,
-        atk = 30,
-        gold = 220,
-        scale = 1.20,
-        isBoss = false,
-        actorName = "Enemy_Knight",
-        introMsg = "제단으로 향하는 길을 지키는 어둠의 수문장 기사가 검을 뽑았다!",
-    },
-    boss = {
-        id = "boss",
-        name = "심연의 군주 · 오버로드",
-        maxHp = 560,
-        atk = 38,
-        gold = 600,
-        scale = 1.65,
-        isBoss = true,
-        actorName = "Enemy_Boss",
-        introMsg = "마왕의 제단이 진동한다! 최종 보스 '심연의 군주 · 오버로드' 강림!",
-    },
 }
 
 -- Normalized screen rects for bulletproof mouse hover & click
@@ -513,14 +240,14 @@ end
 
 local function ResetRunState()
     local activeParty = {
-        CloneHero(ROSTER_TEMPLATE[1]),
-        CloneHero(ROSTER_TEMPLATE[2]),
-        CloneHero(ROSTER_TEMPLATE[3]),
+        CloneHero(PartyData.ROSTER_TEMPLATE[1]),
+        CloneHero(PartyData.ROSTER_TEMPLATE[2]),
+        CloneHero(PartyData.ROSTER_TEMPLATE[3]),
     }
     local reserveParty = {
-        CloneHero(ROSTER_TEMPLATE[4]),
-        CloneHero(ROSTER_TEMPLATE[5]),
-        CloneHero(ROSTER_TEMPLATE[6]),
+        CloneHero(PartyData.ROSTER_TEMPLATE[4]),
+        CloneHero(PartyData.ROSTER_TEMPLATE[5]),
+        CloneHero(PartyData.ROSTER_TEMPLATE[6]),
     }
 
     Run = {
@@ -798,7 +525,7 @@ EnterIntroCutscene = function()
     ResetRunState()
     State = "INTRO_CUTSCENE"
     StartCameraFade(0.8, 0.0, 0.5, 0.0, 0.0, 0.0, false)
-    StartDialogue(INTRO_DIALOGUE, true, function()
+    StartDialogue(Text.INTRO_DIALOGUE, true, function()
         EnterField(true)
     end)
 end
@@ -806,7 +533,7 @@ end
 EnterEndingCutscene = function()
     State = "ENDING_CUTSCENE"
     StartCameraFade(0.8, 0.0, 0.6, 1.0, 0.96, 0.85, false)
-    StartDialogue(ENDING_DIALOGUE, true, function()
+    StartDialogue(Text.ENDING_DIALOGUE, true, function()
         EnterStaffRoll("RESULT_RANK")
     end)
 end
@@ -934,16 +661,6 @@ local BattleSlotCamOffsets = {
     FVector(0.35, -0.15, -0.05),
     FVector(0.25, -0.65, -0.05),
     FVector(0.25,  0.55, -0.05),
-}
-
-local QTE_KEY_POOL = {
-    { key = "W",     label = "[ W ]" },
-    { key = "A",     label = "[ A ]" },
-    { key = "S",     label = "[ S ]" },
-    { key = "D",     label = "[ D ]" },
-    { key = "Q",     label = "[ Q ]" },
-    { key = "E",     label = "[ E ]" },
-    { key = "Space", label = "[ SPACE ]" },
 }
 
 local function GetBattleChoiceCam(slotIdx)
@@ -1186,7 +903,7 @@ local function RefreshBattleUI()
         SetChildText(UI.Battle, "PartyName" .. i, m.name)
         SetChildVisible(UI.Battle, "PartyActiveBar" .. i, isCurrent)
 
-        for _, hid in ipairs(HERO_PORTRAIT_IDS) do
+        for _, hid in ipairs(PartyData.HERO_PORTRAIT_IDS) do
             SetChildVisible(UI.Battle, "Portrait" .. i .. "_" .. hid, m.id == hid)
         end
 
@@ -1454,10 +1171,10 @@ end
 -- Mage QTE Helper: Pick next distinct key from QTE_KEY_POOL
 local function PickNextQteKey()
     local prevKey = Battle.qteCurrent and Battle.qteCurrent.key or ""
-    local choice = QTE_KEY_POOL[math.random(1, #QTE_KEY_POOL)]
+    local choice = PartyData.QTE_KEY_POOL[math.random(1, #PartyData.QTE_KEY_POOL)]
     local tries = 0
     while choice.key == prevKey and tries < 6 do
-        choice = QTE_KEY_POOL[math.random(1, #QTE_KEY_POOL)]
+        choice = PartyData.QTE_KEY_POOL[math.random(1, #PartyData.QTE_KEY_POOL)]
         tries = tries + 1
     end
     Battle.qteCurrent = choice
@@ -1865,7 +1582,7 @@ local function HandleTimingClick()
 end
 
 StartBattle = function(enemyId)
-    local template = ENEMY_DB[enemyId] or ENEMY_DB.goblin
+    local template = EnemyData.ENEMY_DB[enemyId] or EnemyData.ENEMY_DB.goblin
     State = "BATTLE"
     InputLock = 0.25
     Run.lastBattleId = enemyId
@@ -2300,7 +2017,7 @@ local function TickBattle(dt, pressed)
                 RefreshQteUI()
             else
                 -- Check if a wrong QTE key was pressed
-                for _, item in ipairs(QTE_KEY_POOL) do
+                for _, item in ipairs(PartyData.QTE_KEY_POOL) do
                     if item.key ~= targetKey and pressed[item.key] then
                         SafePlaySound(SOUNDS.step, 0.45, 0.65)
                         SetChildText(UI.Battle, "QteFeedbackText",
@@ -2549,14 +2266,14 @@ local function RetryFromGameOver()
 end
 
 local function RefreshCreditsPage()
-    local page = STAFF_ROLL_PAGES[CreditsPageIndex]
+    local page = Text.STAFF_ROLL_PAGES[CreditsPageIndex]
     if not page then return end
     SetChildText(UI.Credits, "CreditsHeader", page.header)
-    SetChildText(UI.Credits, "CreditsPage", string.format("%d / %d", CreditsPageIndex, #STAFF_ROLL_PAGES))
+    SetChildText(UI.Credits, "CreditsPage", string.format("%d / %d", CreditsPageIndex, #Text.STAFF_ROLL_PAGES))
     for i = 1, 7 do
         SetChildText(UI.Credits, "CreditLine" .. i, page.lines[i] or "")
     end
-    local isLast = (CreditsPageIndex >= #STAFF_ROLL_PAGES)
+    local isLast = (CreditsPageIndex >= #Text.STAFF_ROLL_PAGES)
     local btnTxt = isLast
         and ((CreditsReturnState == "RESULT_RANK") and "최종 결과 & 랭크 보기  [Space / Enter / 클릭]" or "타이틀로 돌아가기  [Space / Enter / 클릭]")
         or  "다음 크레딧 페이지  [Space / Enter / 클릭]  |  [Tab] 건너뛰기"
@@ -2578,7 +2295,7 @@ EnterStaffRoll = function(returnState)
 end
 
 local function AdvanceCredits(skipAll)
-    if skipAll or CreditsPageIndex >= #STAFF_ROLL_PAGES then
+    if skipAll or CreditsPageIndex >= #Text.STAFF_ROLL_PAGES then
         if CreditsReturnState == "RESULT_RANK" then
             EnterResultScreen()
         else
@@ -2633,41 +2350,18 @@ local function ExecuteFieldInteraction(target)
 
     if target.kind == "INSTRUCTOR" then
         State = "NPC_DIALOGUE"
-        local lines = {
-            {
-                banner = "정글 마을 · 전투 교관",
-                speaker = "전투 교관 · 제4원정대 훈련소",
-                line1 = Run.tutorialDone
-                    and "훌륭한 파티 교체 연계였네! 다시 한 번 훈련 전투를 해볼 텐가?"
-                    or  "환영하네! 전투 중 [5 / Q] 파티원 교체로 대기 중인 리나(암살자)나 브람(버서커)을 투입해 보게!",
-                line2 = "공격/스킬 시 황금 구간에서 [SPACE / ENTER / 클릭]으로 1.5배 타격을 노려보게!",
-            },
-        }
+        local lines = Text.GetInstructorDialogue(Run.tutorialDone)
         StartDialogue(lines, false, function()
             StartBattle("tutorial")
         end)
 
     elseif target.kind == "MEMBER1" then
         State = "NPC_DIALOGUE"
-        StartDialogue({
-            {
-                banner = "정글 마을 · 파티 교체 팁",
-                speaker = "암살자 · 리나",
-                line1 = "제 '그림자 일섬'은 2.4배 치명타 데미지를 넣을 수 있어요! 보스전 마무리 때 교체 투입해 주세요!",
-                line2 = "필드에서도 [Q]를 누르거나 파티원 카드를 두 번 클릭하면 대기 멤버와 바로 교체됩니다.",
-            },
-        }, false, function() EnterField(false) end)
+        StartDialogue(Text.NPC_MEMBER1_DIALOGUE, false, function() EnterField(false) end)
 
     elseif target.kind == "MEMBER2" then
         State = "NPC_DIALOGUE"
-        StartDialogue({
-            {
-                banner = "정글 마을 · 보스전 공략",
-                speaker = "버서커 · 브람",
-                line1 = "보스가 페이즈 2에서 전체 공격을 예고할 때 나를 투입해서 '대지 분쇄'를 쓰면 공격+방어가 동시에 된다!",
-                line2 = "동쪽 안개의 초원에서 보물 상자·회복의 샘·세이브 크리스탈을 꼭 챙기고 보스방으로 가자!",
-            },
-        }, false, function() EnterField(false) end)
+        StartDialogue(Text.NPC_MEMBER2_DIALOGUE, false, function() EnterField(false) end)
 
     elseif target.kind == "CHEST" then
         if Run.chestOpened then
