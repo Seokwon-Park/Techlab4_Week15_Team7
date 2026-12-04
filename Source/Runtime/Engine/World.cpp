@@ -20,6 +20,7 @@
 #include "Landscape/Landscape.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Input/InputSystem.h"
+#include "Script/LuaScriptManager.h"
 
 #include "UObject/UObjectIterator.h"
 #include "UObject/UObjectHash.h"
@@ -1025,6 +1026,9 @@ void UWorld::BeginPlay()
 {
 	if (!IsGameWorld() || bBegunPlay) return;
 	bStartingPlay = true;
+
+	// Lua 모듈(require)은 월드마다 새로 시작한다. 지난 PIE·이전 레벨의 모듈 상태가 남지 않게
+	FLuaScriptManager::Get().ResetModules();
 
 	//TODO : PlayerPawn, PlayerController Class 설정을 GameMode로 옮겨 수정 가능하게 바꿔야 한다.
 	if (!PlayerPawn)

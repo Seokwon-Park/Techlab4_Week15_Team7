@@ -3,6 +3,7 @@
 
 #include "GameFramework/Actor.h"
 #include "Script/LuaActorRef.h"
+#include "Script/LuaScriptManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimGraphInstance.h"
 #include "Animation/AnimSequence.h"
@@ -122,11 +123,19 @@ namespace
 	}
 
 	// Lua 함수를 애니메이션 콜백으로 감싼다. 에러가 나면 한 번만 로그를 남기고 그 뒤로는 부르지 않는다 (매 프레임 로그 폭주 방지).
+	// 그래프를 가진 액터. 모듈 함수 안의 엔진 호출이 이 액터를 쓴다 (FLuaScriptManager::FScopedOwner)
+	AActor* OwnerOfGraph(const FLuaAnimGraphRef& Graph)
+	{
+		UActorComponent* Mesh = Graph.Mesh.Get();
+		return Mesh ? Mesh->GetOwner() : nullptr;
+	}
+
 	template <typename TResult, typename... TArgs>
-	sol::optional<TResult> CallAnimLua(const sol::protected_function& Fn, const std::shared_ptr<bool>& bBroken, const char* What, TArgs&&... Args)
+	sol::optional<TResult> CallAnimLua(const sol::protected_function& Fn, const std::shared_ptr<bool>& bBroken, const char* What, const FLuaAnimGraphRef& Graph, TArgs&&... Args)
 	{
 		if (*bBroken) return sol::nullopt;
-		sol::protected_function_result Result = Fn(std::forward<TArgs>(Args)...);
+		FLuaScriptManager::FScopedOwner Scope(OwnerOfGraph(Graph));
+		sol::protected_function_result Result = Fn(Graph, std::forward<TArgs>(Args)...);
 		if (!Result.valid())
 		{
 			sol::error Err = Result;
@@ -138,10 +147,11 @@ namespace
 	}
 
 	template <typename TUnused, typename... TArgs>
-	void CallAnimLuaVoid(const sol::protected_function& Fn, const std::shared_ptr<bool>& bBroken, const char* What, TArgs&&... Args)
+	void CallAnimLuaVoid(const sol::protected_function& Fn, const std::shared_ptr<bool>& bBroken, const char* What, const FLuaAnimGraphRef& Graph, TArgs&&... Args)
 	{
 		if (*bBroken) return;
-		sol::protected_function_result Result = Fn(std::forward<TArgs>(Args)...);
+		FLuaScriptManager::FScopedOwner Scope(OwnerOfGraph(Graph));
+		sol::protected_function_result Result = Fn(Graph, std::forward<TArgs>(Args)...);
 		if (!Result.valid())
 		{
 			sol::error Err = Result;
