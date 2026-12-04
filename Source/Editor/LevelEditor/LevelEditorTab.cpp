@@ -93,6 +93,9 @@ void FLevelEditorTab::DrawMenuBar()
 			if (Command) EditorCommandUI::MenuItem(*Command);
 			else         ImGui::Separator();
 		}
+
+		ImGui::Separator();
+		if (ImGui::MenuItem("Project Settings...")) { OnOpenProjectSettings.Broadcast(); }
 		ImGui::EndMenu();
 	}
 
