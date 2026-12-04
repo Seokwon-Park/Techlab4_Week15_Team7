@@ -39,7 +39,7 @@ local WatchKeys = {
     "Up", "Down", "Left", "Right",
     "Enter", "Space", "Tab", "Backspace",
     "1", "2", "3", "4", "5",
-    "F1", "F9",
+    "F1", "F6", "F7", "F8", "F9", "F10",
     "LeftMouseButton",
 }
 
@@ -250,13 +250,15 @@ local function BindButtons()
         if S.State == "FIELD" and not S.HelpOpen and S.InputLock <= 0 then Field.WarpToBoss() end
     end)
 
-    -- Battle Commands + Reserve Member Swap Panel (3 Reserve Slots)!
+    -- Battle Commands + Target Selection + Reserve Member Swap Panel (3 Reserve Slots)!
     BindButton(W.Battle, "BtnAttack", function() Battle.TriggerCommand("ATTACK") end)
     BindButton(W.Battle, "BtnSkill",  function() Battle.TriggerCommand("SKILL") end)
     BindButton(W.Battle, "BtnSkill2", function() Battle.TriggerCommand("SKILL2") end)
-    BindButton(W.Battle, "BtnGuard",  function() Battle.TriggerCommand("GUARD") end)
-    BindButton(W.Battle, "BtnPotion", function() Battle.TriggerCommand("POTION") end)
     BindButton(W.Battle, "BtnSwitch", function() Battle.TriggerCommand("SWITCH") end)
+    -- Multi-Enemy Target Selection (D Phase 2 MultiEnemyPanel)
+    BindButton(W.Battle, "BtnTargetEnemy1", function() Battle.SelectTarget(1) end)
+    BindButton(W.Battle, "BtnTargetEnemy2", function() Battle.SelectTarget(2) end)
+    BindButton(W.Battle, "BtnTargetEnemy3", function() Battle.SelectTarget(3) end)
     -- Clicking the active turn party card also opens Reserve Member Swap!
     BindButton(W.Battle, "BtnPartySlot1", function() Battle.OnPartySlotClicked(1) end)
     BindButton(W.Battle, "BtnPartySlot2", function() Battle.OnPartySlotClicked(2) end)
@@ -301,7 +303,8 @@ end
 function BeginPlay()
     local names = {
         "Player", "TitleCamera", "CutsceneCamera", "BattleCamera",
-        "BattleHero_1", "BattleHero_2", "BattleHero_3", "BattleEnemy", "BattleSummon",
+        "BattleHero_1", "BattleHero_2", "BattleHero_3",
+        "BattleEnemy", "BattleEnemy_2", "BattleEnemy_3", "BattleSummon",
         "BattleTurnMarker", "BattleTurnLight",
         "BattleVFX_Enemy", "BattleVFX_Hero", "FieldVFX",
         "NPC_Instructor", "NPC_Member1", "NPC_Member2",
@@ -364,6 +367,32 @@ function Tick(dt)
     if S.InputLock <= 0 and (pressed["F1"] or pressed["H"]) and S.State ~= "BOOT_SPLASH" then
         UI.ToggleHelp()
         return
+    end
+    if S.InputLock <= 0 and (pressed["F6"] or pressed["F7"]) and (S.State == "FIELD" or S.State == "BATTLE") then
+        local delta = pressed["F7"] and 1 or -1
+        local nextStage = S.SetEvoStage(S.GetEvoStage() + delta)
+        local labels = {
+            [0] = "0: 시작 (2D·무음·VFX없음)",
+            [1] = "1: 텍스처 (무늬 예고 · 2D W/S잠김)",
+            [2] = "2: 3D (W/S 회피 해금 · 성기사 전체공격)",
+            [3] = "3: 오디오 (소리큐 · 바바리안 박자음)",
+            [4] = "4: 스태틱 메시 (무기 예고)",
+            [5] = "5: 애니메이션 (페인트 · 성기사 기본공격2회)",
+            [6] = "6: 빛 (눈부심 · 성기사 적실명 ×1.2)",
+            [7] = "7: 그림자 (공중 낙하 공격)",
+            [8] = "8: 파티클 (불/전기 속성 · 성기사 피해×1.3)",
+            [9] = "9: 지형 (모든 기믹 종합)",
+        }
+        S.InputLock = 0.14
+        ShowToast("[디버그 진화] " .. (labels[nextStage] or tostring(nextStage)), 2.5)
+    end
+    if S.InputLock <= 0 and pressed["F8"] and S.State == "BATTLE" then
+        S.InputLock = 0.25
+        Battle.DebugForceWin()
+    end
+    if S.InputLock <= 0 and pressed["F10"] and (S.State == "FIELD" or S.State == "BATTLE") then
+        S.InputLock = 0.14
+        Battle.ToggleDebugJudgeWindow()
     end
     if S.HelpOpen then
         if S.InputLock <= 0 and (pressed["Enter"] or pressed["Space"] or pressed["Backspace"]) then

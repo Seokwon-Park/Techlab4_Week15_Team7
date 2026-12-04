@@ -1,8 +1,94 @@
--- 직업 데이터 (소유: A). jrpg_session.lua, jrpg_battle.lua, jrpg_ui.lua가 쓴다.
+-- 직업 데이터 (소유: A). jrpg_battle.lua / jrpg_session.lua가 require로 불러온다.
+-- 기획서 5.4 / 5.5 / 6.0 ~ 6.6 수치는 코드에 박지 않고 이 데이터 파일에 둔다.
+
+-- 파티 공용 AP 설정 (기획서 5.4: 시작 1, 최대 5, 전투마다 초기화)
+local AP_CONFIG = {
+    start       = 1,
+    max         = 5,
+    perfectGain = 1,
+    parryGain   = 1,
+}
+
+-- 판정 창 기준값 (ms, 기획서 5.5)
+local JUDGE_CONFIG = {
+    attackPerfectMs      = 50.0,
+    attackGoodMs         = 120.0,
+    dodgeHalfMs          = 150.0,
+    parryHalfMs          = 70.0,
+    inputLockMs          = 300.0,
+    tankDodgeMult        = 1.5,
+    softSkillMult        = 1.3,
+    blindMult            = 1.2,
+    skillPerfectGrantsAp = false,  -- AGENTS.md 5장 미결정(제안: false)
+}
+
+-- 진화 단계별 기능 해금 표 (기획서 3.4: 0=시작, 1~9=보스 처치 해금)
+local EVO_STAGES = {
+    texture     = 1,
+    ["3d"]      = 2,
+    audio       = 3,
+    static_mesh = 4,
+    anim        = 5,
+    light       = 6,
+    shadow      = 7,
+    particle    = 8,
+    terrain     = 9,
+}
+
+-- 6장 직업별 기술 상세 수치 (기획서 6.1 ~ 6.5)
+local SKILL_CONFIG = {
+    -- 6.1 바바리안 패시브 (벼랑 끝)
+    berserkPassive = {
+        midHpRatio = 0.50, midBonus = 0.20,
+        lowHpRatio = 0.25, lowBonus = 0.40,
+    },
+    -- 6.2 광폭 연타 (바바리안)
+    berserkCombo = {
+        beatIntervalMs = 400.0,   -- 0.4초 박자
+        beatHalfMs     = 80.0,    -- ±80ms
+        maxExtraHits   = 5,       -- 추가 타격 최대 5회
+        extraHitMult   = 0.60,    -- 공격력 ×0.6
+        audioEvoStage  = 3,       -- 기획서 3.4: 3단계 오디오 해금 시 박자음 재생
+    },
+    -- 6.3 정밀사격 (활 딜러)
+    snipe = {
+        baseGoodHalfMs = 120.0,
+        tiers = {
+            { minHoldSec = 0.0, halfMs = 120.0, mult = 2.0, label = "차징 없음 (x2.0 · ±120ms)" },
+            { minHoldSec = 0.5, halfMs = 72.0,  mult = 2.5, label = "1단계 차징 (x2.5 · ±72ms)" },
+            { minHoldSec = 1.0, halfMs = 42.0,  mult = 3.5, label = "2단계 차징 (x3.5 · ±42ms)" },
+            { minHoldSec = 1.5, halfMs = 24.0,  mult = 5.0, label = "최대 차징!! (x5.0 · ±24ms)" },
+        },
+        maxHoldSec     = 1.8,
+        sweepSpeed     = 1.15,    -- 바늘 이동 속도 (0..1 / 초)
+    },
+    -- 6.4 주문 캐스팅 (마법사)
+    mageCast = {
+        seqLength      = 10,      -- W/A/S/D 무작위 10개
+        durationSec    = 3.0,     -- 제한 시간 3초
+        perKeyMult     = 0.40,    -- 맞게 입력한 키 1개당 공격력 ×0.4
+        isAoe          = false,   -- AGENTS.md 5장 미결정(전체 공격 변경 시 true)
+    },
+    -- 6.5 강화 (성기사) — 기획서 3.4 진화 단계에 따라 효과 누적
+    paladinBuff = {
+        durationRounds  = 2,
+        blindRounds     = 2,
+        stage3D         = 2,      -- 2단계 3D 해금: 전체 공격
+        stageAnim       = 5,      -- 5단계 스켈레탈+애니메이션 해금: 같은 턴 기본 공격 1회 추가
+        stageLight      = 6,      -- 6단계 빛 해금: 적 전원 2라운드 실명 (회피·쳐내기 창 ×1.2)
+        stageParticle   = 8,      -- 8단계 파티클 해금: 버프 아군 피해 ×1.3
+        aoePrimaryMult  = 1.0,    -- AGENTS.md 5장 미결정(제안: 주 대상 ×1.0, 나머지 ×0.6)
+        aoeSplashMult   = 0.6,
+        particleDmgMult = 1.3,
+    },
+    -- 6.1 도발 / 소프트 스킬
+    tauntRounds     = 2,
+    softSkillRounds = 2,
+}
 
 -- 앞의 3명은 출전, 뒤의 3명은 대기로 시작한다.
 local ROSTER_TEMPLATE = {
-    -- Active 1: 준원 (바바리안 · 물리 딜러) — 체력이 낮을수록 ATK UP + SPD UP!
+    -- Active 1: 고준원 (바바리안 · 물리 딜러)
     {
         id = "junwon",
         name = "준원",
@@ -15,13 +101,15 @@ local ROSTER_TEMPLATE = {
         scale = 1.10,
         passive = "BERSERK",
         evadeBonus = 0.0,
-        skillName = "광폭 일격",
-        skillDesc = "잃은 HP 비례 초강력 물리 강타 (저체력 ATK·SPD↑)",
+        dodgeMult = 1.0,
+        skillName = "광폭 연타",
+        skillDesc = "첫 타 후 0.4초 박자마다 최대 5회 추가 타격 (x0.6)",
         skillCost = 14,
-        skillType = "BERSERK_STRIKE",
-        skillMult = 1.75,
+        apCost = 2,
+        skillType = "BERSERK_COMBO",
+        skillMult = 1.0,
     },
-    -- Active 2: 성민 (회피 탱커 · 탱커) — 높은 HP + 널널한 회피 타이밍 + 도발!
+    -- Active 2: 황성민 (회피 탱커 · 탱커)
     {
         id = "seongmin",
         name = "성민",
@@ -34,13 +122,15 @@ local ROSTER_TEMPLATE = {
         scale = 1.06,
         passive = "EVADE_TANK",
         evadeBonus = 0.115,
-        skillName = "도발",
-        skillDesc = "2턴 적 어그로 집중 + 방어·회피 태세",
+        dodgeMult = 1.5,
+        skillName = "L을 가져가~",
+        skillDesc = "2라운드 동안 모든 적의 공격을 자신에게 집중 (도발)",
         skillCost = 12,
+        apCost = 1,
         skillType = "TAUNT",
         skillMult = 1.0,
     },
-    -- Active 3: 종곤 (활 딜러 · 원거리 딜러) — 속사: 타이밍 맞추는 동안 무한 연사!
+    -- Active 3: 김종곤 (활 딜러 · 원거리 딜러)
     {
         id = "jonggon",
         name = "종곤",
@@ -53,17 +143,19 @@ local ROSTER_TEMPLATE = {
         scale = 0.96,
         passive = "SNIPER",
         evadeBonus = 0.02,
-        skillName = "속사",
-        skillDesc = "타이밍 성공 시 실패할 때까지 연속 화살 난사!",
+        dodgeMult = 1.0,
+        skillName = "정밀사격",
+        skillDesc = "Space 홀드 차징(최대 x5.0) → 좁아진 구간에 조준 사격!",
         skillCost = 15,
-        skillType = "RAPID_FIRE",
-        skillMult = 0.68,
+        apCost = 2,
+        skillType = "SNIPE_CHARGE",
+        skillMult = 2.0,
     },
-    -- Reserve 1: 석원 (마법사 딜러 · 마법 딜러) — 주문: 제한시간 연속 QTE 캐스팅!
+    -- Reserve 1: 박석원 (마법사 · 마법 딜러)
     {
         id = "seokwon",
         name = "석원",
-        job = "마법사 딜러",
+        job = "마법사",
         display = "석원 (마법사)",
         maxHp = 105,
         maxMp = 75,
@@ -72,18 +164,20 @@ local ROSTER_TEMPLATE = {
         scale = 0.98,
         passive = "ARCANE_QTE",
         evadeBonus = 0.0,
-        skillName = "주문",
-        skillDesc = "4.5초 연속 QTE! 많이 누를수록 주문 데미지 폭증",
+        dodgeMult = 1.0,
+        skillName = "주문 캐스팅",
+        skillDesc = "3초 내 W/A/S/D 10개 순서 입력 (키당 ATK x0.4)",
         skillCost = 18,
+        apCost = 3,
         skillType = "MAGE_QTE",
-        skillMult = 1.0,
+        skillMult = 0.40,
     },
-    -- Reserve 2: 승현 코치님 (소프트 스킬 서포터) — 소프트 스킬(2턴 타이밍 완화) + 상점 제출하세요(전체 힐)!
+    -- Reserve 2: 백승현 코치님 (사제 · 서포터)
     {
         id = "seunghyun",
         name = "승현 코치님",
-        job = "서포터",
-        display = "승현 코치님 (서포터)",
+        job = "사제",
+        display = "승현 코치님 (사제)",
         maxHp = 125,
         maxMp = 70,
         atk = 16,
@@ -91,53 +185,61 @@ local ROSTER_TEMPLATE = {
         scale = 1.02,
         passive = "MORALE",
         evadeBonus = 0.02,
+        dodgeMult = 1.0,
         skillName = "소프트 스킬",
-        skillDesc = "팀 사기 UP! 2턴 동안 모든 타이밍 판정 대폭 완화",
+        skillDesc = "2라운드 동안 파티 전체 판정 창 ×1.3",
+        joinStage = 3,
         skillCost = 14,
+        apCost = 2,
         skillType = "SOFT_SKILL",
         skillMult = 1.0,
         skill2Name = "상점 제출하세요",
-        skill2Desc = "파티 전체 회복 + 쓰러진 동료 부활",
+        skill2Desc = "살아 있는 파티 전원 최대 HP 40% 회복",
         skill2Cost = 16,
+        skill2ApCost = 3,
         skill2Type = "HEAL_ALL",
-        skill2Mult = 0.48,
+        skill2Mult = 0.40,
     },
-    -- Reserve 3: 정환 코치님 (소환사) — 수호령 소환: 3턴 간 전장 소환 + 매 공격 후 협동 추격!
+    -- Reserve 3: 임정환 코치님 (성기사 · 서포터)
     {
         id = "jeonghwan",
         name = "정환 코치님",
-        job = "소환사",
-        display = "정환 코치님 (소환사)",
+        job = "성기사",
+        display = "정환 코치님 (성기사)",
         maxHp = 115,
         maxMp = 65,
         atk = 18,
         spd = 11,
         scale = 1.00,
-        passive = "SUMMONER",
+        passive = "PALADIN",
         evadeBonus = 0.01,
-        skillName = "수호령 소환",
-        skillDesc = "3턴 간 그림자 수호령 소환 + 매 공격 후 추가 협동타!",
+        dodgeMult = 1.0,
+        skillName = "강화",
+        skillDesc = "아군 1명에게 2라운드 강화 (진화 기능에 따라 효과 누적!)",
+        joinStage = 5,
         skillCost = 16,
-        skillType = "SUMMON",
-        skillMult = 1.15,
+        apCost = 2,
+        skillType = "PALADIN_BUFF",
+        skillMult = 1.0,
     },
 }
 
 -- UI 초상화 위젯 이름에 쓰는 ID
 local HERO_PORTRAIT_IDS = { "junwon", "seongmin", "jonggon", "seokwon", "seunghyun", "jeonghwan" }
 
--- 마법사 주문에 나오는 키
+-- 마법사 주문 캐스팅(6.4)에 나오는 키: W/A/S/D
 local QTE_KEY_POOL = {
-    { key = "W",     label = "[ W ]" },
-    { key = "A",     label = "[ A ]" },
-    { key = "S",     label = "[ S ]" },
-    { key = "D",     label = "[ D ]" },
-    { key = "Q",     label = "[ Q ]" },
-    { key = "E",     label = "[ E ]" },
-    { key = "Space", label = "[ SPACE ]" },
+    { key = "W", label = "W" },
+    { key = "A", label = "A" },
+    { key = "S", label = "S" },
+    { key = "D", label = "D" },
 }
 
 return {
+    AP_CONFIG = AP_CONFIG,
+    JUDGE_CONFIG = JUDGE_CONFIG,
+    EVO_STAGES = EVO_STAGES,
+    SKILL_CONFIG = SKILL_CONFIG,
     ROSTER_TEMPLATE = ROSTER_TEMPLATE,
     HERO_PORTRAIT_IDS = HERO_PORTRAIT_IDS,
     QTE_KEY_POOL = QTE_KEY_POOL,

@@ -31,27 +31,48 @@ local function CloneHero(tpl)
         scale = tpl.scale,
         passive = tpl.passive,
         evadeBonus = tpl.evadeBonus or 0.0,
+        dodgeMult = tpl.dodgeMult or 1.0,
         skillName = tpl.skillName,
         skillDesc = tpl.skillDesc,
         skillCost = tpl.skillCost,
+        apCost = tpl.apCost or 2,
         skillType = tpl.skillType,
         skillMult = tpl.skillMult,
         skill2Name = tpl.skill2Name,
         skill2Desc = tpl.skill2Desc,
         skill2Cost = tpl.skill2Cost,
+        skill2ApCost = tpl.skill2ApCost or 3,
         skill2Type = tpl.skill2Type,
         skill2Mult = tpl.skill2Mult,
+        joinStage = tpl.joinStage or 0,
+        joinedOverride = false,
         guarding = false,
         acted = false,
     }
 end
 
--- Dynamic effective ATK & SPD (준원 바바리안: 체력이 낮을수록 공격력 & 스피드 UP!)
+-- 기획서 6.1 바바리안 패시브 (벼랑 끝): HP 50% 이하 +20%, HP 25% 이하 +40%
+local function GetBerserkBonus(m)
+    if not m or m.passive ~= "BERSERK" or not m.maxHp or m.maxHp <= 0 or m.hp <= 0 then
+        return 0.0
+    end
+    local cfg = PartyData.SKILL_CONFIG and PartyData.SKILL_CONFIG.berserkPassive
+    local lowRatio = cfg and cfg.lowHpRatio or 0.25
+    local midRatio = cfg and cfg.midHpRatio or 0.50
+    local ratio = m.hp / m.maxHp
+    if ratio <= lowRatio then
+        return cfg and cfg.lowBonus or 0.40
+    elseif ratio <= midRatio then
+        return cfg and cfg.midBonus or 0.20
+    end
+    return 0.0
+end
+
 function M.GetHeroEffectiveAtk(m)
     if not m then return 10 end
-    if m.passive == "BERSERK" and m.maxHp > 0 then
-        local missing = math.max(0.0, 1.0 - (m.hp / m.maxHp))
-        return math.floor(m.atk * (1.0 + missing * 0.85) + 0.5)
+    local bonus = GetBerserkBonus(m)
+    if bonus > 0.0 then
+        return math.floor(m.atk * (1.0 + bonus) + 0.5)
     end
     return m.atk
 end
@@ -59,9 +80,9 @@ end
 function M.GetHeroEffectiveSpd(m)
     if not m then return 10 end
     local base = m.spd or 10
-    if m.passive == "BERSERK" and m.maxHp > 0 then
-        local missing = math.max(0.0, 1.0 - (m.hp / m.maxHp))
-        return math.floor(base * (1.0 + missing * 1.10) + 0.5)
+    local bonus = GetBerserkBonus(m)
+    if bonus > 0.0 then
+        return math.floor(base * (1.0 + bonus) + 0.5)
     end
     return base
 end
@@ -106,6 +127,9 @@ function M.ResetRunState()
         totalDamageTaken = 0,
         perfectHits = 0,
         greatHits = 0,
+        parryCount = 0,
+        dodgeCount = 0,
+        evoStage = 9,             -- 프로토타입 기본값 9 (B의 jrpg_evolution 연동 시 GetStage 우선, F6/F7로 0~9 전환 가능)
         enemiesDefeated = 0,
         tutorialDone = false,
         chestOpened = false,
@@ -144,14 +168,18 @@ function M.ComputeScoreBreakdown()
     local timeScore = math.max(0, 2000 - math.floor(Run.elapsedTime * 5))
     local turnScore = math.max(0, 1800 - Run.totalTurns * 30)
     local dmgPenalty = math.floor(Run.totalDamageTaken * 1.5)
-    local perfectBonus = Run.perfectHits * 180
-    local goldBonus = Run.gold
-    local total = math.max(100, timeScore + turnScore - dmgPenalty + perfectBonus + goldBonus)
+    local perfectBonus = (Run.perfectHits or 0) * 180
+    local parryCount = Run.parryCount or 0
+    local dodgeCount = Run.dodgeCount or 0
+    local parryBonus = parryCount * 220
+    local dodgeBonus = dodgeCount * 120
+    local goldBonus = Run.gold or 0
+    local total = math.max(100, timeScore + turnScore - dmgPenalty + perfectBonus + parryBonus + dodgeBonus + goldBonus)
 
     local rank, rankTitle = "B", "용감한 정글 도전자"
-    if total >= 3400 then
-        rank, rankTitle = "S", "전설의 제4원정대"
-    elseif total >= 2400 then
+    if total >= 3800 then
+        rank, rankTitle = "S", "전설의 7팀 원정대"
+    elseif total >= 2600 then
         rank, rankTitle = "A", "정예 정글 원정대"
     end
     return {
@@ -159,11 +187,63 @@ function M.ComputeScoreBreakdown()
         turnScore = turnScore,
         dmgPenalty = dmgPenalty,
         perfectBonus = perfectBonus,
+        parryCount = parryCount,
+        dodgeCount = dodgeCount,
+        parryBonus = parryBonus,
+        dodgeBonus = dodgeBonus,
         goldBonus = goldBonus,
         total = total,
         rank = rank,
         rankTitle = rankTitle,
     }
+end
+
+-- 합류 여부 확인 (기획서: 시작 4명, 사제 스테이지 3 이후, 성기사 스테이지 5 이후)
+function M.IsHeroJoined(hero)
+    if not hero then return false end
+    if hero.joinedOverride then return true end
+    local req = hero.joinStage or 0
+    if req <= 0 then return true end
+    return M.GetEvoStage() >= req
+end
+
+function M.JoinHero(heroId)
+    M.ForEachAllHeroes(function(m)
+        if m.id == heroId then m.joinedOverride = true end
+    end)
+end
+
+-- B의 jrpg_evolution.lua 연동 브리지 (연결되면 EvoBridge.GetStage / HasFeature 우선 사용)
+M.EvoBridge = {}
+
+function M.GetEvoStage()
+    if M.EvoBridge.GetStage then
+        local ok, val = pcall(M.EvoBridge.GetStage)
+        if ok and type(val) == "number" then return val end
+    end
+    return Run.evoStage or 9
+end
+
+function M.SetEvoStage(stage)
+    local clamped = math.max(0, math.min(9, math.floor(stage or 0)))
+    Run.evoStage = clamped
+    if M.EvoBridge.ApplyStage then
+        pcall(M.EvoBridge.ApplyStage, clamped)
+    end
+    return clamped
+end
+
+function M.HasEvoFeature(featureKey, bossExceptionKey)
+    if bossExceptionKey and bossExceptionKey == featureKey then
+        return true
+    end
+    if M.EvoBridge.HasFeature then
+        local ok, val = pcall(M.EvoBridge.HasFeature, featureKey)
+        if ok and type(val) == "boolean" then return val end
+    end
+    local reqStage = PartyData.EVO_STAGES and PartyData.EVO_STAGES[featureKey]
+    if not reqStage then return true end
+    return M.GetEvoStage() >= reqStage
 end
 
 return M
