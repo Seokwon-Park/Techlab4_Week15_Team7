@@ -13,6 +13,7 @@ local M = {}
 
 -- 다른 모듈로 넘어가는 함수. jrpg_main.lua가 채운다.
 --   EnterField(showWelcomeToast), EnterEndingCutscene(), EnterGameOver()
+--   UnlockEvo(featureKey): 이긴 적의 unlockFeature를 얻는다. 필드로 돌아온 다음에 부른다
 M.Flow = {}
 
 local Actors, Run, W, SOUNDS = S.Actors, S.Run, UI.W, Util.SOUNDS
@@ -1977,6 +1978,8 @@ local function FinishBattleVictory()
             ShowToast(string.format("%s 격파! (쓰러진 동료는 HP 1로 복귀)", primary and primary.name or "적"), 3.8)
         end
         Run.encounterCooldown = 1.5
+        -- 승리 연출 중에 올리면 진화 장면이 전투 화면에 끼어든다
+        if Battle.unlockEvo and M.Flow.UnlockEvo then M.Flow.UnlockEvo(Battle.unlockEvo) end
     end
 end
 

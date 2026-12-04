@@ -61,7 +61,7 @@
 - `Evo.Has(feature)` → `"Texture" | "3D" | "Audio" | "StaticMesh" | "Animation" | "Light" | "Shadow" | "Particle" | "Terrain"`
 - 전투와 파티 코드는 `S.GetEvoStage()`, `S.HasEvoFeature(key)`로 묻는다. `key`는 적 데이터의 소문자 이름(`"3d"`, `"anim"` 등)이고, `jrpg_main`이 B의 이름으로 바꿔 잇는다
 - 새 게임을 시작하면 `jrpg_main`이 단계를 0으로 되돌린다
-- 보스를 이겼을 때 단계를 올리는 코드는 아직 없다 (`Battle.Ended`의 `unlockEvo` 참고)
+- 보스를 이기고 필드로 돌아오면 `jrpg_main`이 그 적의 `unlockFeature` 단계로 올린다. 이미 얻은 기능이면 그대로 둔다. `"final_boss"`는 엔딩으로 가므로 올리지 않는다
 - 적의 `bossException`은 전투 규칙에만 쓴다. `Evo.SetAlwaysOn`에는 아직 잇지 않았다
 
 ---
@@ -157,7 +157,7 @@ s2_boss = {
 - `result`: `"DODGE"`, `"PARRY"`, `"HIT"`. `DefenseJudge.damage`는 예정 피해이고, 실제로 깎인 값은 `DamageApplied.amount`다
 - `cells`: `{ LEFT = true, CENTER = true, ... }`
 - `buffs`: 지금 걸린 효과 전체 목록 `{ id, turns, slotIdx }`. `id`는 `"soft_skill"`, `"taunt"`, `"paladin"`, `"enemy_blind"`이고, `slotIdx`는 `taunt`와 `paladin`에만 있다
-- `outcome`: `"VICTORY"`, `"DEFEAT"`. `unlockEvo`는 승리했을 때 적의 `unlockFeature`(없으면 `nil`)이고, 전투는 진화 단계를 직접 올리지 않는다
+- `outcome`: `"VICTORY"`, `"DEFEAT"`. `unlockEvo`는 승리했을 때 적의 `unlockFeature`(없으면 `nil`)이고, 단계는 이 이벤트가 아니라 필드로 돌아온 뒤에 오른다 (1.6)
 - `stats`: 이번 전투의 `{ rounds, parry, dodge, damageTaken }`
 
 ---
