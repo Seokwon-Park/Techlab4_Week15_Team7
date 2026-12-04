@@ -586,6 +586,10 @@ namespace LuaBindingsDetail
 					Primitive.UpdateCollisionSettings();
 				}),
 			"IsPrimitive", [](const FLuaComponentRef& Ref) { return Cast<UPrimitiveComponent>(&Deref(Ref)) != nullptr; },
+			// 그림자 드리우기 (진화 그림자 토글). 바꾸면 그림자 캐시도 무효화된다
+			"CastShadow", sol::property(
+				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bCastShadow; },
+				[](const FLuaComponentRef& Ref, bool bCast) { PrimitiveOf(Ref).SetCastShadow(bCast); }),
 
 			// ── 머티리얼 (메시 컴포넌트만. 슬롯 번호는 0부터) ──
 			// 값을 바꾸는 함수는 그 슬롯을 이 컴포넌트 전용 머티리얼 인스턴스(MID)로 바꾼 뒤 쓴다. 에셋은 바뀌지 않는다.

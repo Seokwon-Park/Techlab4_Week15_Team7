@@ -180,11 +180,14 @@ void UPrimitiveComponent::PostEditChangeProperty(const FProperty& Property)
 	}
 }
 
+// 런타임 변경도 렌더 프록시에 반영되게 프록시를 다시 만들고, 그림자 캐시를 무효화한다 (예전엔 값만 바꿔서 화면이 안 바뀌었다)
 void UPrimitiveComponent::SetCastShadow(bool NewValue)
 {
 	if (bCastShadow != NewValue)
 	{
 		bCastShadow = NewValue;
+		MarkRenderStateDirty();
+		if (UWorld* World = GetWorld()) World->GetScene().InvalidateAllShadows();
 	}
 }
 
@@ -193,6 +196,8 @@ void UPrimitiveComponent::SetReceiveShadow(bool NewValue)
 	if (bReceiveShadow != NewValue)
 	{
 		bReceiveShadow = NewValue;
+		MarkRenderStateDirty();
+		if (UWorld* World = GetWorld()) World->GetScene().InvalidateAllShadows();
 	}
 }
 

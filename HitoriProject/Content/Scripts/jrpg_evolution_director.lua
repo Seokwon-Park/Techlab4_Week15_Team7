@@ -12,6 +12,7 @@ local Look = require("jrpg_evo_look")
 local View = require("jrpg_evo_view")
 local Audio = require("jrpg_evo_audio")
 local Anim = require("jrpg_evo_anim")
+local Shadow = require("jrpg_evo_shadow")
 
 local Keys = { "PageUp", "PageDown", "Home", "End" }
 local Prev = {}
@@ -29,6 +30,7 @@ function BeginPlay()
     View.InitScene()     -- 3D 토글 (직교 탑뷰 ↔ 원근, 돌리 줌)
     Audio.InitScene()    -- 오디오 토글 (무음 ↔ 소리, 페이드)
     Anim.InitScene()     -- 애니메이션 토글 (T포즈 고정 ↔ 재생)
+    Shadow.InitScene()   -- 그림자 토글 (CastShadow 끔 ↔ 원래 값)
     for _, k in ipairs(Keys) do Prev[k] = IsInputKeyDown(k) end
     print(string.format("[Evo] director ready (stage %d). PageUp/PageDown +-1, Home 0, End 9", Evo.GetStage()))
 end
