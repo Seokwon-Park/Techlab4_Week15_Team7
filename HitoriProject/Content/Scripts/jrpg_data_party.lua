@@ -9,21 +9,28 @@ local AP_CONFIG = {
     parryGain   = 1,
 }
 
--- 판정 창 기준값 (ms, 기획서 5.5 + 플레이 테스트 보정)
+-- 판정 창 기준값 (ms, 기획서 5.5 + COMBAT-08 확정 수치)
+-- 히트스톱/타임스톱 길이는 jrpg_fx.lua(D)와 정확히 동기화한다.
 local JUDGE_CONFIG = {
-    attackPerfectMs      = 65.0,
-    attackGoodMs         = 145.0,
-    dodgeHalfMs          = 175.0,
-    parryHalfMs          = 105.0,
-    inputLockMs          = 260.0,
-    -- 전투 시계를 멈추는 시간. jrpg_fx.lua의 히트스톱 길이와 같아야 한다 (한쪽을 바꾸면 같이 바꾼다)
-    dodgeTimestopMs      = 140.0,
-    parryTimestopMs      = 220.0,
-    perfectHitstopMs     = 120.0,
-    goodHitstopMs        = 60.0,
-    softSkillMult        = 1.3,
-    blindMult            = 1.2,
-    skillPerfectGrantsAp = false,  -- AGENTS.md 5장 미결정(제안: false)
+    attackPerfectMs            = 65.0,
+    attackGoodMs               = 145.0,
+    dodgeHalfMs                = 175.0,
+    parryHalfMs                = 105.0,
+    inputLockMs                = 260.0,
+    -- jrpg_fx.lua 동기화: DODGE 0.14s, PARRY 0.22s, PERFECT 0.12s, GOOD 0.06s
+    dodgeTimestopMs            = 140.0,
+    parryTimestopMs            = 220.0,
+    perfectHitstopMs           = 120.0,
+    goodHitstopMs              = 60.0,
+    softSkillMult              = 1.3,
+    blindMult                  = 1.2,
+    -- COMBAT-08 확정 규칙 (AGENTS.md 5장 8항목 확정)
+    clampWindowToHalfInterval  = true,   -- 연타 간격 절반 이하로 판정 창 제한
+    confirmDamageAtWindowClose = true,   -- 판정 창이 닫힐 때 피해 확정
+    parryAoeApPerInput         = true,   -- 전체 공격 쳐내기 시 입력 1회당 AP +1
+    abortOnEnemyDeath          = true,   -- 반격으로 적 사망 시 남은 연타 중단
+    abortOnTargetDeath         = true,   -- 단일 대상 사망 시 남은 연타 중단
+    skillPerfectGrantsAp       = false,  -- 기술 Perfect는 AP 미지급
 }
 
 -- 진화 단계별 기능 해금 표 (기획서 3.4: 0=시작, 1~9=보스 처치 해금)
@@ -67,12 +74,12 @@ local SKILL_CONFIG = {
         maxHoldSec     = 1.5,
         sweepSpeed     = 0.72,    -- 조준 바늘 이동 속도 (천천히 읽고 맞출 수 있도록)
     },
-    -- 6.4 주문 캐스팅 (마법사)
+    -- 6.4 주문 캐스팅 (마법사) — COMBAT-08 확정: 단일 대상 AP 2
     mageCast = {
         seqLength      = 10,      -- W/A/S/D 무작위 10개
         durationSec    = 3.0,     -- 제한 시간 3초
         perKeyMult     = 0.40,    -- 맞게 입력한 키 1개당 공격력 ×0.4
-        isAoe          = false,   -- AGENTS.md 5장 미결정(전체 공격 변경 시 true)
+        isAoe          = false,   -- COMBAT-08 확정: 단일 대상 (AP 2로 조정)
     },
     -- 6.5 강화 (성기사) — 기획서 3.4 진화 단계에 따라 효과 누적
     paladinBuff = {
@@ -82,11 +89,11 @@ local SKILL_CONFIG = {
         stageAnim       = 5,      -- 5단계 스켈레탈+애니메이션 해금: 같은 턴 기본 공격 1회 추가
         stageLight      = 6,      -- 6단계 빛 해금: 적 전원 2라운드 실명 (회피·쳐내기 창 ×1.2)
         stageParticle   = 8,      -- 8단계 파티클 해금: 버프 아군 피해 ×1.3
-        aoePrimaryMult  = 1.0,    -- AGENTS.md 5장 미결정(제안: 주 대상 ×1.0, 나머지 ×0.6)
+        aoePrimaryMult  = 1.0,    -- COMBAT-08 확정: 주 대상 ×1.0, 나머지 ×0.6
         aoeSplashMult   = 0.6,
         particleDmgMult = 1.3,
     },
-    -- 6.1 도발 / 소프트 스킬
+    -- 6.1 도발 / 소프트 스킬 (COMBAT-08 확정: 2라운드 지속)
     tauntRounds     = 2,
     softSkillRounds = 2,
 }
@@ -173,7 +180,7 @@ local ROSTER_TEMPLATE = {
         skillName = "주문 캐스팅",
         skillDesc = "3초 내 W/A/S/D 10개 순서 입력 (키당 ATK x0.4)",
         skillCost = 18,
-        apCost = 3,
+        apCost = 2,
         skillType = "MAGE_QTE",
         skillMult = 0.40,
     },

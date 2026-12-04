@@ -5,6 +5,7 @@
 #include "Math/Vector.h"
 #include "Math/Rotator.h"
 #include "Math/Matrix.h"
+#include "Render/PostProcess/ScreenShatterRenderer.h"
 #include "Render/SceneView.h"
 #include "Render/SceneRenderData.h"
 #include "Render/SceneRenderOptions.h"
@@ -107,6 +108,9 @@ public:
 
 	static constexpr float UIDesignHeight = 1080.0f;
 
+	// 화면 깨짐 효과. 게임 UI까지 그린 뒤 맨 위에 그린다.
+	FScreenShatterRenderer& GetScreenShatter() { return ScreenShatter; }
+
 	bool ScreenToWorldRay(
 		float X, float Y, FRay* OutRay);
 
@@ -137,4 +141,5 @@ private:
 	FSceneRenderData RenderData;
 	// Draw가 게임 UI를 그릴 때 채우는 목록. 매 프레임 다시 채운다.
 	FUIDrawList UIDrawList;
+	FScreenShatterRenderer ScreenShatter;
 };
