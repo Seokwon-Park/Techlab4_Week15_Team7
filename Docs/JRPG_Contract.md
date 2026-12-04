@@ -62,7 +62,12 @@
 - 전투와 파티 코드는 `S.GetEvoStage()`, `S.HasEvoFeature(key)`로 묻는다. `key`는 적 데이터의 소문자 이름(`"3d"`, `"anim"` 등)이고, `jrpg_main`이 B의 이름으로 바꿔 잇는다
 - 새 게임을 시작하면 `jrpg_main`이 단계를 0으로 되돌린다
 - 보스를 이기고 필드로 돌아오면 `jrpg_main`이 그 적의 `unlockFeature` 단계로 올린다. 이미 얻은 기능이면 그대로 둔다. `"final_boss"`는 엔딩으로 가므로 올리지 않는다
-- 적의 `bossException`은 전투 규칙에만 쓴다. `Evo.SetAlwaysOn`에는 아직 잇지 않았다
+- 전투를 시작하면 적의 `bossException`을 그 적의 전투 액터(`BattleEnemy`, `BattleEnemy_2`, `BattleEnemy_3`)에 `Evo.SetAlwaysOn`으로 건다. 다음 전투를 시작할 때 지운다
+  - `"texture"`, `"static_mesh"`, `"anim"`, `"light"`, `"shadow"`, `"particle"`: 씬에 `EvoDirector`가 있으면 보스만 그 모습으로 보인다. `"particle"`은 `BattleVFX_Enemy`에도 건다
+  - `"3d"`: 액터별로 켜는 기능이 없다. 보스가 입체로 보이게 하는 것은 콘텐츠로 만든다
+  - `"audio"`: 소리는 액터를 구분하지 않는다. 씬에서 `FX.AllowBoss3Sounds(keys)`로 보스 소리를 허용한다
+  - `"terrain"`: 보스 주변 지형 액터에 씬에서 직접 `Evo.SetAlwaysOn(이름, "Terrain")`을 건다
+  - 필드에 서 있는 보스 액터는 전투가 건드리지 않는다. 씬에서 직접 건다
 
 ---
 
