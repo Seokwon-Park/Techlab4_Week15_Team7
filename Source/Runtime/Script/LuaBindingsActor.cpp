@@ -736,6 +736,12 @@ namespace LuaBindingsDetail
 				auto* Mesh = Cast<UMeshComponent>(&Deref(Ref));
 				return Mesh ? Mesh->GetNumMaterials() : 0;
 			},
+			// 슬롯 이름 (FBX 머티리얼 이름). 텍스처가 빠진 슬롯을 이름으로 골라 채울 때 쓴다
+			"GetMaterialSlotName", [](const FLuaComponentRef& Ref, int32 Slot) -> FString
+			{
+				auto* Mesh = Cast<UMeshComponent>(&Deref(Ref));
+				return Mesh ? Mesh->GetMaterialSlotName(Slot) : FString();
+			},
 			"GetMaterialTexture", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name) -> sol::optional<FString>
 			{
 				UTexture2D* Texture = nullptr;
@@ -808,6 +814,17 @@ namespace LuaBindingsDetail
 						Skeletal->SetAnimationPaused(bPaused);
 				}),
 			"IsSkeletal", [](const FLuaComponentRef& Ref) { return Cast<USkeletalMeshComponent>(&Deref(Ref)) != nullptr; },
+			// 메시 공간 AABB (컴포넌트 크기·회전 적용 전). 반환: Min, Max. 메시가 없으면 0, 0
+			// 임포트한 모델의 원래 키를 재서 원하는 키로 맞출 때 쓴다 (진화 적 메시)
+			"GetLocalBounds", [](const FLuaComponentRef& Ref) -> std::tuple<FVector, FVector>
+			{
+				if (auto* Scene = Cast<USceneComponent>(&Deref(Ref)))
+				{
+					const FBox Box = Scene->CalcLocalBounds();
+					return { Box.Min, Box.Max };
+				}
+				return { FVector(), FVector() };
+			},
 			// 파티클 컴포넌트인가 (SubUV 빌보드 파티클 또는 파티클 시스템). 진화 파티클 토글이 숨길 대상
 			"IsParticle", [](const FLuaComponentRef& Ref)
 			{
