@@ -25,13 +25,22 @@ local VFX = {}
 
 -- Content 기준 .particle 에셋 경로 표
 VFX.Templates = {
-    FireMagic = "Evo/Effects/FireMagic/PS_FireMagic.particle",
-    Parry     = "Evo/Effects/Parry/PS_Parry.particle",
-    Dodge      = "Evo/Effects/Dodge/PS_Dodge.particle",
-    Heal       = "Evo/Effects/Heal/PS_Heal.particle",
-    TauntAura  = "Evo/Effects/Taunt/PS_TauntAura.particle",
-    TauntAnger = "Evo/Effects/Taunt/PS_TauntAnger.particle",
-    Evolution  = "Evo/Effects/Evolution/PS_Evolution.particle",
+    FireMagic       = "Evo/Effects/FireMagic/PS_FireMagic.particle",
+    ElectricMagic   = "Evo/Effects/ElectricMagic/PS_ElectricMagic.particle",
+    HitImpact       = "Evo/Effects/HitImpact/PS_HitImpact.particle",
+    Parry           = "Evo/Effects/Parry/PS_Parry.particle",
+    Dodge           = "Evo/Effects/Dodge/PS_Dodge.particle",
+    Heal            = "Evo/Effects/Heal/PS_Heal.particle",
+    TauntAura       = "Evo/Effects/Taunt/PS_TauntAura.particle",
+    TauntAnger      = "Evo/Effects/Taunt/PS_TauntAnger.particle",
+    DustPuff        = "Evo/Effects/Dust/PS_DustPuff.particle",
+    HeavyImpactDust = "Evo/Effects/Dust/PS_HeavyImpactDust.particle",
+    DazzleFlash     = "Evo/Effects/LightGimmick/PS_DazzleFlash.particle",
+    PaladinBuff     = "Evo/Effects/LightGimmick/PS_PaladinBuff.particle",
+    FieldFire       = "Evo/Effects/FieldGimmick/PS_FieldFire.particle",
+    FieldWind       = "Evo/Effects/FieldGimmick/PS_FieldWind.particle",
+    EnemyDeath      = "Evo/Effects/EnemyDeath/PS_EnemyDeath.particle",
+    Evolution       = "Evo/Effects/Evolution/PS_Evolution.particle",
 
     -- 직업 ID(jrpg_data_party.lua / UI.CLASS_COLORS) 및 영문 직업명 둘 다 지원
     Ribbon_junwon    = "Evo/Effects/WeaponRibbon/PS_Ribbon_Barbarian.particle",
@@ -104,6 +113,117 @@ function VFX.PlayFireMagic(targetActor, opts)
         force    = opts and opts.force,
     }
     return VFX.Play("FireMagic", targetActor, o)
+end
+
+-- 1b) 전기(번개) 속성 공격 (8단계 쳐내기 전용 기믹)
+function VFX.PlayElectricMagic(targetActor, opts)
+    local o = {
+        compName = "EvoVFX_ElectricMagic",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("ElectricMagic", targetActor, o)
+end
+
+-- 1c) 일반 물리 타격 임팩트 (검/화살 적중 순간)
+function VFX.PlayHitImpact(targetActor, opts)
+    local o = {
+        compName = "EvoVFX_HitImpact",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.15,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("HitImpact", targetActor, o)
+end
+
+-- 1d) 발밑 가벼운 먼지 (점프 착지 / 회피 출발 / 달리기)
+function VFX.PlayDustPuff(actor, opts)
+    local o = {
+        compName = "EvoVFX_DustPuff",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("DustPuff", actor, o)
+end
+
+-- 1e) 묵직한 충격 먼지 (7단계 공중 낙하 공격 / 바바리안 강타)
+function VFX.PlayHeavyImpactDust(actor, opts)
+    local o = {
+        compName = "EvoVFX_HeavyImpactDust",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("HeavyImpactDust", actor, o)
+end
+
+-- 1f) 6단계 눈부심 섬광 공격 (적 앞/얼굴 높이 번쩍임)
+function VFX.PlayDazzleFlash(actor, opts)
+    local o = {
+        compName = "EvoVFX_DazzleFlash",
+        forward  = (opts and opts.forward) or 0.65,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.45,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("DazzleFlash", actor, o)
+end
+
+-- 1g) 6단계 성기사 빛 버프 오라
+function VFX.PlayPaladinBuff(actor, opts)
+    local o = {
+        compName = "EvoVFX_PaladinBuff",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("PaladinBuff", actor, o)
+end
+
+-- 1h) 적 처치 소멸 연출 (어두운 먹물 연기 + 빛가루 승천)
+function VFX.PlayEnemyDeath(enemyActor, opts)
+    local o = {
+        compName = "EvoVFX_EnemyDeath",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("EnemyDeath", enemyActor, o)
+end
+
+-- 1i) 8단계 필드 기믹 루프 (불꽃 / 길 안내 바람) 켜기/끄기
+function VFX.StartFieldFire(actor, opts)
+    return VFX.Play("FieldFire", actor, { compName = "EvoVFX_FieldFire", force = opts and opts.force })
+end
+function VFX.StopFieldFire(actor)
+    if actor and actor:IsValid() then
+        local c = actor:GetComponent("EvoVFX_FieldFire")
+        if c and c:IsValid() then c:DeactivateParticle() end
+    end
+end
+function VFX.StartFieldWind(actor, opts)
+    return VFX.Play("FieldWind", actor, { compName = "EvoVFX_FieldWind", force = opts and opts.force })
+end
+function VFX.StopFieldWind(actor)
+    if actor and actor:IsValid() then
+        local c = actor:GetComponent("EvoVFX_FieldWind")
+        if c and c:IsValid() then c:DeactivateParticle() end
+    end
 end
 
 -- 2) 타격 쳐내기(패리): 캐릭터 정면(로컬 +X 0.95m, 높이 1.15m)에 물결 파동
