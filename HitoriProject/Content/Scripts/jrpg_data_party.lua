@@ -112,6 +112,7 @@ local ROSTER_TEMPLATE = {
         skillCost = 14,
         apCost = 2,
         skillType = "BERSERK_COMBO",
+        melee = true,   -- 기본 공격 때 적 앞으로 다가간다 (근접 기사). 없으면 제자리에서 공격 (궁수·마법사·사제)
         skillMult = 1.0,
     },
     -- Active 2: 황성민 (회피 탱커 · 탱커)
@@ -133,6 +134,7 @@ local ROSTER_TEMPLATE = {
         skillCost = 12,
         apCost = 1,
         skillType = "TAUNT",
+        melee = true,   -- 기본 공격 때 적 앞으로 다가간다 (근접 기사). 없으면 제자리에서 공격 (궁수·마법사·사제)
         skillMult = 1.0,
     },
     -- Active 3: 김종곤 (활 딜러 · 원거리 딜러)
@@ -225,6 +227,7 @@ local ROSTER_TEMPLATE = {
         skillCost = 16,
         apCost = 2,
         skillType = "PALADIN_BUFF",
+        melee = true,   -- 기본 공격 때 적 앞으로 다가간다 (근접 기사). 없으면 제자리에서 공격 (궁수·마법사·사제)
         skillMult = 1.0,
     },
 }
