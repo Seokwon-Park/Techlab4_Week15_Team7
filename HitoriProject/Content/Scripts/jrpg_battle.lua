@@ -164,9 +164,10 @@ end
 -- ============================================================================
 local SLOT_ACTORS = { "BattleHero_1", "BattleHero_2", "BattleHero_3" }
 local SLOT_POSITIONS = {
-    FVector(-3.10, -36.85, 0.0),  -- Slot 1: Center-left foreground
-    FVector(-2.00, -39.20, 0.0),  -- Slot 2: Left flank midground
-    FVector(-1.50, -33.75, 0.0),  -- Slot 3: Right flank midground
+    -- 확대 카메라에서 서로 가리지 않도록 좌우 간격을 넓히고 1번을 조금 뒤로 뺐다 (EVO-02)
+    FVector(-3.40, -36.85, 0.0),  -- Slot 1: Center-left foreground
+    FVector(-1.90, -40.30, 0.0),  -- Slot 2: Left flank midground
+    FVector(-1.40, -32.60, 0.0),  -- Slot 3: Right flank midground
 }
 local SLOT_YAWS = { 19.0, 50.0, -31.0 }
 local SUMMON_POS = FVector(-0.55, -37.25, 0.0)
@@ -651,6 +652,15 @@ local function SyncSummonActorVisual()
     end
 end
 
+-- 턴 마커 액터의 보이는 컴포넌트를 모두 끈다 (위치를 화면 밖으로 빼지 않고 숨김)
+local function HideTurnMarkerVisual(marker)
+    if not (marker and marker:IsValid()) then return end
+    for _, name in ipairs(marker:GetComponentNames()) do
+        local comp = marker:GetComponent(name)
+        if comp and comp:IsValid() then pcall(function() if comp.Visible then comp.Visible = false end end) end
+    end
+end
+
 local function PositionBattleTurnMarker(isEnemyTurn, hideMarker)
     local marker = Actors.BattleTurnMarker
     local light = Actors.BattleTurnLight
@@ -685,7 +695,11 @@ local function PositionBattleTurnMarker(isEnemyTurn, hideMarker)
         targetPos = base + FVector(dir.x * 0.55, dir.y * 0.55, 2.75)
     end
 
-    if marker and marker:IsValid() then marker.Location = targetPos end
+    -- 카메라 숄더뷰/확대로 현재 턴 캐릭터가 명확히 보이므로 머리 위 노란 회전 큐브 마커는 숨긴다
+    if marker and marker:IsValid() then
+        marker.Location = targetPos
+        HideTurnMarkerVisual(marker)
+    end
     if light and light:IsValid() then light.Location = targetPos + FVector(0, 0, 0.5) end
 end
 
@@ -818,6 +832,12 @@ BeginPlayerChoice = function(showCutIn)
     UI.HideDodgeGrid()
     PositionBattleTurnMarker(false, false)
     BattleCam.Shot("Choice", GetSlotActor(Battle.activeSlot))
+    -- 자기 턴 확대 때 준비 동작 한 번 (같은 턴에 메뉴로 돌아온 경우는 다시 틀지 않는다)
+    local readyKey = tostring(Run.totalTurns or 0) .. ":" .. tostring(Battle.activeSlot)
+    if active and active.hp > 0 and Battle.lastReadyKey ~= readyKey then
+        Battle.lastReadyKey = readyKey
+        SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoReady", true)
+    end
     if showCutIn and active then
         SetBattleBanner(active.display .. "의 턴", 0.85)
     end
@@ -1106,6 +1126,20 @@ local function IsMeleeHero(hero)
     return false
 end
 
+-- 기술 연속 입력: 앞 입력 UI가 사라진 뒤 다음 입력 UI를 띄우기까지 쉬는 시간 (바바리안 연타 · 마법사 영창 · 궁수 조준)
+local FOLLOWUP_UI_GAP_SEC = 0.20
+local DIAMOND_FADE_SEC    = 0.36   -- 판정한 마름모가 커지며 사라지는 시간 (jrpg_ui DIAMOND_PRESS_DUR와 같게)
+
+-- 직업별 공격 애니메이션 타격 타이밍 (dur = 전체 연출 시간, hitAt = 실제 무기/화살 적중 시점)
+local HERO_ACTION_TIMING = {
+    junwon    = { dur = 0.98, hitAt = 0.50 },  -- 바바리안 도끼 내리찍기
+    seongmin  = { dur = 1.25, hitAt = 0.80 },  -- 전사 점프 베기 착지 타격
+    jeonghwan = { dur = 1.25, hitAt = 0.80 },  -- 성기사 점프 베기 착지 타격
+    jonggon   = { dur = 1.22, hitAt = 0.80 },  -- 활 딜러 시위 당김 → 발사 적중
+    seokwon   = { dur = 0.96, hitAt = 0.48 },  -- 마법사 캐스팅 발사
+    seunghyun = { dur = 0.96, hitAt = 0.50 },  -- 사제 성광탄 발사
+}
+
 local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpell)
     local active = GetActiveHero()
     local targetEnemy = GetSelectedEnemy()
@@ -1118,9 +1152,12 @@ local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpel
     local baseDmg = customBaseDmg or (isSkill and math.floor(effAtk * active.skillMult) or effAtk)
     local variance = math.random(-2, 3)
     local finalDmg = math.max(1, math.floor((baseDmg + variance) * mult))
+    local timing = HERO_ACTION_TIMING[active.id] or { dur = 0.95, hitAt = 0.48 }
 
     Battle.subState = "PLAYER_ACTION"
-    Battle.stateTimer = 0.85
+    Battle.actionDur = timing.dur
+    Battle.actionHitAt = timing.hitAt
+    Battle.stateTimer = timing.dur
     Battle.actionApplied = false
     Battle.pendingDamage = finalDmg
     Battle.pendingTargetEnemyIdx = targetEnemy.idx
@@ -1448,7 +1485,9 @@ function M.TriggerCommand(cmd)
             Battle.qteCurrent = seq[1]
             S.InputLock = 0.10
             SetChildVisible(W.Battle, "CommandPanel", false)
-            SetChildVisible(W.Battle, "QtePanel", true)
+            -- 명령 메뉴가 사라지고 FOLLOWUP_UI_GAP_SEC 뒤에 영창 창을 띄운다 (그동안 제한시간·입력 대기)
+            Battle.qteUiDelay = FOLLOWUP_UI_GAP_SEC
+            SetChildVisible(W.Battle, "QtePanel", false)
             SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", true)
             BattleCam.Shot("Cast")
             Battle.qteHitMult = mCfg.perKeyMult or 0.40
@@ -1471,7 +1510,7 @@ function M.TriggerCommand(cmd)
             Battle.timingSpeed = DiamondTimingSpeed(goodMs)
             S.InputLock = 0.16
             SetChildVisible(W.Battle, "CommandPanel", false)
-            SetChildVisible(W.Battle, "TimingPanel", true)
+            SetChildVisible(W.Battle, "TimingPanel", Run.debugJudgeWindow and true or false)   -- 마름모만 쓴다 (예전 바는 디버그 판정 창에서만)
             SetTimingZoneVisual(false)
             PlayAction(GetSlotActor(Battle.activeSlot), "Skill", { Target = GetEnemyActor(targetEnemy) })
             BattleCam.Shot("Attack")
@@ -1513,8 +1552,10 @@ local function StartBerserkRhythm(firstHitDmg, grade)
     end
     Battle.rhythmClock = BattleClock.New()
     -- 첫 타의 히트스톱이 끝난 뒤부터 박자를 센다
-    Battle.rhythmClock:Pause((grade == "PERFECT" and JUDGE_CFG.perfectHitstopMs)
-        or (grade == "GOOD" and JUDGE_CFG.goodHitstopMs) or 0.0, "hitstop")
+    -- 첫 타 마름모가 사라지고 FOLLOWUP_UI_GAP_SEC 뒤에 리듬 마름모를 띄운다. 그동안 박자 시계도 멈춰 첫 박자 준비 시간을 온전히 준다
+    Battle.rhythmUiDelay = DIAMOND_FADE_SEC + FOLLOWUP_UI_GAP_SEC
+    local hitstopMs = (grade == "PERFECT" and JUDGE_CFG.perfectHitstopMs) or (grade == "GOOD" and JUDGE_CFG.goodHitstopMs) or 0.0
+    Battle.rhythmClock:Pause(math.max(hitstopMs, Battle.rhythmUiDelay * 1000.0), "followup_ui")
     Battle.rhythmBeatIdx = 1
     Battle.rhythmExtraHits = 0
     Battle.rhythmTotalDmg = firstHitDmg or 0
@@ -1835,7 +1876,7 @@ local function ApplyDefenseJudgeEvent(payload)
         end
         for _, slot in ipairs(targetSlots) do
             if Run.party[slot] and Run.party[slot].hp > 0 then
-                PlayAction(GetSlotActor(slot), "Attack", { Target = GetEnemyActor(enemy) })
+                PlayAction(GetSlotActor(slot), "Parry", { Target = GetEnemyActor(enemy) })
                 SafePlayVFX(Actors.BattleVFX_Hero, SLOT_POSITIONS[slot] + FVector(0, 0, 1.3), 1.8)
             end
         end
@@ -2036,7 +2077,7 @@ BeginEnemyTurn = function(enemyIdx)
     SetChildText(W.Battle, "TimingResult", Battle.rtResultText)
 
     -- 적 공격 중: 공격받는 캐릭터 쪽으로 살짝 다가간다 (기획 5.11). 전체 공격이면 전체 샷
-    if isAoe then BattleCam.Shot("EnemyTurn") else BattleCam.FocusOn(GetSlotActor(targetSlots[1] or 1)) end
+    if isAoe then BattleCam.Shot("EnemyTurn") else BattleCam.FocusOn(GetSlotActor(targetSlots[1] or 1), GetEnemyActor(e)) end
     Battle.log1 = string.format("⚔ %s의 [%s] (%d연타) → %s!", e.name, pattern.name or "공격", #Battle.rtSeq.hits, targetName)
     Battle.log2 = allowVertical and "회피: A/D/W/S  |  쳐내기: E (AP +1 + 반격!)" or "2D 단계: A/D 회피 (W/S 잠김)  |  E 쳐내기!"
     RefreshBattleUI()
@@ -2407,8 +2448,10 @@ function M.Tick(dt, pressed)
             local incoming = Battle.swapIncoming
             local outgoing = Battle.swapOutgoing
             if heroActor and heroActor:IsValid() then
+                ResetAction(heroActor)
                 heroActor.Location = base + FVector(dir.x * 0.55, dir.y * 0.55, 0.0)
                 heroActor.Rotation = FRotator(0, SLOT_YAWS[slotIdx] or 0.0, 0)
+                SetActionHome(heroActor)
                 SetBattleAnim(heroActor, "IsRunning", false)
                 SetBattleAnim(heroActor, "DoLand", true)
             end
@@ -2447,6 +2490,10 @@ function M.Tick(dt, pressed)
     elseif Battle.subState == "BERSERK_RHYTHM" then
         local realDt = RealDt(dt)
         Battle.rhythmClock:Update(realDt)
+        if (Battle.rhythmUiDelay or 0) > 0 then
+            Battle.rhythmUiDelay = Battle.rhythmUiDelay - realDt   -- 첫 타 마름모가 사라지는 중: 리듬 UI·입력 대기
+            return
+        end
 
         local nowMs = Battle.rhythmClock:NowMs()
         local beatMs = GetBerserkBeatTargetMs(Battle.rhythmBeatIdx)
@@ -2500,8 +2547,10 @@ function M.Tick(dt, pressed)
             SetChildText(W.Battle, "TimingResult",
                 string.format("차징 %.2fs → %s (손을 떼면 조준 시작!)", Battle.snipeHoldSec, curTier.label or ""))
         elseif Battle.snipeHolding and not holdDown then
-            -- 손을 뗌 -> 조준 바늘 시작! (12시에서 등속 1바퀴)
+            -- 손을 뗌 -> 차징 UI를 지우고 FOLLOWUP_UI_GAP_SEC 뒤에 조준 바늘 시작! (12시에서 등속 1바퀴)
             Battle.subState = "SNIPE_AIM"
+            Battle.snipeUiDelay = FOLLOWUP_UI_GAP_SEC
+            View.SnipeEnd(false)
             Battle.timingPos = 0.05
             local tier = Battle.snipeTier or { halfMs = 180.0, mult = 2.0, label = "차징 없음 (x2.0)" }
             local snipeHalf = BattleClock.ClampHalfWindowMs((tier.halfMs or 180.0) * SoftSkillMult())
@@ -2518,6 +2567,10 @@ function M.Tick(dt, pressed)
 
     -- 6.3 활 딜러 정밀사격: 조준 바늘
     elseif Battle.subState == "SNIPE_AIM" then
+        if (Battle.snipeUiDelay or 0) > 0 then
+            Battle.snipeUiDelay = Battle.snipeUiDelay - RealDt(dt)   -- 차징 UI가 사라진 뒤 쉬는 중: 바늘·입력 대기
+            return
+        end
         -- 누른 순간에 화면에 보이던 바늘 위치로 판정한다 (바늘을 움직이기 전)
         if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
             ConfirmSnipeAim(false)
@@ -2539,6 +2592,13 @@ function M.Tick(dt, pressed)
     -- 6.4 마법사 주문 캐스팅: 3초 내 W/A/S/D 10개 순서 입력 (키당 ATK ×0.4, 오입력 시 진행 안 됨)
     elseif Battle.subState == "MAGE_QTE" then
         local realDt = RealDt(dt)
+        if (Battle.qteUiDelay or 0) > 0 then
+            Battle.qteUiDelay = Battle.qteUiDelay - realDt
+            if Battle.qteUiDelay > 0 then return end
+            SetChildVisible(W.Battle, "QtePanel", true)
+            RefreshQteUI()
+            return
+        end
         Battle.qteTimer = Battle.qteTimer - realDt
         RefreshQteUI()
 
@@ -2591,21 +2651,32 @@ function M.Tick(dt, pressed)
 
     elseif Battle.subState == "PLAYER_ACTION" then
         Battle.stateTimer = Battle.stateTimer - dt
+        local dur = Battle.actionDur or 0.95
+        local hitAt = Battle.actionHitAt or 0.48
+        local elapsed = math.max(0, dur - Battle.stateTimer)
         local targetEnemy = Battle.enemies and Battle.enemies[Battle.pendingTargetEnemyIdx or Battle.selectedEnemyIdx or 1]
         local heroActor = GetSlotActor(Battle.activeSlot)
         if heroActor and heroActor:IsValid() and not Battle.pendingRanged then
-            local progress = 1.0 - math.max(0, Battle.stateTimer / 0.85)
+            -- 돌진 정점을 실제 타격 시점(hitAt)에 맞춰 점프 베기 착지 순간에 적 앞에서 닿도록 보정
+            local lungeFrac
+            if elapsed <= hitAt then
+                local u = math.min(1.0, elapsed / math.max(0.05, hitAt))
+                lungeFrac = math.sin(u * math.pi * 0.5)
+            else
+                local u = math.min(1.0, (elapsed - hitAt) / math.max(0.05, dur - hitAt))
+                lungeFrac = math.cos(u * math.pi * 0.5)
+            end
             local base = SLOT_POSITIONS[Battle.activeSlot]
             local ePos = GetEnemyPos(targetEnemy)
             local dx, dy = ePos.x - base.x, ePos.y - base.y
             local dist = math.sqrt(dx * dx + dy * dy)
             local maxLunge = math.max(2.6, dist - 1.65)
-            local lunge = 0.55 + math.sin(progress * math.pi) * math.max(0.5, maxLunge - 0.55)
+            local lunge = 0.55 + lungeFrac * math.max(0.5, maxLunge - 0.55)
             local dir = Dir2DToEnemy(base, targetEnemy)
             heroActor.Location = base + FVector(dir.x * lunge, dir.y * lunge, 0.0)
         end
 
-        if not Battle.actionApplied and Battle.stateTimer <= 0.48 then
+        if not Battle.actionApplied and elapsed >= hitAt then
             Battle.actionApplied = true
             if targetEnemy then
                 ApplyHeroDamageWithBuffs(
