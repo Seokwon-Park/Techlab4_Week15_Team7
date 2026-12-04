@@ -11,6 +11,7 @@
 #include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Render/Mesh.h"
+#include "Render/SkeletalMesh.h"
 #include "Components/LightComponentBase.h"
 #include "Render/MaterialInstanceDynamic.h"
 #include "Render/Texture2D.h"
@@ -226,6 +227,45 @@ namespace LuaBindingsDetail
 				MeshComponent->BodyInstance.CollisionEnabled = ECollisionEnabled::NoCollision;
 				MeshComponent->UpdateCollisionSettings();
 				return FLuaComponentRef::Make(MeshComponent);
+			},
+			// 실행 중에 파티클 시스템 컴포넌트를 붙인다 (EVO-04 전투·진화·무기 리본 VFX).
+			// 같은 이름이 이미 있으면 새로 만들지 않고 템플릿만 갱신해 돌려준다
+			"AddParticleSystemComponent", [](const FLuaActorRef& Ref, const FString& Name, const FString& TemplatePath, sol::optional<bool> bAutoActivate) -> FLuaComponentRef
+			{
+				AActor& Actor = Deref(Ref);
+				if (Name.empty()) throw sol::error("AddParticleSystemComponent: name is empty.");
+				UParticleSystem* System = TemplatePath.empty() ? nullptr : UAssetManager::LoadParticleSystem(TemplatePath);
+				if (!TemplatePath.empty() && !System)
+					throw sol::error("AddParticleSystemComponent: particle system not found: " + TemplatePath);
+
+				UParticleSystemComponent* ParticleComp = nullptr;
+				for (UActorComponent* Component : Actor.GetComponents())
+				{
+					if (Component && Component->GetName() == Name)
+					{
+						ParticleComp = Cast<UParticleSystemComponent>(Component);
+						if (!ParticleComp) throw sol::error("AddParticleSystemComponent: existing component is not UParticleSystemComponent: " + Name);
+						break;
+					}
+				}
+				if (!ParticleComp)
+				{
+					ParticleComp = Cast<UParticleSystemComponent>(Actor.AddComponent(UParticleSystemComponent::StaticClass(), FName(Name)));
+					if (!ParticleComp) throw sol::error("AddParticleSystemComponent: could not create the component.");
+				}
+				if (System && ParticleComp->Template != System)
+				{
+					ParticleComp->SetTemplate(System);
+				}
+				if (bAutoActivate.value_or(false) && ParticleComp->Template)
+				{
+					ParticleComp->Activate(true);
+				}
+				else if (!bAutoActivate.value_or(false))
+				{
+					ParticleComp->Deactivate();
+				}
+				return FLuaComponentRef::Make(ParticleComp);
 			},
 			// 컴포넌트 이름 목록 (씬에 적힌 이름)
 			"GetComponentNames", [](const FLuaActorRef& Ref, sol::this_state State)
@@ -643,6 +683,26 @@ namespace LuaBindingsDetail
 					if (!MeshComponent) throw sol::error("StaticMesh requires a static mesh component.");
 					MeshComponent->SetStaticMesh(&StaticMeshByPath(Path));
 				}),
+			// 스켈레탈 메시 (스켈레탈 메시 컴포넌트만). Content 기준 경로 (예: "FBX/Hero_Cleric/Hero_Cleric.fbx.bin").
+			// 바꾸면 머티리얼 덮어쓰기는 지워지고 본은 새 메시의 기본 포즈로 돌아간다. 애님 그래프는 Lua에서 다시 만든다
+			"SkeletalMesh", sol::property(
+				[](const FLuaComponentRef& Ref) -> FString
+				{
+					auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref));
+					if (!Skeletal) throw sol::error("SkeletalMesh requires a skeletal mesh component.");
+					USkeletalMesh* Mesh = Skeletal->GetSkeletalMesh();
+					return Mesh ? Mesh->GetPath() : FString();
+				},
+				[](const FLuaComponentRef& Ref, const FString& Path)
+				{
+					auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref));
+					if (!Skeletal) throw sol::error("SkeletalMesh requires a skeletal mesh component.");
+					USkeletalMesh* Mesh = UAssetManager::GetAssetByPath<USkeletalMesh>(Path);
+					if (!Mesh) throw sol::error("Skeletal mesh not found: " + Path);
+					if (Skeletal->GetSkeletalMesh() == Mesh) return;
+					Skeletal->SetSkeletalMesh(Mesh);
+					Skeletal->ResetPose();
+				}),
 			// 그림자 드리우기 (진화 그림자 토글). 바꾸면 그림자 캐시도 무효화된다
 			"CastShadow", sol::property(
 				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bCastShadow; },
@@ -753,6 +813,36 @@ namespace LuaBindingsDetail
 			{
 				UActorComponent& Comp = Deref(Ref);
 				return Cast<UParticleSubUVComponent>(&Comp) != nullptr || Cast<UParticleSystemComponent>(&Comp) != nullptr;
+			},
+			// 파티클 시스템 에셋 경로 (.particle). UParticleSystemComponent 전용
+			"ParticleTemplate", sol::property(
+				[](const FLuaComponentRef& Ref) -> FString
+				{
+					auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref));
+					return (PSC && PSC->Template) ? UAssetManager::FindParticleSystemPath(PSC->Template) : FString();
+				},
+				[](const FLuaComponentRef& Ref, const FString& Path)
+				{
+					auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref));
+					if (!PSC) throw sol::error("ParticleTemplate requires a particle system component.");
+					UParticleSystem* System = Path.empty() ? nullptr : UAssetManager::LoadParticleSystem(Path);
+					if (!Path.empty() && !System) throw sol::error("ParticleTemplate: particle system not found: " + Path);
+					PSC->SetTemplate(System);
+				}),
+			"ActivateParticle", [](const FLuaComponentRef& Ref, sol::optional<bool> bReset)
+			{
+				if (auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref)))
+					PSC->Activate(bReset.value_or(true));
+			},
+			"DeactivateParticle", [](const FLuaComponentRef& Ref)
+			{
+				if (auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref)))
+					PSC->Deactivate();
+			},
+			"ResetParticles", [](const FLuaComponentRef& Ref)
+			{
+				if (auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref)))
+					PSC->ResetParticles();
 			},
 			"ResetPose", [](const FLuaComponentRef& Ref)
 			{
