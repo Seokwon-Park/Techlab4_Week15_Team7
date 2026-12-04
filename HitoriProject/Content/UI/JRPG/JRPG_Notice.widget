@@ -23,10 +23,10 @@
                                 "W": 0.0
                             },
                             "Offsets": {
-                                "X": 0.0,
-                                "Y": 0.0,
-                                "Z": 0.0,
-                                "W": 4.0
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 2
                             },
                             "RenderOpacity": 1.0,
                             "Visibility": 3,
@@ -34,9 +34,9 @@
                             "ZOrder": 1,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.40,
-                                "G": 0.78,
-                                "B": 1.0,
+                                "R": 0.85,
+                                "G": 0.73,
+                                "B": 0.47,
                                 "A": 1.0
                             },
                             "TexturePath": ""
@@ -49,7 +49,7 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.02,
-                                "Y": 0.10,
+                                "Y": 0.1,
                                 "Z": 0.98,
                                 "W": 0.92
                             },
@@ -66,8 +66,8 @@
                             "bAutoSize": false,
                             "ColorAndOpacity": {
                                 "R": 0.96,
-                                "G": 0.98,
-                                "B": 1.0,
+                                "G": 0.94,
+                                "B": 0.9,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -82,9 +82,9 @@
                     "AlignmentY": 0.5,
                     "Anchors": {
                         "X": 0.5,
-                        "Y": 0.20,
+                        "Y": 0.2,
                         "Z": 0.5,
-                        "W": 0.20
+                        "W": 0.2
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -98,10 +98,10 @@
                     "ZOrder": 2,
                     "bAutoSize": false,
                     "BrushColor": {
-                        "R": 0.05,
-                        "G": 0.08,
-                        "B": 0.14,
-                        "A": 0.92
+                        "R": 0.04,
+                        "G": 0.055,
+                        "B": 0.08,
+                        "A": 0.9
                     },
                     "Padding": {
                         "X": 14.0,
@@ -127,10 +127,10 @@
                                 "W": 0.0
                             },
                             "Offsets": {
-                                "X": 0.0,
-                                "Y": 0.0,
-                                "Z": 0.0,
-                                "W": 5.0
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 3
                             },
                             "RenderOpacity": 1.0,
                             "Visibility": 3,
@@ -138,9 +138,9 @@
                             "ZOrder": 1,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.95,
-                                "G": 0.80,
-                                "B": 0.36,
+                                "R": 0.85,
+                                "G": 0.73,
+                                "B": 0.47,
                                 "A": 1.0
                             },
                             "TexturePath": ""
@@ -153,9 +153,9 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.04,
-                                "Y": 0.10,
+                                "Y": 0.1,
                                 "Z": 0.96,
-                                "W": 0.30
+                                "W": 0.3
                             },
                             "Offsets": {
                                 "X": 0.0,
@@ -169,9 +169,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.95,
-                                "G": 0.82,
-                                "B": 0.44,
+                                "R": 0.85,
+                                "G": 0.73,
+                                "B": 0.47,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -203,9 +203,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 1.0,
-                                "G": 0.98,
-                                "B": 0.92,
+                                "R": 0.95,
+                                "G": 0.87,
+                                "B": 0.69,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -221,7 +221,7 @@
                             "AlignmentY": 0.0,
                             "Anchors": {
                                 "X": 0.04,
-                                "Y": 0.70,
+                                "Y": 0.7,
                                 "Z": 0.96,
                                 "W": 0.92
                             },
@@ -237,9 +237,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.82,
-                                "G": 0.86,
-                                "B": 0.94,
+                                "R": 0.96,
+                                "G": 0.94,
+                                "B": 0.9,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -270,10 +270,10 @@
                     "ZOrder": 3,
                     "bAutoSize": false,
                     "BrushColor": {
-                        "R": 0.05,
-                        "G": 0.07,
-                        "B": 0.12,
-                        "A": 0.94
+                        "R": 1.0,
+                        "G": 1.0,
+                        "B": 1.0,
+                        "A": 0.96
                     },
                     "Padding": {
                         "X": 20.0,
@@ -281,7 +281,7 @@
                         "Z": 20.0,
                         "W": 12.0
                     },
-                    "TexturePath": ""
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardBg.png"
                 }
             }
         ],

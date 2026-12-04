@@ -35,6 +35,20 @@ local function ResetDoor()
     SetPortalEnabled(false)
 end
 
+local function ShowRevealedDoor()
+    wall.Visible = false
+    westPanel.Visible = true
+    eastPanel.Visible = true
+end
+
+function M.RestoreCheckpoint()
+    ResetDoor()
+    if Session.Run.defeated.boss then
+        ShowRevealedDoor()
+        phase = "ready"
+    end
+end
+
 local function Tween(seconds, update)
     local elapsed = 0.0
     while elapsed < seconds do
@@ -100,9 +114,7 @@ function M.OnBossReturn()
                 Evo.SetStage(math.max(1, Evo.GetStage()))
                 Present.EndEvolutionReveal({ restoreHud = false, flushStory = false })
                 UI.HideNoticeBanner()
-                wall.Visible = false
-                westPanel.Visible = true
-                eastPanel.Visible = true
+                ShowRevealedDoor()
                 StartCameraFade(1, 0, 0.55, 1, 1, 1, false)
                 wait(0.55)
                 Pan(playerFocus, doorFocus)

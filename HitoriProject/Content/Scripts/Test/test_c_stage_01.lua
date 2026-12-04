@@ -4,6 +4,7 @@ local Evo = require("jrpg_evolution")
 local Session = require("jrpg_session")
 local Transfer = require("Test.stage_preview_transfer")
 local UI = require("jrpg_ui")
+local CheckpointPreview = require("Test.stage_checkpoint_preview")
 
 local originalBoss
 local originalEncounters
@@ -49,6 +50,8 @@ function BeginPlay()
         doorReveal.Init(gate, portal)
         originalEnterField = Battle.Flow.EnterField
         Battle.Flow.EnterField = EnterFieldAfterBattle
+        -- The world-space half-height is serialized on the top-down player's capsule.
+        CheckpointPreview.Install("Test_C_Stage01_TopDown", 0.96, doorReveal.RestoreCheckpoint)
     else
         door = gate:GetComponent("UStaticMeshComponent")
         door.CollisionMode = "None"
@@ -89,6 +92,7 @@ function Tick()
 
     local defeated = Session.Run.defeated and Session.Run.defeated.boss == true
     if doorReveal then
+        CheckpointPreview.Tick()
         doorReveal.Tick(defeated)
         return
     end
@@ -103,6 +107,7 @@ function Tick()
 end
 
 function EndPlay()
+    if doorReveal then CheckpointPreview.Uninstall() end
     if Battle.Flow.EnterField == EnterFieldAfterBattle then
         Battle.Flow.EnterField = originalEnterField
     end

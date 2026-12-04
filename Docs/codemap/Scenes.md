@@ -8,9 +8,11 @@
 |---|---|---|
 | `HitoriProject/Content/Scenes/JRPG_Prototype.scene` | C | Current integrated prototype scene (field + battle arena, entry script `jrpg_main.lua`) |
 | `HitoriProject/Content/Scenes/Test_C_Stage01.scene` | C | Playable Stage 1 preview with a single field encounter, a short texture boss fight, and an exit to the separate Stage 2 preview (`Test/test_c_stage_01.lua`) |
-| `HitoriProject/Content/Scenes/Test_C_Stage01_TopDown.scene` | C | Stage 1 field and arena textures reveal at full white after the field-return dialogue. The 2D Unlit preview includes an interactable double door on the approach to the boss. |
+| `HitoriProject/Content/Scenes/Test_C_Stage01_TopDown.scene` | C | Stage 1 checkpoint, texture reveal, and double-door preview in 2D Unlit. Press `L` during combat to test Retry or Title Continue. After the boss and the reveal, use `F` at the door and enter the portal to carry the current party to Stage 2. |
 | `HitoriProject/Content/Scenes/Test_C_Stage02.scene` | C | Arrival area for reviewing the transferred evolution stage, party order, and HP (`Test/test_c_stage_02.lua`) |
-| `HitoriProject/Content/Scenes/Test_C_Stage02_TopDown.scene` | C | Paired arrival area for verifying that Texture is reapplied while orthographic view, Unlit materials, and silence continue |
+| `HitoriProject/Content/Scenes/Test_C_Stage02_TopDown.scene` | C | Paired arrival area for reviewing the Stage 1 travel snapshot. The arriving party keeps its order, leader, HP and MP, and Texture is applied in orthographic Unlit view. |
+| `HitoriProject/Content/Scenes/Test_C_Stage01_Checkpoint.scene` | C | Open this scene from the checkpoint worktree project. Stage 1 field play uses the orthographic view before the 3D unlock. The first field entry starts the first party member at half HP. During battle, `L` triggers the defeat screen. Click Retry or press `R` or `Enter` to resume the same encounter from its pre-battle snapshot. Return to the title after defeat and click Continue to restore the saved pre-battle field position and run. Field `N` opens the paired travel preview. |
+| `HitoriProject/Content/Scenes/Test_C_Stage02_Checkpoint.scene` | C | Stage travel arrival preview. Retains party, evolution, defeated encounters, and score after loading a new level. |
 | `HitoriProject/Content/Scenes/Test_A_Battle.scene` | A | Isolated scene for testing battle clock, AP, dodge grid, parry, multi-enemy, and class skills (`Test/test_a_battle.lua`) |
 | `HitoriProject/Content/Scenes/evotest.scene` | B | Isolated scene for testing the 9 evolution toggles and boss exceptions |
 | `HitoriProject/Content/Scenes/Test_B_Shatter.scene` | B | Isolated scene for the screen shatter effect (`Test/test_screen_shatter.lua`) |
