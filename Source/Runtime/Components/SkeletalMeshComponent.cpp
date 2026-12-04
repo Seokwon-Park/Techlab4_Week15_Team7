@@ -109,7 +109,7 @@ void USkeletalMeshComponent::TickComponent(float DeltaTime)
 	}
 
 	// 래그돌 중(bBlendPhysics)에는 애니 평가를 건너뛴다. 본은 BlendPhysicsBones가 채운다
-	if (AnimInstance && GetSkeletalMesh() && !bBlendPhysics)
+	if (AnimInstance && GetSkeletalMesh() && !bBlendPhysics && !bAnimationPaused)
 	{
 		bUpdatingAnimation = true;
 		if (auto* Instance = Cast<UAnimSingleNodeInstance>(AnimInstance))
@@ -194,6 +194,13 @@ FMatrix USkeletalMeshComponent::GetBoneComponentMatrix(int32 BoneIndex) const
 FMatrix USkeletalMeshComponent::GetBoneWorldMatrix(int32 BoneIndex) const
 {
 	return GetBoneComponentMatrix(BoneIndex) * GetWorldMatrix();
+}
+
+void USkeletalMeshComponent::SetAnimationPaused(bool bPaused)
+{
+	if (bAnimationPaused == bPaused) return;
+	bAnimationPaused = bPaused;
+	if (bPaused) ResetPose();
 }
 
 void USkeletalMeshComponent::ResetPose()

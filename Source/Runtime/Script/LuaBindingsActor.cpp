@@ -654,6 +654,19 @@ namespace LuaBindingsDetail
 			// 바디를 지금 Transform과 SimulatePhysics 값으로 새로 만든다. 속도도 0이 된다
 			"RecreatePhysicsState", [](const FLuaComponentRef& Ref) { Deref(Ref).RecreatePhysicsState(); },
 			// 본을 바인드 포즈로 되돌린다. 스켈레탈 메시가 아니면 아무것도 하지 않는다
+			// 애니 멈춤 + 바인드 포즈 고정 (진화 T포즈 단계). 스켈레탈 메시가 아니면 false / 무시
+			"AnimationPaused", sol::property(
+				[](const FLuaComponentRef& Ref)
+				{
+					auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref));
+					return Skeletal && Skeletal->IsAnimationPaused();
+				},
+				[](const FLuaComponentRef& Ref, bool bPaused)
+				{
+					if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))
+						Skeletal->SetAnimationPaused(bPaused);
+				}),
+			"IsSkeletal", [](const FLuaComponentRef& Ref) { return Cast<USkeletalMeshComponent>(&Deref(Ref)) != nullptr; },
 			"ResetPose", [](const FLuaComponentRef& Ref)
 			{
 				if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))

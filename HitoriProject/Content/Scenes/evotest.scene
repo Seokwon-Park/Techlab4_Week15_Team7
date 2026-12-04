@@ -350,7 +350,7 @@
                     }
                 },
                 {
-                    "Class": "ASkeletalMeshActor",
+                    "Class": "AActor",
                     "Components": [
                         {
                             "Class": "USceneComponent",
@@ -1704,7 +1704,7 @@
                                 }
                             ],
                             "Class": "USkeletalMeshComponent",
-                            "Name": "USkeletalMeshComponent",
+                            "Name": "Body_Mesh",
                             "OverrideMaterials": [],
                             "Parent": "DefaultSceneRoot",
                             "ParentActor": "",
@@ -1745,6 +1745,44 @@
                                 "bBlockComponent": false,
                                 "bCastShadow": true,
                                 "bCollideClothWithEnvironment": false,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UStaticMeshComponent",
+                            "Name": "Body_Shape",
+                            "OverrideMaterials": [],
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "StaticMesh": "Models/Shapes/Capsule.obj",
+                                "Transform": {
+                                    "Location": {
+                                        "X": 0,
+                                        "Y": 0,
+                                        "Z": 1
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0,
+                                        "Roll": 0,
+                                        "Yaw": 0
+                                    },
+                                    "Scale": {
+                                        "X": 0.8,
+                                        "Y": 0.8,
+                                        "Z": 0.9
+                                    }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
                                 "bGenerateOverlapEvents": true,
                                 "bHiddenInGame": false,
                                 "bReceiveShadow": true,
@@ -1992,7 +2030,7 @@
                                 "bBlockComponent": false,
                                 "bCastShadow": false,
                                 "bGenerateOverlapEvents": true,
-                                "bHiddenInGame": false,
+                                "bHiddenInGame": true,
                                 "bReceiveShadow": false,
                                 "bReceivesDecals": true,
                                 "bSimulatePhysics": false,
