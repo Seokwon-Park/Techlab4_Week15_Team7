@@ -42,7 +42,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 0,
-                            "Text": "CHAPTER 1 · 정글 왕국 제4원정대"
+                            "Text": "OPENING  |  1주차 엔진 속 7팀"
                         }
                     },
                     {
@@ -227,7 +227,7 @@
                                     "FontPath": "Engine/Fonts/Pretendard.json",
                                     "FontSize": 28.0,
                                     "Justification": 1,
-                                    "Text": "원정대장"
+                                    "Text": "고준원 (바바리안)"
                                 }
                             }
                         ],
@@ -297,7 +297,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 32.0,
                             "Justification": 0,
-                            "Text": "대사 1줄"
+                            "Text": "우리가 만든 1주차 엔진 안에 갇혀 버렸어..."
                         }
                     },
                     {
@@ -331,7 +331,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 32.0,
                             "Justification": 0,
-                            "Text": "대사 2줄"
+                            "Text": "엔진 기능을 하나씩 되찾아 수료까지 돌파하자!"
                         }
                     },
                     {
