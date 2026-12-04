@@ -273,6 +273,47 @@
                     }
                 },
                 {
+                    "Class": "ACameraActor",
+                    "Components": [
+                        {
+                            "Class": "UCameraComponent",
+                            "Name": "CameraComponent",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": {
+                                        "X": -3.6,
+                                        "Y": -14,
+                                        "Z": 6.8
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 10,
+                                        "Roll": 0,
+                                        "Yaw": 90
+                                    },
+                                    "Scale": {
+                                        "X": 1,
+                                        "Y": 1,
+                                        "Z": 1
+                                    }
+                                },
+                                "bAutoActivate": true,
+                                "bExternalInputManaged": true,
+                                "bHiddenInGame": false,
+                                "bUsePawnControlRotation": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "BattleCamera",
+                    "Properties": {
+                        "FolderPath": "",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": false
+                    }
+                },
+                {
                     "Class": "AActor",
                     "Components": [
                         {
