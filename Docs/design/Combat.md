@@ -32,6 +32,7 @@
 - Battle clock runs in real time, **pauses during hitstop and timestop**, and ignores attack-bar slow-motion. No slow-motion during enemy attacks (timestop on defense success only). Minimum window `±24ms`.
 - **Spam Lockout**: Pressing dodge/parry outside the window locks defense input for `0.3s`.
 - **Same-Frame Priority**: Parry (`E`) overrides Dodge (`A/D/W/S`).
+- **Follow-up Input Gap**: When a skill chains into a second input UI (Barbarian first hit -> rhythm diamond, command menu -> Mage casting panel, Archer charge -> aim diamond), the next UI appears `0.2s` after the previous UI is gone (the judged diamond fades for `0.36s` first). Input and the skill timer/beat clock wait during the gap. Only the diamond ring is shown; the legacy timing bar appears only with the debug judgment window.
 - **Window Multipliers** (multiplicative): Tank dodge `x1.5`, Priest Soft Skill `x1.3`, Paladin Light blind `x1.2`.
 
 | Result | Input | Base Window | Outcome |
