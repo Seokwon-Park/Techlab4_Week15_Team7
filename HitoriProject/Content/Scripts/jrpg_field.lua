@@ -4,6 +4,7 @@ local S    = require("jrpg_session")
 local Util = require("jrpg_util")
 local UI   = require("jrpg_ui")
 local Text = require("jrpg_text")
+local Checkpoint = require("jrpg_checkpoint")
 
 local M = {}
 
@@ -23,6 +24,82 @@ local ForEachAllHeroes = S.ForEachAllHeroes
 local ApplyFieldLeaderVisual = S.ApplyFieldLeaderVisual
 
 local CurrentInteractTarget = nil
+local checkpointLevel
+local checkpointCapsuleHalfHeight
+local CheckpointEncounterClearance = 0.5
+local CheckpointProbeBelowFeet = 0.5
+local CheckpointGroundClearance = 0.02
+local Encounters = {
+    { id = "goblin", actorName = "Enemy_Goblin", radius = 2.8 },
+    { id = "knight", actorName = "Enemy_Knight", radius = 2.8 },
+    { id = "boss", actorName = "Enemy_Boss", radius = 5.2 },
+}
+
+function M.SetCheckpointLevel(levelName, capsuleHalfHeight)
+    checkpointLevel = levelName
+    checkpointCapsuleHalfHeight = capsuleHalfHeight
+end
+
+local function GetEncounterReturnPosition(pos, enemyPos, radius, distance)
+    local halfHeight = checkpointCapsuleHalfHeight
+    if not halfHeight then return nil end
+    if distance <= 0.0001 then return S.PlayerStartPos end
+
+    local offset = (radius + CheckpointEncounterClearance) / distance
+    local head = FVector(
+        enemyPos.x + (pos.x - enemyPos.x) * offset,
+        enemyPos.y + (pos.y - enemyPos.y) * offset,
+        pos.z + halfHeight)
+    local hit = PhysicsRaycast(head, FVector(0, 0, -1), 2 * halfHeight + CheckpointProbeBelowFeet)
+    if hit and head.z - hit.z > 0.0001 then
+        return FVector(head.x, head.y, hit.z + halfHeight + CheckpointGroundClearance)
+    end
+    return S.PlayerStartPos
+end
+
+function M.SaveCheckpoint(encounterId, returnPosition)
+    local player = Actors.Player
+    if not player or not player:IsValid() then return false end
+    return Checkpoint.Save(encounterId, returnPosition or player.Location, checkpointLevel)
+end
+
+local function RestorePlayer(restoreRun)
+    local player = Actors.Player
+    if not player or not player:IsValid() then return nil end
+    local encounterId, position = restoreRun(checkpointLevel)
+    if not encounterId then return nil end
+    player:StopPathFollowing()
+    player.Location = position
+    S.LockedPlayerPos = position
+    return encounterId
+end
+
+function M.RestoreCheckpoint()
+    local encounterId = RestorePlayer(Checkpoint.Restore)
+    if encounterId then ApplyFieldLeaderVisual() end
+    return encounterId
+end
+
+function M.RestoreContinueCheckpoint()
+    if not RestorePlayer(Checkpoint.RestoreForContinue) then return false end
+
+    -- Returning to the title reset the field actors. Reapply the saved defeats.
+    for _, encounter in ipairs(Encounters) do
+        local actor = Actors[encounter.actorName]
+        if Run.defeated[encounter.id] and actor and actor:IsValid() then
+            local anim = actor:GetAnimGraph()
+            if anim then anim:SetBool("IsDefeated", true) end
+            actor.Location = FVector(0, 0, -50)
+        end
+    end
+    Run.encounterCooldown = 1.5
+    return true
+end
+
+local function StartEncounter(encounterId, returnPosition)
+    M.SaveCheckpoint(encounterId, returnPosition)
+    M.Flow.StartBattle(encounterId)
+end
 
 function M.Enter(showWelcomeToast)
     S.State = "FIELD"
@@ -121,7 +198,7 @@ local function ExecuteFieldInteraction(target)
         S.State = "NPC_DIALOGUE"
         local lines = Text.GetInstructorDialogue(Run.tutorialDone)
         UI.StartDialogue(lines, false, function()
-            M.Flow.StartBattle("tutorial")
+            StartEncounter("tutorial")
         end)
 
     elseif target.kind == "MEMBER1" then
@@ -230,15 +307,13 @@ function M.Tick(dt, pressed)
     end
 
     if Run.encounterCooldown <= 0 then
-        local encounters = {
-            { id = "goblin", actor = Actors.Enemy_Goblin, radius = 2.8 },
-            { id = "knight", actor = Actors.Enemy_Knight, radius = 2.8 },
-            { id = "boss",   actor = Actors.Enemy_Boss,   radius = 5.2 },
-        }
-        for _, enc in ipairs(encounters) do
-            if not Run.defeated[enc.id] and enc.actor and enc.actor:IsValid() then
-                if Dist2D(pos, enc.actor.Location) <= enc.radius then
-                    M.Flow.StartBattle(enc.id)
+        for _, enc in ipairs(Encounters) do
+            local actor = Actors[enc.actorName]
+            if not Run.defeated[enc.id] and actor and actor:IsValid() then
+                local enemyPos = actor.Location
+                local distance = Dist2D(pos, enemyPos)
+                if distance <= enc.radius then
+                    StartEncounter(enc.id, GetEncounterReturnPosition(pos, enemyPos, enc.radius, distance))
                     return
                 end
             end
