@@ -418,9 +418,9 @@
                             "ZOrder": 4,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.88,
-                                "G": 0.24,
-                                "B": 0.28,
+                                "R": 0.74,
+                                "G": 0.72,
+                                "B": 0.8,
                                 "A": 1.0
                             },
                             "TexturePath": ""
@@ -449,9 +449,9 @@
                             "ZOrder": 3,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.96,
-                                "G": 0.66,
-                                "B": 0.66,
+                                "R": 0.84,
+                                "G": 0.82,
+                                "B": 0.9,
                                 "A": 0.95
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -514,9 +514,9 @@
                             "ZOrder": 4,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.88,
-                                "G": 0.24,
-                                "B": 0.28,
+                                "R": 0.74,
+                                "G": 0.72,
+                                "B": 0.8,
                                 "A": 1.0
                             },
                             "TexturePath": ""
@@ -545,9 +545,9 @@
                             "ZOrder": 3,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.96,
-                                "G": 0.66,
-                                "B": 0.66,
+                                "R": 0.84,
+                                "G": 0.82,
+                                "B": 0.9,
                                 "A": 0.95
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -610,9 +610,9 @@
                             "ZOrder": 4,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.88,
-                                "G": 0.24,
-                                "B": 0.28,
+                                "R": 0.74,
+                                "G": 0.72,
+                                "B": 0.8,
                                 "A": 1.0
                             },
                             "TexturePath": ""
@@ -641,9 +641,9 @@
                             "ZOrder": 3,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.96,
-                                "G": 0.66,
-                                "B": 0.66,
+                                "R": 0.84,
+                                "G": 0.82,
+                                "B": 0.9,
                                 "A": 0.95
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -788,9 +788,9 @@
                         "A": 0.84
                     },
                     "FillColor": {
-                        "R": 0.82,
-                        "G": 0.21,
-                        "B": 0.22,
+                        "R": 0.8,
+                        "G": 0.78,
+                        "B": 0.86,
                         "A": 1.0
                     },
                     "HandleColor": {
@@ -2601,9 +2601,9 @@
                         "A": 0.92
                     },
                     "FillColor": {
-                        "R": 0.92,
-                        "G": 0.25,
-                        "B": 0.3,
+                        "R": 0.86,
+                        "G": 0.86,
+                        "B": 0.88,
                         "A": 1.0
                     },
                     "HandleColor": {
@@ -3042,9 +3042,9 @@
                         "A": 0.92
                     },
                     "FillColor": {
-                        "R": 0.92,
-                        "G": 0.25,
-                        "B": 0.3,
+                        "R": 0.86,
+                        "G": 0.86,
+                        "B": 0.88,
                         "A": 1.0
                     },
                     "HandleColor": {
@@ -3483,9 +3483,9 @@
                         "A": 0.92
                     },
                     "FillColor": {
-                        "R": 0.92,
-                        "G": 0.25,
-                        "B": 0.3,
+                        "R": 0.86,
+                        "G": 0.86,
+                        "B": 0.88,
                         "A": 1.0
                     },
                     "HandleColor": {
@@ -6047,9 +6047,9 @@
                                 "A": 0.95
                             },
                             "FillColor": {
-                                "R": 0.9,
-                                "G": 0.25,
-                                "B": 0.3,
+                                "R": 0.86,
+                                "G": 0.86,
+                                "B": 0.88,
                                 "A": 1.0
                             },
                             "HandleColor": {
@@ -6272,9 +6272,9 @@
                                 "A": 0.95
                             },
                             "FillColor": {
-                                "R": 0.9,
-                                "G": 0.25,
-                                "B": 0.3,
+                                "R": 0.86,
+                                "G": 0.86,
+                                "B": 0.88,
                                 "A": 1.0
                             },
                             "HandleColor": {
@@ -6497,9 +6497,9 @@
                                 "A": 0.95
                             },
                             "FillColor": {
-                                "R": 0.9,
-                                "G": 0.25,
-                                "B": 0.3,
+                                "R": 0.86,
+                                "G": 0.86,
+                                "B": 0.88,
                                 "A": 1.0
                             },
                             "HandleColor": {

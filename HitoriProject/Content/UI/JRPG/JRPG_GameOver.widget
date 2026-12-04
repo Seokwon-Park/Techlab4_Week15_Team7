@@ -65,9 +65,9 @@
                             "ZOrder": 1,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.92,
-                                "G": 0.22,
-                                "B": 0.26,
+                                "R": 0.55,
+                                "G": 0.52,
+                                "B": 0.66,
                                 "A": 1.0
                             },
                             "TexturePath": ""
@@ -96,9 +96,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 1.0,
-                                "G": 0.34,
-                                "B": 0.36,
+                                "R": 0.86,
+                                "G": 0.82,
+                                "B": 0.95,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/CookieRun.json",
@@ -206,9 +206,9 @@
                                 "A": 0.95
                             },
                             "HoveredColor": {
-                                "R": 0.64,
-                                "G": 0.22,
-                                "B": 0.24,
+                                "R": 0.3,
+                                "G": 0.28,
+                                "B": 0.4,
                                 "A": 0.98
                             },
                             "PressedColor": {
