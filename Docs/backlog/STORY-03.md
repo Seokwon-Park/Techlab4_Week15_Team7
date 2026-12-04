@@ -1,9 +1,9 @@
 ---
 id: STORY-03
 title: Fix Credits Role Swap, Clean Duplicate Key and Draft Stage/Evolution Story Keys
-status: Waiting
+status: In Progress
 assignee: 황성민
-branch:
+branch: feature/story-03
 area: STORY
 depends_on: []
 created: 2026-12-04
