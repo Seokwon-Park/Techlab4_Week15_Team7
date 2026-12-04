@@ -11,6 +11,7 @@ local Util   = require("jrpg_util")
 local UI     = require("jrpg_ui")
 local Field  = require("jrpg_field")
 local Battle = require("jrpg_battle")
+local BattleView = require("jrpg_battle_present")
 local Text   = require("jrpg_text")
 local Present = require("jrpg_present")
 local FX     = require("jrpg_fx")
@@ -34,6 +35,33 @@ local EVO_FEATURE = {
 S.EvoBridge.GetStage   = Evo.GetStage
 S.EvoBridge.ApplyStage = Evo.SetStage
 S.EvoBridge.HasFeature = function(key) return Evo.Has(EVO_FEATURE[key]) end
+
+-- 전투용 적 액터는 여러 전투가 돌려쓰므로, 새 목록을 걸기 전에 지난 전투의 예외를 지운다
+local ExceptionActors = {}
+S.EvoBridge.SetBossExceptions = function(list)
+    for _, actor in ipairs(ExceptionActors) do Evo.ClearAlwaysOn(actor) end
+    ExceptionActors = {}
+    for _, x in ipairs(list) do
+        local feature = EVO_FEATURE[x.feature]
+        if not feature then
+            print("[JRPG] 모르는 bossException: " .. tostring(x.feature))
+        elseif x.actor and x.actor:IsValid() then
+            Evo.SetAlwaysOn(x.actor, feature)
+            table.insert(ExceptionActors, x.actor)
+        end
+    end
+end
+
+-- 보스를 이기면 그 보스의 기능까지 진화한다. 이미 얻은 기능이면 그대로 둔다 (같은 보스를 다시 이긴 경우)
+local function UnlockEvo(key)
+    for stage, feature in ipairs(Evo.Features) do
+        if feature.Id == EVO_FEATURE[key] then
+            if stage > S.GetEvoStage() then S.SetEvoStage(stage) end
+            return
+        end
+    end
+    print("[JRPG] 모르는 unlockFeature: " .. tostring(key))
+end
 
 -- 타이밍 바와 입력 잠금이 실제 시간으로 흐르므로 공격 슬로모를 켤 수 있다
 Present.EnableTimingSlowMo = true
@@ -134,6 +162,7 @@ end
 EnterIntroCutscene = function()
     ResetRunState()
     S.SetEvoStage(0)   -- 새 게임은 진화 0단계부터. ResetRunState는 씬이 열릴 때마다 불려서 거기서 하면 안 된다
+    BattleView.ResetTutorials()
     S.State = "INTRO_CUTSCENE"
     StartCameraFade(0.8, 0.0, 0.5, 0.0, 0.0, 0.0, false)
     UI.StartDialogue(Text.INTRO_DIALOGUE, true, function()
@@ -231,6 +260,7 @@ Field.Flow.StartBattle = Battle.Start
 Battle.Flow.EnterField = EnterField
 Battle.Flow.EnterEndingCutscene = EnterEndingCutscene
 Battle.Flow.EnterGameOver = EnterGameOver
+Battle.Flow.UnlockEvo = UnlockEvo
 
 -- ============================================================================
 -- 버튼 연결

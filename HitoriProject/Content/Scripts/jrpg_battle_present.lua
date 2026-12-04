@@ -5,6 +5,7 @@
 local S       = require("jrpg_session")
 local UI      = require("jrpg_ui")
 local Present = require("jrpg_present")
+local Text    = require("jrpg_text")
 
 local M = {}
 
@@ -60,7 +61,12 @@ end
 -- ============================================================================
 local function WarningPrompt(seq, h)
     if h.element == "fire" then
-        return seq.allowVertical and "화염: 회피만 가능 [A / D / W / S]" or "화염: 회피만 가능 [A / D]"
+        local keys = {}   -- 빨간 칸으로 가는 키는 빼고 알려 준다
+        if not h.cells.LEFT then table.insert(keys, "A") end
+        if not h.cells.RIGHT then table.insert(keys, "D") end
+        if seq.allowVertical and not h.cells.UP then table.insert(keys, "W") end
+        if seq.allowVertical and not h.cells.DOWN then table.insert(keys, "S") end
+        return "화염: 회피만 가능 [" .. table.concat(keys, " / ") .. "]"
     elseif h.element == "electric" then
         return "전기: 쳐내기만 가능 [E]"
     end
@@ -92,6 +98,27 @@ local function RestoreDodgeGrid(Battle)
 end
 
 -- ============================================================================
+-- 첫 조우 튜토리얼: 새 기믹을 처음 만난 전투에서 한 번만 띄운다 (재도전과 다음 스테이지에서도 다시 띄우지 않는다)
+-- ============================================================================
+local TUTORIAL_SEC = 6.0   -- 전투 시작 연출(1.55초)이 끝난 뒤에도 읽을 시간이 남게 한다
+
+local function ShowEncounterTutorial(id)
+    if not Text.TUTORIAL_LINES[id] then
+        print("[JRPG] jrpg_text의 TUTORIAL_LINES에 없는 tutorialId: " .. tostring(id))
+        return
+    end
+    local key = "Tutorial.Seen." .. id
+    if GetGameValue(key, 0) > 0 then return end
+    SetGameValue(key, 1)
+    Present.ShowTutorialOnce(id, TUTORIAL_SEC)
+end
+
+-- 새 게임을 시작할 때 부른다
+function M.ResetTutorials()
+    for id in pairs(Text.TUTORIAL_LINES) do SetGameValue("Tutorial.Seen." .. id, 0) end
+end
+
+-- ============================================================================
 -- 전투 이벤트 (Docs/JRPG_Contract.md 3장)
 -- ============================================================================
 local Handlers = {}
@@ -100,6 +127,7 @@ Handlers["Battle.Started"] = function(p)
     Present.OnBattleStart({ isBoss = p.isBoss })
     -- 보스 바에는 한 마리만 나오므로, 부하가 함께 나오면 여러 적 패널을 쓴다
     if p.isBoss and p.enemyCount > 1 then UI.SetEnemyMode(false) end
+    if p.tutorialId then ShowEncounterTutorial(p.tutorialId) end
 end
 
 Handlers["Battle.TurnStarted"] = function(_, Battle)
