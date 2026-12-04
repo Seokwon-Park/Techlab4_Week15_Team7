@@ -1678,16 +1678,53 @@ end
 -- ============================================================================
 -- 실시간 적 턴: jrpg_battle_judge + jrpg_battle_clock 연동 (A/D/W/S 회피, E 쳐내기)
 -- ============================================================================
+-- 예고 방식마다 필요한 진화 기능. 앞에 있는 것부터 하나만 안내한다
+local TELEGRAPH_TAGS = {
+    { key = "flash",   feature = "light",       tag = "[눈부심!] " },
+    { key = "feint",   feature = "anim",        tag = "[페인트 주의!] " },
+    { key = "shadow",  feature = "shadow",      tag = "[공중낙하!] " },
+    { key = "audio",   feature = "audio",       tag = "[소리큐] " },
+    { key = "weapon",  feature = "static_mesh", tag = "[무기예고] " },
+    { key = "pattern", feature = "texture",     tag = "[무늬예고] " },
+}
+
+local INPUT_LOCK_REASONS = {
+    out_of_window    = "타이밍이 어긋남",
+    unsafe_direction = "공격받는 칸",
+    element_blocked  = "이 속성은 막을 수 없는 키",
+}
+
+-- 연타 중인 적의 위치. signedMs = 타격까지 남은 시간(음수), leadMs = 앞 타격이 끝난 뒤부터 이 타격까지의 시간
+-- 간격이 짧으면 동작을 빠르게 줄여서 처음부터 끝까지 보여 준다. 반환: 대상 쪽으로 나간 거리, 높이
+local ENEMY_RECOVER_MS = 160.0
+local ENEMY_MOTION_MS  = 550.0
+local function EnemyAttackOffset(signedMs, leadMs, useFeint, useShadowDrop)
+    if signedMs > 0.0 then
+        return 1.9 * math.max(0.0, 1.0 - signedMs / ENEMY_RECOVER_MS), 0.0
+    end
+    local ms = signedMs / math.max(0.1, math.min(1.0, leadMs / ENEMY_MOTION_MS))
+    if useShadowDrop then
+        if ms < -ENEMY_MOTION_MS then return 0.0, 0.0 end
+        local t = (ms + ENEMY_MOTION_MS) / ENEMY_MOTION_MS
+        return t * 1.9, math.sin(t * math.pi) * 4.2
+    end
+    if ms >= -120.0 then
+        return -0.65 + 2.55 * math.sin((ms + 120.0) / 120.0 * math.pi * 0.5), 0.0
+    elseif ms >= -340.0 then
+        return -0.65 * math.sin((ms + 340.0) / 220.0 * math.pi * 0.5), 0.0
+    elseif useFeint and ms >= -540.0 then
+        return 1.15 * math.sin((ms + 540.0) / 200.0 * math.pi), 0.0   -- 가짜 돌진
+    end
+    return 0.0, 0.0
+end
+
 local function GetSafeHintText(preset, allowVertical, hit)
     local elem = hit and hit.element or "none"
     local tag = ""
-    if hit and hit.telegraph then
-        if HasTelegraph(hit, "flash") then tag = "[눈부심!] "
-        elseif HasTelegraph(hit, "feint") then tag = "[페인트 주의!] "
-        elseif HasTelegraph(hit, "shadow") then tag = "[공중낙하!] "
-        elseif HasTelegraph(hit, "audio") then tag = "[소리큐] "
-        elseif HasTelegraph(hit, "weapon") then tag = "[무기예고] "
-        elseif HasTelegraph(hit, "pattern") then tag = "[무늬예고] "
+    for _, t in ipairs(TELEGRAPH_TAGS) do
+        if HasTelegraph(hit, t.key) and HasBattleFeature(t.feature) then
+            tag = t.tag
+            break
         end
     end
 
@@ -1877,6 +1914,7 @@ BeginEnemyTurn = function(enemyIdx)
         enemyAtk      = atkVal,
         targetSlots   = targetSlots,
         allowVertical = allowVertical,
+        allowElement  = HasBattleFeature("particle"),
         dodgeMult     = dodgeMult,
         parryMult     = parryMult,
         counterAtk    = primaryHero and GetHeroEffectiveAtk(primaryHero) or 20,
@@ -1894,8 +1932,8 @@ BeginEnemyTurn = function(enemyIdx)
                 SetChildText(W.Battle, "TimingResult", Battle.rtResultText)
             elseif evName == "Battle.InputLocked" then
                 SafePlaySound(SOUNDS.step, 0.45, 0.65)
-                Battle.rtResultText = string.format("⚠ 오입력 [%s]! 300ms 입력 잠금 (%s)",
-                    payload.key or "?", payload.reason or "out_of_window")
+                Battle.rtResultText = string.format("⚠ 오입력 [%s]! %.0fms 입력 잠금 (%s)",
+                    payload.key or "?", payload.lockMs, INPUT_LOCK_REASONS[payload.reason])
                 SetChildText(W.Battle, "TimingResult", Battle.rtResultText)
             end
         end,
@@ -2631,61 +2669,49 @@ function M.Tick(dt, pressed)
                         nowMs, signedMs, nextHit.dodgeHalfMs or 150, nextHit.parryHalfMs or 70, lockRemainMs))
             end
 
-            -- 3단계 오디오 사운드 큐 예고 (타격 220ms 전)
-            if HasTelegraph(nextHit, "audio") and HasBattleFeature("audio")
-               and signedMs >= -220.0 and not (Battle.rtCuePlayed and Battle.rtCuePlayed[nextHit.index]) then
-                Battle.rtCuePlayed = Battle.rtCuePlayed or {}
-                Battle.rtCuePlayed[nextHit.index] = true
-                SafePlaySound(SOUNDS.chime, 0.85, 1.85)
-            end
-
-            -- 6단계 빛 눈부심 공격 (타격 280ms 전 백색 번쩍임)
-            if HasTelegraph(nextHit, "flash") and HasBattleFeature("light")
-               and signedMs >= -280.0 and not (Battle.rtFlashPlayed and Battle.rtFlashPlayed[nextHit.index]) then
-                Battle.rtFlashPlayed = Battle.rtFlashPlayed or {}
-                Battle.rtFlashPlayed[nextHit.index] = true
-                StartCameraFade(0.82, 0.0, 0.28, 1.0, 1.0, 0.94, false)
-            end
-
-            -- 3D 적 돌진 / 5단계 페인트(가짜 동작) / 7단계 그림자 공중 낙하 텔레그래프
-            if enemyActor and enemyActor:IsValid() then
-                local primarySlot = (Battle.rtTargetSlots and Battle.rtTargetSlots[1]) or 1
-                local dirToHero = Dir2DToPos(eBasePos, SLOT_POSITIONS[primarySlot])
-                local offset = 0.0
-                local zLift = 0.0
-                local useFeint = HasTelegraph(nextHit, "feint") and HasBattleFeature("anim")
-                local useShadowDrop = HasTelegraph(nextHit, "shadow") and HasBattleFeature("shadow")
-
-                if useShadowDrop then
-                    -- 공중 도약 후 0ms에 급강하
-                    if signedMs >= -550.0 and signedMs <= 0.0 then
-                        local t = (signedMs + 550.0) / 550.0
-                        zLift = math.sin(t * math.pi) * 4.2
-                        offset = t * 1.9
-                    elseif signedMs > 0.0 and signedMs <= 160.0 then
-                        local t = 1.0 - (signedMs / 160.0)
-                        offset = t * 1.9
-                    end
-                else
-                    if useFeint and signedMs >= -540.0 and signedMs < -340.0 then
-                        -- 가짜 예비 돌진 (페인트)
-                        local t = (signedMs + 540.0) / 200.0
-                        offset = math.sin(t * math.pi) * 1.15
-                    elseif signedMs >= -340.0 and signedMs < -120.0 then
-                        local t = (signedMs + 340.0) / 220.0
-                        offset = -0.65 * math.sin(t * math.pi * 0.5)
-                    elseif signedMs >= -120.0 and signedMs <= 140.0 then
-                        local t = (signedMs + 120.0) / 260.0
-                        offset = -0.65 + 2.55 * math.sin(t * math.pi)
-                    end
-                end
-                enemyActor.Location = eBasePos + FVector(dirToHero.x * offset, dirToHero.y * offset, zLift)
-            end
         else
             SetChildSlider(W.Battle, "TimingSlider", 0.5)
-            if enemyActor and enemyActor:IsValid() then
-                enemyActor.Location = eBasePos
+        end
+
+        -- 예고음, 눈부심, 적의 동작은 판정 여부가 아니라 시계만 따른다.
+        -- 앞 타격의 판정 창이 닫히기를 기다리면 간격이 짧은 연타에서 다음 예고가 늦게 시작된다.
+        local cueHit, motionHit, motionLeadMs
+        local prevEndMs = 0.0
+        for _, h in ipairs(seq.hits) do
+            if not cueHit and not h.resolved and nowMs < h.timeMs then cueHit = h end
+            if not motionHit and nowMs < h.timeMs + ENEMY_RECOVER_MS then
+                motionHit, motionLeadMs = h, h.timeMs - prevEndMs
             end
+            prevEndMs = h.timeMs + ENEMY_RECOVER_MS
+        end
+
+        if cueHit then
+            local cueMs = nowMs - cueHit.timeMs
+            -- 3단계 오디오 사운드 큐 예고 (타격 220ms 전)
+            if HasTelegraph(cueHit, "audio") and HasBattleFeature("audio")
+               and cueMs >= -220.0 and not Battle.rtCuePlayed[cueHit.index] then
+                Battle.rtCuePlayed[cueHit.index] = true
+                SafePlaySound(SOUNDS.chime, 0.85, 1.85)
+            end
+            -- 6단계 빛 눈부심 공격 (타격 280ms 전 백색 번쩍임)
+            if HasTelegraph(cueHit, "flash") and HasBattleFeature("light")
+               and cueMs >= -280.0 and not Battle.rtFlashPlayed[cueHit.index] then
+                Battle.rtFlashPlayed[cueHit.index] = true
+                StartCameraFade(0.82, 0.0, 0.28, 1.0, 1.0, 0.94, false)
+            end
+        end
+
+        -- 적 돌진 / 5단계 페인트(가짜 동작) / 7단계 그림자 공중 낙하
+        if enemyActor and enemyActor:IsValid() then
+            local offset, zLift = 0.0, 0.0
+            if motionHit then
+                offset, zLift = EnemyAttackOffset(nowMs - motionHit.timeMs, motionLeadMs,
+                    HasTelegraph(motionHit, "feint") and HasBattleFeature("anim"),
+                    HasTelegraph(motionHit, "shadow") and HasBattleFeature("shadow"))
+            end
+            local primarySlot = (Battle.rtTargetSlots and Battle.rtTargetSlots[1]) or 1
+            local dirToHero = Dir2DToPos(eBasePos, SLOT_POSITIONS[primarySlot])
+            enemyActor.Location = eBasePos + FVector(dirToHero.x * offset, dirToHero.y * offset, zLift)
         end
 
         -- 아군 회피 스텝 연출
