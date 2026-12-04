@@ -54,6 +54,8 @@ public:
 	void MarkRenderStateDirty(FPrimitiveSceneProxy* Proxy);
 
 	void InvalidateShadowsInBounds(const FAABB& Bounds) { RecordShadowInvalidation(Bounds); }
+	// 캐시된 그림자 전부 다시 그림 (프리미티브 CastShadow 변경 등)
+	void InvalidateAllShadows();
 
 	// 그림자 캐시 무효화 기록. 뷰마다 처리한 Version이 다르므로 지우지 않고 쌓다가 한도를 넘으면 오래된 절반을 버린다.
 	FShadowInvalidationList GetShadowInvalidations() const
@@ -89,7 +91,6 @@ private:
 	TArray<FTireMark> TireMarks;
 	int32 NextTireMark = 0;
 	void RecordShadowInvalidation(const FAABB& Bounds);
-	void InvalidateAllShadows();
 
 	static constexpr int32 MaxShadowInvalidations = 4096;
 	TArray<FShadowInvalidation> ShadowInvalidations;

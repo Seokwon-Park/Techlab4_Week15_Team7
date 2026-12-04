@@ -26,7 +26,18 @@ public:
 	void SetTransientPrimaryVolume(float Volume) { Mixer.SetMasterVolume(Volume); }
 	uint32 GetSampleRate() const { return Mixer.GetSampleRate(); }
 
+	// [GameJam3 B] 진화 "오디오 이전" 단계 음소거. 소리는 계속 재생되고 볼륨에만 Gain을 곱한다
+	// (오디오를 얻는 순간 BGM이 그 자리에서 들리게). GateWorld의 사운드에만 적용하고, AllowedSounds는 통과한다 (보스 3 예외).
+	void SetEvoAudioGate(UWorld* World, float Gain) { GateWorld = World; GateGain = Gain; }
+	float GetEvoAudioGateGain(UWorld* World) const { return World == GateWorld ? GateGain : 1.0f; }
+	void SetEvoAudioAllowed(USoundBase* Sound, bool bAllowed);
+	void ClearEvoAudioAllowed() { AllowedSounds.Reset(); }
+
 private:
+	UWorld* GateWorld = nullptr;
+	float GateGain = 1.0f;
+	TArray<USoundBase*> AllowedSounds;
+
 	FMixerSourceParams ComputeSourceParams(const FActiveSound& ActiveSound, bool bGameTicking) const;
 	void RemoveActiveSoundAt(int32 Index, bool bNotifyComponent);
 
