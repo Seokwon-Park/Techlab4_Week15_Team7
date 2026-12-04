@@ -26,6 +26,7 @@ public:
 	TDelegate<> OnCaptureThumbnail;
 	TDelegate<EFbxImportMode> OnImportFbx;
 	TDelegate<> OnPackageGame;
+	TDelegate<> OnOpenProjectSettings;
 	TDelegate<const FString&> OnLevelLoaded;
 
 	void SetIsPackagingQuery(std::function<bool()> InQuery) { IsPackaging = std::move(InQuery); }

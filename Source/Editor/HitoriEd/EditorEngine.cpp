@@ -4,6 +4,7 @@
 #include "Editor/EditorUI/EditorDialogs.h"
 #include "Core/CoreGlobals.h"
 #include "Editor/HitoriEd/Editor.h"
+#include "Editor/ProjectSettings/ProjectSettingsPanel.h"
 #include "Editor/ProjectBrowser/ProjectThumbnail.h"
 #include "Engine/Viewport.h"
 #include "Render/RenderDevice.h"
@@ -163,6 +164,25 @@ bool UEditorEngine::Init()
 	// -ImportFbx=<목록 파일>이면 목록을 임포트하고 바로 종료를 요청한다
 	FEditorFileUtils::RunCommandLineImport();
 
+	return true;
+}
+
+bool UEditorEngine::Start()
+{
+	// 명령줄 임포트는 Init에서 종료를 요청한다. 곧 꺼질 에디터가 맵을 읽을 필요는 없다.
+	if (IsEngineExitRequested())
+		return true;
+
+	const FString StartupMap = FProjectSettingsPanel::GetEditorStartupMap();
+	if (StartupMap.empty())
+		return true;
+
+	// 맵을 열지 못해도 에디터는 빈 레벨로 켜져야 설정을 고칠 수 있다.
+	std::error_code Error;
+	if (std::filesystem::is_regular_file(StartupMap, Error))
+		OpenSceneFromPath(StartupMap);
+	else
+		HTR_LOG(Warning, "Editor Startup Map not found: {}. Check Edit > Project Settings.", StartupMap);
 	return true;
 }
 
@@ -330,6 +350,9 @@ void UEditorEngine::InitPanels()
 	LevelEditorTab->SetStatusBarPanels(ContentDrawerPanel, OutputLogPanel);
 
 	SettingsPanel = LevelEditorTab->AddPanel<FSettingsPanel>();
+	ProjectSettingsPanel = LevelEditorTab->AddPanel<FProjectSettingsPanel>();
+	ProjectSettingsPanel->SetBrowseToFileCallback([this](const FString& Path) { if (ContentDrawerPanel) ContentDrawerPanel->BrowseToFile(Path); });
+	LevelEditorTab->OnOpenProjectSettings.Add([this]() { if (ProjectSettingsPanel) ProjectSettingsPanel->Focus(); });
 	SequencerPanel = LevelEditorTab->AddPanel<FSequencerPanel>();
 	OutputLogPanel->SetEditorSettings(&SettingsPanel->GetMutableSettings());
 	OutputLogPanel->LoadLogFont();
@@ -1370,6 +1393,7 @@ void UEditorEngine::PreExit()
 	WorldSettingsPanel = nullptr;
 	EditorControlsPanel = nullptr;
 	SettingsPanel = nullptr;
+	ProjectSettingsPanel = nullptr;
 	SequencerPanel = nullptr;
 	ViewportsPanel = nullptr;
 	ContentDrawerPanel = nullptr;

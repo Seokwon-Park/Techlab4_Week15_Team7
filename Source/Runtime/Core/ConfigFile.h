@@ -20,6 +20,10 @@ public:
 	// 1/0, true/false를 받는다.
 	bool GetBool(const FString& Section, const FString& Key, bool Default) const;
 
+	// INI 파일에서 값 하나만 고쳐 쓴다. 주석, 빈 줄, 다른 값은 그대로 둔다.
+	// 키나 섹션, 파일이 없으면 새로 만든다. 파일을 쓰지 못하면 false.
+	static bool SaveValue(const FString& Path, const FString& Section, const FString& Key, const FString& Value);
+
 private:
 	const FString* Find(const FString& Section, const FString& Key) const;
 
