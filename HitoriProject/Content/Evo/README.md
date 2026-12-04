@@ -106,3 +106,27 @@ Evo.SetAlwaysOn("Boss_06", "Light")      -- 액터 이름, 기능 Id
 - 도형 크기·종류는 `Hero.Shapes` 표에서 바꾼다. 기본 도형 메시: `Cube`, `Sphere`, `Cylinder`, `Cone`, `Capsule`(새로 추가, 폭 1·높이 2).
 - 2D(3D 기능 전)에서는 도형 방향을 화면 축에 고정한다 (`GetTopDownYaw()`). 캐릭터가 돌아도 위에서 본 도형은 돌지 않는다.
 - 캐릭터 캡슐이 게임에서 숨김(`bHiddenInGame`)이면 이 엔진은 그 아래 메시까지 안 그린다. 그래서 도형을 입힐 때 캡슐 숨김을 푼다 (`comp.HiddenInGame`).
+
+## 아군 영웅 메시·믹사모 애니 (`jrpg_evo_hero.lua` `Hero.Meshes`, `jrpg_evo_animset.lua`, EVO-04)
+- 메시: `Content/FBX/Hero_<직업>/Hero_<직업>.fbx.bin` 6종 (Barbarian, WarriorTanker, Archer, Mage, Cleric, Paladin). 모두 믹사모 리그라 공용 스켈레톤 `FBX/Hero_Archer/Hero_Archer.skeleton` 하나를 쓴다.
+- 애니: `Content/FBX/Anim_<이름>/Anim_<이름>.anim.bin` 50개 (믹사모 Pro Longbow 팩 39 + 추가 11, 애니만 임포트). 스켈레톤 이동 리타깃: `mixamorig:Hips` = `AnimationScaled`, 나머지 = `Skeleton` → 키가 다른 메시도 같은 애니를 쓴다.
+- 4단계(스태틱 메시)부터 전투 슬롯·필드 플레이어의 스켈레탈이 파티원 직업 메시로 바뀌고, 애니 그래프가 믹사모 세트로 다시 만들어진다. 직업 메시는 직업 색을 칠하지 않고 텍스처 색 그대로 쓴다.
+- 믹사모 메시는 +X를 보고 cm 단위: 컴포넌트 Yaw 0, 크기 0.01 (UAL 마네킹은 Yaw 180). 마법사 FBX만 1/100 크기라 `MeshScale = 100`.
+- 임포트 때 빠진 텍스처는 `Hero.Meshes[].Textures`가 채운다 (바바리안 색·노멀, 마법사 머리카락 색·몸 노멀).
+- 추가 애니 9개(`Anim_BarbarianAttack/TankerAttack/BowAttack/MageCastShoot/MageCastLoop/PushButton/PickUp/CrouchIdle/Victory`)로 임시 칸을 채웠다. 직업별 공격은 `AnimSet.HeroOverrides` (바바리안·탱커·활·마법사·사제(`Anim_ClericAttack`), 성기사 = TankerAttack, 탱커 도발 = `Anim_TankerTaunt`(Support 칸)).
+- 애니는 인플레이스로 임포트했다 (목록 넷째 칸 `inplace`: Hips 수평 이동의 처음→끝 직선 이동을 뺌, 높이·회전·흔들림은 유지). 루트 모션이 액터를 움직이지 않으므로 메시가 액터 자리에 남는다.
+- 성직자·성기사·탱커 리그는 Hips 바인드 스케일이 100(자식 0.01)이다. 엔진은 리타깃 모드가 Animation이 아닌 본의 스케일을 메시 바인드 기준으로 맞춘다 (`UAnimSequence::RetargetScale`). 이게 없으면 애니가 돌 때 메시가 1/100로 줄어 사라진다.
+- 다시 임포트: 에디터 명령줄 `HitoriEditor.exe "<프로젝트>\Hitori.hproject" -ImportFbx=<목록.txt>` (한 줄 `skeletal|FBX 경로|스켈레톤 경로|inplace`, 결과는 `<목록.txt>.log`). 애니는 스켈레톤 경로를 위 공용 스켈레톤으로.
+
+## 전투·진화·무기 리본 파티클 (`jrpg_evo_vfx.lua`, EVO-04)
+- 에셋 위치 (`Content/Evo/Effects/`):
+  - `FireMagic/PS_FireMagic.particle` — 불속성 마법 공격 (화염 플룸 + 폭발 스파크 스트릭 + 불씨 + 연기 + 순간 점광원)
+  - `Parry/PS_Parry.particle` — 타격 쳐내기 (캐릭터 정면 청백 물결 파동 링 + 방사 에너지 파편)
+  - `Dodge/PS_Dodge.particle` — 회피 (캐릭터 하얀색 실루엣 잔상 + 회피 리본 + 바람결)
+  - `Evolution/PS_Evolution.particle` — 진화 연출 (레벨업 스타일 황금 빛기둥 + 빛고리 + 상승 별빛)
+  - `WeaponRibbon/PS_Ribbon_<Class>.particle` — 직업 6종 고유색 검기/화살 리본 (`Barbarian`, `Tank`, `Archer`, `Mage`, `Priest`, `Paladin`)
+- Lua 한 줄 연결 (`local VFX = require("jrpg_evo_vfx")`):
+  - `VFX.PlayFireMagic(targetActor)` / `VFX.PlayParry(defenderActor)` / `VFX.PlayDodge(actor)` / `VFX.PlayEvolution(actor)`
+  - `VFX.PlayWeaponSlash(actor, heroId)` / `VFX.PlayArrowTrail(actor, "jonggon")` / `VFX.StartWeaponTrail(actor, heroId)` + `VFX.StopWeaponTrail(actor)`
+  - 진화 8단계(`Particle`) 전에는 자동 숨김되며, 테스트 시 `{ force = true }`로 강제 재생 가능.
+- 전용 테스트 씬: `Scenes/Test_B_Particles.scene` (PIE 실행 후 키 `1~0`, `Space`, `R`).

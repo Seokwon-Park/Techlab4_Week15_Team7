@@ -1,0 +1,320 @@
+-- ============================================================================
+-- jrpg_evo_vfx.lua — 전투·진화·무기 리본 파티클 통합 헬퍼 (담당: B, EVO-04)
+-- ============================================================================
+-- 씬에 파티클 액터를 미리 배치하지 않아도, 어떤 액터나 위치에서든 한 줄로 재생할 수 있다.
+-- 모든 에셋은 Content/Evo/Effects/<이름>/ 규칙을 따르며, 진화 8단계(Particle) 전에는
+-- Evo.HasFor(actor, "Particle") 검사로 자동 숨김된다 (보스 8 예외는 통과).
+--
+-- [주요 API]
+--   VFX.PlayFireMagic(actorOrPos, opts)       불속성 마법 공격 폭발
+--   VFX.PlayParry(defenderActor, opts)        캐릭터 정면(로컬 +X) 물결 파동 쳐내기
+--   VFX.PlayDodge(actor, opts)                캐릭터 하얀 잔상 + 회피 리본
+--   VFX.PlayHeal(actor, opts)                 신성한 힐/축복 연출 (순백 + 밝은 노란색 + 성광 십자 + 치유 안개)
+--   VFX.PlayTaunt(caster, targetOrList, opts) 도발 (시전자 주변 붉은 기운 + 상대 머리 위 빠직 분노 마크)
+--   VFX.PlayEvolution(actorOrPos, opts)       레벨업 느낌 진화 연출
+--   VFX.StartWeaponTrail(actor, heroId, opts) 무기/화살 액터에 직업 고유색 리본 켜기
+--   VFX.StopWeaponTrail(actor)                리본 스폰 중단 (꼬리는 자연 소멸)
+--   VFX.PlayWeaponSlash(actor, heroId, opts)  캐릭터 앞에서 호를 그리는 검기/마법 리본 1회 재생
+--   VFX.PlayArrowTrail(fromPos, toPos, heroId, duration)  화살 직선 궤적 리본 1회 재생
+--   VFX.Play(key, actorOrPos, opts)           VFX.Templates 키로 범용 재생
+-- ============================================================================
+
+local Evo = require("jrpg_evolution")
+
+local VFX = {}
+
+-- Content 기준 .particle 에셋 경로 표
+VFX.Templates = {
+    FireMagic = "Evo/Effects/FireMagic/PS_FireMagic.particle",
+    Parry     = "Evo/Effects/Parry/PS_Parry.particle",
+    Dodge      = "Evo/Effects/Dodge/PS_Dodge.particle",
+    Heal       = "Evo/Effects/Heal/PS_Heal.particle",
+    TauntAura  = "Evo/Effects/Taunt/PS_TauntAura.particle",
+    TauntAnger = "Evo/Effects/Taunt/PS_TauntAnger.particle",
+    Evolution  = "Evo/Effects/Evolution/PS_Evolution.particle",
+
+    -- 직업 ID(jrpg_data_party.lua / UI.CLASS_COLORS) 및 영문 직업명 둘 다 지원
+    Ribbon_junwon    = "Evo/Effects/WeaponRibbon/PS_Ribbon_Barbarian.particle",
+    Ribbon_seongmin  = "Evo/Effects/WeaponRibbon/PS_Ribbon_Tank.particle",
+    Ribbon_jonggon   = "Evo/Effects/WeaponRibbon/PS_Ribbon_Archer.particle",
+    Ribbon_seokwon   = "Evo/Effects/WeaponRibbon/PS_Ribbon_Mage.particle",
+    Ribbon_seunghyun = "Evo/Effects/WeaponRibbon/PS_Ribbon_Priest.particle",
+    Ribbon_jeonghwan = "Evo/Effects/WeaponRibbon/PS_Ribbon_Paladin.particle",
+
+    Ribbon_Barbarian = "Evo/Effects/WeaponRibbon/PS_Ribbon_Barbarian.particle",
+    Ribbon_Tank      = "Evo/Effects/WeaponRibbon/PS_Ribbon_Tank.particle",
+    Ribbon_Archer    = "Evo/Effects/WeaponRibbon/PS_Ribbon_Archer.particle",
+    Ribbon_Mage      = "Evo/Effects/WeaponRibbon/PS_Ribbon_Mage.particle",
+    Ribbon_Priest    = "Evo/Effects/WeaponRibbon/PS_Ribbon_Priest.particle",
+    Ribbon_Paladin   = "Evo/Effects/WeaponRibbon/PS_Ribbon_Paladin.particle",
+}
+
+-- 진화 8단계(Particle) 여부 검사. opts.force = true면 테스트 씬 등에서 단계 무관하게 재생
+local function IsAllowed(actor, opts)
+    if opts and opts.force then return true end
+    if actor and actor.IsValid and actor:IsValid() then
+        return Evo.HasFor(actor, "Particle")
+    end
+    return Evo.Has("Particle")
+end
+
+-- 캐릭터 로컬 X(전방), Y(오른쪽), Z(위) 오프셋을 액터 로컬 좌표로 변환해 컴포넌트 부착
+local function EnsureComp(actor, compName, templatePath)
+    local comp = actor:AddParticleSystemComponent(compName, templatePath, false)
+    if comp.ParticleTemplate ~= templatePath then
+        comp.ParticleTemplate = templatePath
+    end
+    return comp
+end
+
+-- 범용 원샷 재생: actor에 지정 이름의 파티클 컴포넌트를 붙이고 즉시 1회 재생
+function VFX.Play(key, actor, opts)
+    if not (actor and actor.IsValid and actor:IsValid()) then return nil end
+    local path = VFX.Templates[key] or key
+    if not path then return nil end
+
+    local compName = (opts and opts.compName) or ("EvoVFX_" .. tostring(key))
+    local comp = EnsureComp(actor, compName, path)
+    local ox = (opts and opts.forward) or 0
+    local oy = (opts and opts.right) or 0
+    local oz = (opts and opts.height) or 0
+    comp.Location = FVector(ox, oy, oz)
+
+    if opts and opts.scale then
+        local s = opts.scale
+        actor:SetComponentRelativeScale(compName, FVector(s, s, s))
+    end
+
+    local allowed = IsAllowed(actor, opts)
+    comp.Visible = allowed
+    if allowed then
+        comp:ActivateParticle(true)
+    end
+    return comp
+end
+
+-- 1) 불속성 마법 공격 (대상 중심 높이 1.1m)
+function VFX.PlayFireMagic(targetActor, opts)
+    local o = {
+        compName = "EvoVFX_FireMagic",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.1,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("FireMagic", targetActor, o)
+end
+
+-- 2) 타격 쳐내기(패리): 캐릭터 정면(로컬 +X 0.95m, 높이 1.15m)에 물결 파동
+function VFX.PlayParry(defenderActor, opts)
+    local o = {
+        compName = "EvoVFX_Parry",
+        forward  = (opts and opts.forward) or 0.95,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.15,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("Parry", defenderActor, o)
+end
+
+-- 3) 회피: 캐릭터 중심에 하얀색 잔상 + 회피 리본 (캐릭터가 움직이면서 호출하면 잔상이 자연스럽게 남음)
+function VFX.PlayDodge(actor, opts)
+    local o = {
+        compName = "EvoVFX_Dodge",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("Dodge", actor, o)
+end
+
+-- 4) 힐/성광 연출: 순백 + 밝은 노란색 + 신성 십자 + 은은한 치유 안개
+function VFX.PlayHeal(actor, opts)
+    local o = {
+        compName = "EvoVFX_Heal",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("Heal", actor, o)
+end
+
+-- 5) 도발: 시전자 주변 붉은 기운 + 상대(단일 액터 또는 액터 배열) 머리 위 "빠직!" 분노 마크
+function VFX.PlayTauntAura(casterActor, opts)
+    local o = {
+        compName = "EvoVFX_TauntAura",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("TauntAura", casterActor, o)
+end
+
+function VFX.PlayTauntAnger(targetActor, opts)
+    local o = {
+        compName = "EvoVFX_TauntAnger",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 2.05,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("TauntAnger", targetActor, o)
+end
+
+function VFX.PlayTaunt(casterActor, targetOrList, opts)
+    VFX.PlayTauntAura(casterActor, opts)
+    if not targetOrList then return end
+    local delay = (opts and opts.delay) or 0.16
+    local targets = {}
+    if type(targetOrList) == "table" and not targetOrList.IsValid then
+        for _, a in ipairs(targetOrList) do table.insert(targets, a) end
+    else
+        table.insert(targets, targetOrList)
+    end
+    StartCoroutine(function()
+        if delay > 0 then wait(delay) end
+        for _, t in ipairs(targets) do
+            if t and t.IsValid and t:IsValid() then
+                VFX.PlayTauntAnger(t, opts)
+            end
+        end
+    end)
+end
+
+-- 6) 진화 연출: 레벨업 느낌의 빛기둥 + 빛고리 + 별빛 입자
+function VFX.PlayEvolution(actor, opts)
+    local o = {
+        compName = "EvoVFX_Evolution",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("Evolution", actor, o)
+end
+
+-- 직업 ID / 직업명으로 리본 템플릿 경로 찾기
+function VFX.GetRibbonTemplate(heroId)
+    if not heroId then return VFX.Templates.Ribbon_Barbarian end
+    return VFX.Templates["Ribbon_" .. tostring(heroId)] or VFX.Templates.Ribbon_Barbarian
+end
+
+-- 5a) 무기/화살 액터에 직접 리본 트레일 켜기/끄기
+function VFX.StartWeaponTrail(actor, heroId, opts)
+    if not (actor and actor.IsValid and actor:IsValid()) then return nil end
+    local path = VFX.GetRibbonTemplate(heroId)
+    local compName = (opts and opts.compName) or "EvoVFX_WeaponRibbon"
+    local comp = EnsureComp(actor, compName, path)
+    comp.Location = FVector(
+        (opts and opts.forward) or 0.0,
+        (opts and opts.right) or 0.0,
+        (opts and opts.height) or 0.0
+    )
+    local allowed = IsAllowed(actor, opts)
+    comp.Visible = allowed
+    if allowed then
+        comp:ActivateParticle(true)
+    end
+    return comp
+end
+
+function VFX.StopWeaponTrail(actor, compName)
+    if not (actor and actor.IsValid and actor:IsValid()) then return end
+    local comp = actor:GetComponent(compName or "EvoVFX_WeaponRibbon")
+    if comp and comp:IsValid() then
+        comp:DeactivateParticle()
+    end
+end
+
+-- 5b) 캐릭터 앞에서 검기/마법 호를 그리는 리본 잔상 1회 재생 (코루틴)
+--   opts: { radius=1.55, height=1.25, duration=0.28, startDeg=-105, endDeg=105, tilt=0.35, force=bool }
+function VFX.PlayWeaponSlash(actor, heroId, opts)
+    if not (actor and actor.IsValid and actor:IsValid()) then return end
+    if not IsAllowed(actor, opts) then return end
+    local compName = (opts and opts.compName) or "EvoVFX_WeaponRibbon"
+    local comp = VFX.StartWeaponTrail(actor, heroId, { compName = compName, force = opts and opts.force })
+    if not comp then return end
+
+    local radius   = (opts and opts.radius)   or 0.85
+    local height   = (opts and opts.height)   or 1.20
+    local duration = (opts and opts.duration) or 0.26
+    local startRad = math.rad((opts and opts.startDeg) or -110)
+    local endRad   = math.rad((opts and opts.endDeg)   or 110)
+    local tilt     = (opts and opts.tilt)     or 0.24
+
+    -- 시작점으로 먼저 옮긴 뒤 리셋·활성화해야 이전 위치에서 선이 긋지 않는다
+    local x0 = math.cos(startRad) * radius + 0.25
+    local y0 = math.sin(startRad) * radius
+    local z0 = height + math.sin(startRad) * tilt
+    comp.Location = FVector(x0, y0, z0)
+    comp:ResetParticles()
+    comp:ActivateParticle(true)
+
+    StartCoroutine(function()
+        local elapsed = 0
+        while elapsed < duration do
+            if not (actor:IsValid() and comp:IsValid()) then return end
+            local t = elapsed / duration
+            -- 빠른 스윙 감속 이징
+            local e = 1 - (1 - t) * (1 - t)
+            local a = startRad + (endRad - startRad) * e
+            local x = math.cos(a) * radius + 0.25
+            local y = math.sin(a) * radius
+            local z = height + math.sin(a) * tilt
+            comp.Location = FVector(x, y, z)
+            elapsed = elapsed + GetDeltaTime()
+            coroutine.yield()
+        end
+        if comp:IsValid() then
+            comp:DeactivateParticle()
+        end
+    end)
+end
+
+-- 5c) 화살/투사체 직선(약간 포물선) 리본 잔상 1회 재생 (코루틴)
+--   actor: 발사 주체(로컬 좌표 기준), opts: { distance=6.5, height=1.35, arc=0.35, duration=0.24, force=bool }
+function VFX.PlayArrowTrail(actor, heroId, opts)
+    if not (actor and actor.IsValid and actor:IsValid()) then return end
+    if not IsAllowed(actor, opts) then return end
+    local compName = (opts and opts.compName) or "EvoVFX_ArrowRibbon"
+    local comp = VFX.StartWeaponTrail(actor, heroId or "jonggon", { compName = compName, force = opts and opts.force })
+    if not comp then return end
+
+    local startX   = (opts and opts.startX)   or 0.6
+    local dist     = (opts and opts.distance) or 6.5
+    local height   = (opts and opts.height)   or 1.35
+    local arc      = (opts and opts.arc)      or 0.35
+    local duration = (opts and opts.duration) or 0.24
+
+    comp.Location = FVector(startX, 0, height)
+    comp:ResetParticles()
+    comp:ActivateParticle(true)
+
+    StartCoroutine(function()
+        local elapsed = 0
+        while elapsed < duration do
+            if not (actor:IsValid() and comp:IsValid()) then return end
+            local t = elapsed / duration
+            local x = startX + dist * t
+            local z = height + math.sin(t * math.pi) * arc
+            comp.Location = FVector(x, 0, z)
+            elapsed = elapsed + GetDeltaTime()
+            coroutine.yield()
+        end
+        if comp:IsValid() then
+            comp:DeactivateParticle()
+        end
+    end)
+end
+
+return VFX

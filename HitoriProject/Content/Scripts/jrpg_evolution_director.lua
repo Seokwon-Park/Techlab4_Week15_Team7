@@ -16,6 +16,7 @@ local Shadow = require("jrpg_evo_shadow")
 local Particle = require("jrpg_evo_particle")
 local Terrain = require("jrpg_evo_terrain")
 local Hero = require("jrpg_evo_hero")
+local BattleVFX = require("jrpg_evo_battlevfx")
 
 local Keys = { "PageUp", "PageDown", "Home", "End" }
 local Prev = {}
@@ -44,6 +45,7 @@ end
 function Tick(dt)
     Particle.Tick(dt)
     Hero.Tick(dt)        -- 자리의 파티원이 바뀌면 도형·색을 다시 입힌다
+    BattleVFX.Tick(dt)   -- 전투 이벤트 → 파티클 (리본·마법·힐·쳐내기·회피, EVO-04)
     if Pressed("PageUp") then Evo.Advance() end
     if Pressed("PageDown") then Evo.SetStage(Evo.GetStage() - 1) end
     if Pressed("Home") then Evo.SetStage(0) end
