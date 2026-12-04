@@ -1,0 +1,68 @@
+# Combat & Class Design
+
+> Purpose: Confirmed rules for party roster, turn order, shared AP, battle clock, dodge grid, class skills, enemies, HP/KO, and scoring (Sections 5, 6, 7, 10). | Parent: [design/README](README.md)
+
+## 1. Party Roster, Join Timing & Swap Rules
+
+6 heroes total; 3 active in battle, remaining joined heroes in reserve.
+
+| Class | Character | Role | HP | ATK | SPD | Range | Join Timing |
+|---|---|---|---|---|---|---|---|
+| Barbarian | `고준원` | Physical DPS | 145 | 25 | 11 | Melee | Start (Active) |
+| Dodge Tank | `황성민` | Tank | 185 | 19 | 10 | Melee | Start (Active) |
+| Archer | `김종곤` | Ranged DPS | 110 | 22 | 15 | Ranged | Start (Active) |
+| Mage | `박석원` | Magic DPS | 105 | 22 | 12 | Ranged | Start (Reserve) |
+| Priest | `백승현 코치님` | Support | 125 | 16 | 13 | Ranged | After Stage 3 Boss |
+| Paladin | `임정환 코치님` | Support | 115 | 18 | 11 | Melee | After Stage 5 Boss |
+
+- **Voluntary Swap (`5` / `Q`)**: Consumes current turn; incoming hero acts starting next round.
+- **KO Emergency Swap**: When an active hero falls, immediately pick a reserve hero without consuming a turn.
+- **Buff Persistence**: Personal buffs clear when swapped out; party-wide effects (`소프트 스킬`, enemy blind) persist.
+- **Field Swap**: `1/2/3` + `Q` changes active formation carried into the next battle.
+- **Defeat**: All active heroes KO with no reserve left. No fleeing.
+
+## 2. Turn Order, Actions & Shared AP
+
+- **Turn Order**: Each round sorts all living active allies (up to 3) + all enemies (1-3) by `SPD` descending; ties favor allies. Displayed in top-left turn bar (up to 6 slots).
+- **Actions**: `[1]` Attack (pick target -> ~1s timing bar -> `Space`), `[2]` Class Skill (consumes AP), `[3]` Priest 2nd Skill, `[5 / Q]` Swap. Melee moves to target and returns; ranged attacks in place.
+- **Shared Party AP**: Starts at **1** every battle (not carried across battles), max **5**. Attack `Perfect` gives `+1`, Parry gives `+1`. No per-hero MP, no Guard command, no items/potions.
+
+## 3. Battle Clock & Judgment Table
+
+- Battle clock runs in real time, **pauses during hitstop and timestop**, and ignores attack-bar slow-motion. No slow-motion during enemy attacks (timestop on defense success only). Minimum window `±24ms`.
+- **Spam Lockout**: Pressing dodge/parry outside the window locks defense input for `0.3s`.
+- **Same-Frame Priority**: Parry (`E`) overrides Dodge (`A/D/W/S`).
+- **Window Multipliers** (multiplicative): Tank dodge `x1.5`, Priest Soft Skill `x1.3`, Paladin Light blind `x1.2`.
+
+| Result | Input | Base Window | Outcome |
+|---|---|---|---|
+| Attack Perfect | `Space` | `±50ms` | Damage `x1.5`, `AP +1`, hitstop |
+| Attack Good | `Space` | `±120ms` | Damage `x1.2` |
+| Attack Miss | `Space` / none | Outside Good | Damage `x1.0` |
+| Dodge | `A/D/W/S` | `±150ms` + valid direction | Negate damage |
+| Parry | `E` | `±70ms` (any direction) | Negate damage, counter (`ATK x0.5`), `AP +1` |
+
+## 4. Five-Cell Dodge Grid
+
+5 cells around target in local axes (`1m` left/right, `1m` jump height, crouch half height; dodge move `0.15s`, return to center `0.2s` after each hit):
+- **Single-cell** (Center): any dodge or parry.
+- **Horizontal Slash** (Left/Center/Right): Jump/Crouch (`W/S`) or parry (`E`). In 2D stages (1-2), `W/S` is disabled so Stage 2 Boss horizontal slashes require parry.
+- **Vertical Slam** (Up/Center/Down): Left/Right (`A/D`) or parry (`E`).
+- **All-Cell** (all 5): Parry (`E`) only.
+- Attacked cells highlight in **red** at least `0.5s` before hit; multi-hit gap at least `0.35s`.
+
+## 5. Class Passives & Skills
+
+- **Barbarian**: Passive `벼랑 끝` (HP `<= 50%`: ATK/SPD `+20%`, HP `<= 25%`: `+40%`). Skill `광폭 연타` (AP 2): normal first hit, then up to 5 extra beats every `0.4s` (`±80ms`, `ATK x0.6` each); stops on first miss. Visual beat pre-Audio, sound beat post-Audio.
+- **Dodge Tank**: Passive `철벽` (high HP, dodge window `x1.5`). Skill `L을 가져가~` (AP 1): 2-round taunt forcing all enemies onto Tank.
+- **Archer**: Skill `정밀사격` (AP 2): hold `Space` to charge (`0s -> 100% ±120ms x2.0`, `0.5s -> 60% ±72ms x2.5`, `1.0s -> 35% ±42ms x3.5`, `1.5s -> 20% ±24ms x5.0`), release to start needle, press `Space` again; miss = `0` damage.
+- **Mage**: Skill `주문 캐스팅` (AP 3): 10 random `W/A/S/D` keys in `3.0s`; each correct key adds `ATK x0.4`; wrong key stalls time without advancing.
+- **Priest**: `[2]` `소프트 스킬` (AP 2): 2-round party judgment window `x1.3`. `[3]` `상점 제출하세요` (AP 3): heals all **living** allies for `40%` max HP (no revive).
+- **Paladin**: Skill `강화` (AP 2): 2-round buff on 1 ally stacking unlocked features: **3D** (attacks hit all enemies at `x0.6`), **Skeletal+Anim** (extra basic attack on same turn with re-judgment), **Light** (blinds all enemies 2 rounds -> party defense window `x1.2`), **Particles** (buffed ally damage `x1.3`).
+
+## 6. Damage, HP Persistence, Enemies & Score
+
+- **Damage**: `ATK * JudgmentMult * BuffMult` (no defense stat). Parry counter = `ATK * 0.5` (each active hero counters on party-wide parry). Show floating damage numbers.
+- **HP Persistence**: Carries across battles; KO'd allies revive at `1 HP` after battle; Boss defeat (evolution) or Vending Machine fully heals all 6 heroes.
+- **Enemy Baselines** (+10% per stage): Mobs `HP 130-300`, `DMG 14-30`, `SPD 8-14`; Bosses `HP 450-800`, `DMG 30-45`, `SPD 10-14`; Final Boss `HP 1000-1300`, `DMG 40-55`, `SPD 12`. 9 mob types + 9 bosses + 1 final boss = 19 enemy definitions.
+- **Score & Rank**: `Parry * 3 + Dodge * 1 - floor(DamageTaken / 10)` -> S/A/B/C rank (clear time shown separately). Retry reverts battle score to checkpoint but does not revert elapsed time.
