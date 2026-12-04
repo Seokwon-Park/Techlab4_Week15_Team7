@@ -16,6 +16,11 @@ local JUDGE_CONFIG = {
     dodgeHalfMs          = 150.0,
     parryHalfMs          = 70.0,
     inputLockMs          = 300.0,
+    -- 전투 시계를 멈추는 시간. jrpg_fx.lua의 히트스톱 길이와 같아야 한다 (한쪽을 바꾸면 같이 바꾼다)
+    dodgeTimestopMs      = 140.0,
+    parryTimestopMs      = 220.0,
+    perfectHitstopMs     = 120.0,
+    goodHitstopMs        = 60.0,
     softSkillMult        = 1.3,
     blindMult            = 1.2,
     skillPerfectGrantsAp = false,  -- AGENTS.md 5장 미결정(제안: false)

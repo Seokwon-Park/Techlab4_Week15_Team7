@@ -32,16 +32,37 @@
 
 ### 1.4 `jrpg_ui.lua` (소유: D)
 - `UI.W`: 생성된 위젯 테이블 (`Boot`, `Title`, `Dialogue`, `FieldHUD`, `Battle`, `Help`, `Credits`, `Result`, `GameOver`, `Pause`, `Notice`)
-- `UI.InitWidgets()` / `UI.DestroyWidgets()` / `UI.ShowOnlyScreen(widget, zOrder)`
+- `UI.CreateWidgets()` / `UI.DestroyWidgets()` / `UI.ShowOnlyScreen(widget, zOrder)`
 - `UI.SetChildText` / `UI.SetChildVisible` / `UI.SetChildSlider` / `UI.BindButton`
-- `UI.OnBattleEvent(eventName, payload)` — 아래 3장 판정 이벤트 수신 (회피 격자 경고, 판정 팝업, 피해 숫자, 공용 AP 갱신)
 
-### 1.5 `jrpg_evolution.lua` (소유: B)
-- `Evo.GetStage()` → 현재 진화 단계 (`0..9`)
-- `Evo.HasFeature(key)` → `"texture" | "3d" | "audio" | "static_mesh" | "anim" | "light" | "shadow" | "particle" | "terrain"`
-- `Evo.ApplyStage(stage)` / `Evo.ApplyBossException(actor, key)`
-- `Evo.PlayUnlockSequence(stage, onComplete)`
-- `Evo.PlayActionVisual(actor, actionType, params)` — 1~5단계는 트윈, 6단계~는 애님 그래프 재생
+### 1.5 `jrpg_present.lua` (소유: D)
+- 연출과 효과음의 창구다. 함수 목록은 파일 맨 위 주석에 있다
+- 전투에서는 `jrpg_battle_present.lua`(소유: A)만 부른다. 3장의 이벤트를 받아 다음처럼 잇는다
+
+| 전투에서 일어난 일 | 부르는 함수 |
+|---|---|
+| `Battle.Started` | `Present.OnBattleStart` |
+| `Battle.TurnStarted` | `Present.OnTurnOrderChanged` |
+| 타이밍 바가 열림 | `Present.OnAttackTimingStart` |
+| `Battle.AttackJudge` | `Present.OnAttackTimingEnd`와 판정 팝업. MISS면 `Present.OnAttackJudge` |
+| 공격이 실제로 맞음 (PERFECT, GOOD) | `Present.OnAttackJudge` |
+| 적 타격 예고 | `Present.OnEnemyAttackWarning`. 앞 타격의 시각이 지난 뒤에 다음 타격으로 바꾼다 |
+| `Battle.DefenseJudge` | `Present.OnDefenseJudge` |
+| `Battle.DamageApplied` | `Present.OnDamage` (피해 숫자는 여기서만 띄운다) |
+| 광폭 연타의 박자 | `Present.OnRhythmBeat`, `Present.OnRhythmEnd` |
+| 정밀사격, 주문 캐스팅 | `UI.RefreshArcherCharge`, `UI.RefreshMageSequence` |
+| 전투 화면을 떠남 | `Present.OnBattleEnd` |
+
+- `Present.OnFieldEnter`, `Present.OnEnding`, `Present.Tick`은 `jrpg_main`이 부른다. `Present.OnHeroJoined`는 아직 부르는 곳이 없다
+- `jrpg_fx.lua`의 히트스톱 길이를 바꾸면 `JUDGE_CONFIG`의 `dodgeTimestopMs`, `parryTimestopMs`, `perfectHitstopMs`, `goodHitstopMs`도 같이 바꾼다. 다르면 화면과 판정 시각이 어긋난다
+
+### 1.6 `jrpg_evolution.lua` (소유: B)
+- `Evo.GetStage()` → 현재 진화 단계 (`0..9`), `Evo.SetStage(n)`, `Evo.Advance()`, `Evo.OnChanged(fn)`
+- `Evo.Has(feature)` → `"Texture" | "3D" | "Audio" | "StaticMesh" | "Animation" | "Light" | "Shadow" | "Particle" | "Terrain"`
+- 전투와 파티 코드는 `S.GetEvoStage()`, `S.HasEvoFeature(key)`로 묻는다. `key`는 적 데이터의 소문자 이름(`"3d"`, `"anim"` 등)이고, `jrpg_main`이 B의 이름으로 바꿔 잇는다
+- 새 게임을 시작하면 `jrpg_main`이 단계를 0으로 되돌린다
+- 보스를 이겼을 때 단계를 올리는 코드는 아직 없다 (`Battle.Ended`의 `unlockEvo` 참고)
+- 적의 `bossException`은 전투 규칙에만 쓴다. `Evo.SetAlwaysOn`에는 아직 잇지 않았다
 
 ---
 

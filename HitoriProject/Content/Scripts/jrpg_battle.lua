@@ -7,6 +7,7 @@ local PartyData   = require("jrpg_data_party")
 local EnemyData   = require("jrpg_data_enemy")
 local BattleClock = require("jrpg_battle_clock")
 local Judge       = require("jrpg_battle_judge")
+local View        = require("jrpg_battle_present")
 
 local M = {}
 
@@ -51,6 +52,13 @@ local function SafePlayVFX(actor, pos, scale)
     Util.SafePlayVFX(actor, pos, scale)
 end
 
+-- 시간 배율이 적용되지 않은 실제 시간 (히트스톱·슬로모 중에도 입력 판정은 그대로 흐른다)
+local function RealDt(dt)
+    local ok, rdt = pcall(function() return GetDeltaTime() end)
+    if ok and type(rdt) == "number" and rdt > 0 then return math.min(rdt, 0.05) end
+    return dt
+end
+
 local function HasTelegraph(hit, key)
     if not hit or not hit.telegraph then return false end
     for _, t in ipairs(hit.telegraph) do
@@ -92,6 +100,8 @@ function M.Unsubscribe(fn)
 end
 
 local function Emit(eventName, payload)
+    local okView, viewErr = pcall(View.OnEvent, eventName, payload, Battle)
+    if not okView then print("[JRPG] 연출 실패: " .. eventName .. " / " .. tostring(viewErr)) end
     for _, fn in ipairs(Listeners) do
         local ok, err = pcall(fn, eventName, payload)
         if not ok then print("[JRPG] 이벤트 처리 실패: " .. eventName .. " / " .. tostring(err)) end
@@ -633,187 +643,42 @@ local function PositionBattleTurnMarker(isEnemyTurn, hideMarker)
 end
 
 -- ============================================================================
--- UI 갱신 (현재 main 위젯 + D의 Phase 2 위젯 동시 호환)
+-- UI 갱신
 -- ============================================================================
-local function SetProgressBarSafe(widget, childName, ratio)
-    if not widget or not widget:IsValid() then return end
-    local r = math.max(0.0, math.min(1.0, ratio or 0.0))
-    local child = widget:Find(childName)
-    if not child then return end
-    local ok = pcall(function() child:SetPercent(r) end)
-    if not ok then
-        pcall(function() child:SetValue(r) end)
-    end
-end
-
-local function SetDodgeGridVisual(cellsSet, visible)
-    SetChildVisible(W.Battle, "DodgeGridPanel", visible)
-    if not visible then return end
-    local names = { UP = "DodgeCell_UP", DOWN = "DodgeCell_DOWN", LEFT = "DodgeCell_LEFT", CENTER = "DodgeCell_CENTER", RIGHT = "DodgeCell_RIGHT" }
-    for key, wName in pairs(names) do
-        SetChildVisible(W.Battle, wName, cellsSet and cellsSet[key] == true)
-    end
-end
-
 local function RefreshBattleUI()
     local isEnemyTurn = (Battle.subState == "PRE_ENEMY" or Battle.subState == "ENEMY_REALTIME"
         or Battle.subState == "ENEMY_CHARGE" or Battle.subState == "BOSS_PHASE2")
     SyncPrimaryEnemyAlias(isEnemyTurn)
 
-    local active = GetActiveHero()
-    UI.RefreshBattle(Battle, active, GetSortedTurnSlots())
+    -- UI.RefreshBattle은 프로토타입의 적 턴 상태 이름만 알아본다
+    local shown = setmetatable({ subState = isEnemyTurn and "ENEMY_ACTION" or Battle.subState }, { __index = Battle })
+    UI.RefreshBattle(shown, GetActiveHero(), GetSortedTurnSlots())
+    View.RefreshLists(Battle)
 
-    local isIntro = (Battle.subState == "INTRO")
-    local showCombatHud = not isIntro
-
-    -- 기획서 5.1 / AGENTS.md 4장: 방어 명령, 아이템(포션) 없음 -> 버튼 숨김
-    SetChildVisible(W.Battle, "BtnGuard", false)
-    SetChildVisible(W.Battle, "BtnPotion", false)
-
-    -- 1. 파티 공용 AP (기존 PartyApNum/Pip + D Phase 2 SharedApPanel 동시 갱신)
-    local ap = Battle.ap or 0
-    local maxAp = Battle.maxAp or AP_CFG.max or 5
-    SetChildVisible(W.Battle, "SharedApPanel", showCombatHud)
-    SetChildText(W.Battle, "SharedApNum", tostring(ap))
-    for p = 1, 5 do
-        SetChildVisible(W.Battle, "SharedApPip" .. p .. "_On", p <= ap)
+    -- 걸린 효과 전체 (UI.RefreshBattle은 강화 대상과 적 실명을 표시하지 않는다)
+    local buffs = {}
+    if (Battle.softSkillTurns or 0) > 0 then
+        table.insert(buffs, string.format("[소프트 스킬] 판정 창 ×1.3 (%d라운드)", Battle.softSkillTurns))
     end
-    for i = 1, 3 do
-        local m = Run.party[i]
-        local showAp = (m and m.hp > 0) and ap or 0
-        SetChildText(W.Battle, "PartyApNum" .. i, tostring(showAp))
-        SetChildText(W.Battle, "PartyMpText" .. i, string.format("AP %d/%d", ap, maxAp))
-        for p = 1, 5 do
-            SetChildVisible(W.Battle, string.format("PartyPip%d_%d_On", i, p), p <= showAp)
-        end
+    local tm = (Battle.tauntTurns or 0) > 0 and Run.party[Battle.tauntSlot or 0]
+    if tm and tm.hp > 0 then
+        table.insert(buffs, string.format("[도발] %s 집중 (%d라운드)", tm.name, Battle.tauntTurns))
     end
-
-    -- 2. 아군+적 혼합 속도순 턴 큐 (기존 1..4 + D Phase 2 1..6 동시 갱신)
-    local q = Battle.turnQueue or {}
-    local curIdx = Battle.turnCursor or 0
-    for qSlot = 1, 6 do
-        local entry = q[qSlot]
-        if entry then
-            local isAlive, isActed, labelName
-            if entry.side == "ALLY" then
-                local m = Run.party[entry.slot]
-                isAlive = m and m.hp > 0
-                isActed = m and m.acted
-                labelName = m and m.name or entry.name
-            else
-                local e = Battle.enemies and Battle.enemies[entry.enemyIdx]
-                isAlive = e and e.hp > 0
-                isActed = e and e.acted
-                labelName = e and e.name or entry.name
-            end
-            local isCurrent = (not isIntro) and (qSlot == curIdx) and isAlive
-            local sideTag = (entry.side == "ENEMY") and "[적] " or ""
-            local txt
-            if not isAlive then
-                txt = "✖ " .. sideTag .. labelName
-            elseif isCurrent then
-                txt = string.format("▶ %s%s (%d)", sideTag, labelName, entry.spd)
-            elseif isActed then
-                txt = "✔ " .. sideTag .. labelName
-            else
-                txt = string.format("%d. %s%s (%d)", qSlot, sideTag, labelName, entry.spd)
-            end
-            SetChildText(W.Battle, "TurnQueueTxt" .. qSlot, txt)
-            SetChildVisible(W.Battle, "TurnQueueActive" .. qSlot, isCurrent)
-            SetChildVisible(W.Battle, "TurnQueueBg" .. qSlot, true)
-        else
-            SetChildText(W.Battle, "TurnQueueTxt" .. qSlot, "")
-            SetChildVisible(W.Battle, "TurnQueueActive" .. qSlot, false)
-            SetChildVisible(W.Battle, "TurnQueueBg" .. qSlot, false)
-        end
+    local pm = Battle.paladinBuff and Run.party[Battle.paladinBuff.slot]
+    if pm and pm.hp > 0 then
+        table.insert(buffs, string.format("[강화] %s (%d라운드)", pm.name, Battle.paladinBuff.turns))
     end
-
-    -- 3. 다수 적 표시 (상단 대표 바 + D Phase 2 MultiEnemyPanel 1..3)
-    local enemies = Battle.enemies or {}
-    local selIdx = Battle.selectedEnemyIdx or 1
-    local primary = Battle.enemy
-    if primary then
-        local multiPrefix = (#enemies > 1) and string.format("[대상 %d/%d · ←/→ 전환] ", selIdx, #enemies) or ""
-        local phaseTag = (primary.isBoss and Battle.bossPhase == 2) and " · 광폭화" or ""
-        SetChildText(W.Battle, "EnemyName", multiPrefix .. primary.name .. phaseTag)
-        SetChildText(W.Battle, "EnemyHpText", string.format("HP  %d / %d", primary.hp, primary.maxHp))
-        SetChildSlider(W.Battle, "EnemyHpBar", primary.hp / math.max(1, primary.maxHp))
-        if #enemies > 1 then
-            local parts = {}
-            for i, e in ipairs(enemies) do
-                local mark = (e.hp <= 0) and "✖" or ((i == selIdx) and "▶" or " ")
-                table.insert(parts, string.format("%s[%d]%s(%d/%d)", mark, i, e.name, e.hp, e.maxHp))
-            end
-            SetChildText(W.Battle, "EnemyIntentText", table.concat(parts, "  |  "))
-        end
+    if (Battle.enemyBlindTurns or 0) > 0 then
+        table.insert(buffs, string.format("[적 실명] 회피·쳐내기 ×1.2 (%d라운드)", Battle.enemyBlindTurns))
     end
-
-    SetChildVisible(W.Battle, "MultiEnemyPanel", showCombatHud and (#enemies > 1))
-    for i = 1, 3 do
-        local e = enemies[i]
-        if e then
-            SetChildVisible(W.Battle, "EnemySlot" .. i, true)
-            SetChildVisible(W.Battle, "EnemySelected" .. i, (i == selIdx) and (e.hp > 0))
-            SetChildText(W.Battle, "EnemyName" .. i, (e.hp <= 0 and "✖ " or "") .. e.name)
-            SetChildText(W.Battle, "EnemyHpText" .. i, string.format("%d / %d", e.hp, e.maxHp))
-            SetProgressBarSafe(W.Battle, "EnemyHpBar" .. i, e.hp / math.max(1, e.maxHp))
-        else
-            SetChildVisible(W.Battle, "EnemySlot" .. i, false)
-        end
-    end
-
-    -- 4. 커맨드 메뉴 라벨 (AP 소모 표시 + 대상 안내)
-    if active then
-        local effAtk = GetHeroEffectiveAtk(active)
-        local effSpd = GetHeroEffectiveSpd(active)
-        SetChildText(W.Battle, "CommandTitle",
-            string.format("%s (%s) · 공용 AP %d/%d · ATK %d / SPD %d",
-                active.name, active.job, ap, maxAp, effAtk, effSpd))
-        local apCost1 = active.apCost or 2
-        SetChildText(W.Battle, "LblSkill",
-            string.format("[2]  %s  (AP %d)", active.skillName, apCost1))
-        if active.skill2Name then
-            local apCost2 = active.skill2ApCost or 3
-            SetChildVisible(W.Battle, "BtnSkill2", true)
-            SetChildText(W.Battle, "LblSkill2",
-                string.format("[3 / E]  %s  (AP %d)", active.skill2Name, apCost2))
-        else
-            SetChildVisible(W.Battle, "BtnSkill2", false)
-        end
-        SetChildText(W.Battle, "LblSwitch",
-            string.format("[5 / Q]  파티원 교체 (턴 소모 · 대기 %d인)", #Run.reserve))
-    end
-
-    -- 5. 성기사 강화 / 실명 버프 스트립 반영
-    if showCombatHud then
-        local extraBuffs = {}
-        if Battle.softSkillTurns and Battle.softSkillTurns > 0 then
-            table.insert(extraBuffs, string.format("✨ 소프트 스킬 (×1.3 · %dR)", Battle.softSkillTurns))
-        end
-        if Battle.tauntTurns and Battle.tauntTurns > 0 and Battle.tauntSlot then
-            local tm = Run.party[Battle.tauntSlot]
-            if tm and tm.hp > 0 then
-                table.insert(extraBuffs, string.format("🛡 %s 도발 (%dR)", tm.name, Battle.tauntTurns))
-            end
-        end
-        if Battle.paladinBuff and Battle.paladinBuff.turns > 0 then
-            local pm = Run.party[Battle.paladinBuff.slot]
-            if pm and pm.hp > 0 then
-                table.insert(extraBuffs, string.format("⚜ %s 강화 (%dR)", pm.name, Battle.paladinBuff.turns))
-            end
-        end
-        if Battle.enemyBlindTurns and Battle.enemyBlindTurns > 0 then
-            table.insert(extraBuffs, string.format("☀ 적 실명 (회피·쳐내기 ×1.2 · %dR)", Battle.enemyBlindTurns))
-        end
-        if #extraBuffs > 0 then
-            SetChildText(W.Battle, "BattleBuffText", table.concat(extraBuffs, "   |   "))
-            SetChildVisible(W.Battle, "BattleBuffText", true)
-        end
-    end
+    local showBuffs = Battle.subState ~= "INTRO" and #buffs > 0
+    if showBuffs then SetChildText(W.Battle, "BattleBuffText", table.concat(buffs, "   |   ")) end
+    SetChildVisible(W.Battle, "BattleBuffText", showBuffs)
 end
 
 local function RefreshQteUI()
     UI.RefreshQte(Battle, GetActiveHero())
+    View.MageSequence(Battle)
 end
 
 local function SetBattleBanner(txt, duration)
@@ -880,7 +745,7 @@ BeginPlayerChoice = function(showCutIn)
     SetChildVisible(W.Battle, "TimingPanel", false)
     SetChildVisible(W.Battle, "QtePanel", false)
     SetChildVisible(W.Battle, "SwapPanel", false)
-    SetDodgeGridVisual(nil, false)
+    UI.HideDodgeGrid()
     PositionBattleTurnMarker(false, false)
     local camPos, camTgt = GetBattleChoiceCam(Battle.activeSlot)
     AimCamera(Actors.BattleCamera, camPos, camTgt)
@@ -1199,18 +1064,6 @@ local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpel
     RefreshBattleUI()
 end
 
-local function PickNextQteKey()
-    local prevKey = Battle.qteCurrent and Battle.qteCurrent.key or ""
-    local choice = PartyData.QTE_KEY_POOL[math.random(1, #PartyData.QTE_KEY_POOL)]
-    local tries = 0
-    while choice.key == prevKey and tries < 6 do
-        choice = PartyData.QTE_KEY_POOL[math.random(1, #PartyData.QTE_KEY_POOL)]
-        tries = tries + 1
-    end
-    Battle.qteCurrent = choice
-    SetChildText(W.Battle, "QteKeyText", choice.label)
-end
-
 -- 기획서 5.1 / AGENTS.md 4장: 전투 중 부활 없음 — 살아있는 아군만 회복
 local function ExecutePartyHealSkill(active, mult, skillTitle)
     active.acted = true
@@ -1375,6 +1228,7 @@ function M.TriggerCommand(cmd)
                 active.name, targetEnemy and targetEnemy.name or "적", hasSoftSkill and " (소프트 스킬 완화!)" or ""))
         SetChildText(W.Battle, "TimingResult", "MISS x1.0  |  GOOD x1.2  |  ★ PERFECT x1.5 + AP +1 ★")
         SafePlaySound(SOUNDS.step, 0.4, 1.2)
+        View.AttackTimingStart()
 
     elseif cmd == "SKILL2" then
         if not active.skill2Name then return end
@@ -1471,10 +1325,8 @@ function M.TriggerCommand(cmd)
             S.InputLock = 0.14
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "TimingPanel", true)
-            SetChildVisible(W.Battle, "ChargeBar", true)
-            SetTimingZoneVisual(false)
             SetChildSlider(W.Battle, "TimingSlider", 0.02)
-            SetProgressBarSafe(W.Battle, "ChargeBar", 0.0)
+            View.SnipeCharge(1, 0.0, Battle.snipeTier.mult)
             SetChildText(W.Battle, "TimingPrompt",
                 string.format("🏹 [%s] 정밀사격 → %s! [SPACE]를 꾹 눌러 차징, 떼면 조준 시작!",
                     active.name, targetEnemy and targetEnemy.name or "적"))
@@ -1507,18 +1359,11 @@ function M.TriggerCommand(cmd)
             SetChildVisible(W.Battle, "QtePanel", true)
             SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", true)
             AimCamera(Actors.BattleCamera, FVector(-6.2, -37.5, 2.00), GetEnemyPos(targetEnemy) + FVector(0, 0, 1.35))
-            SetChildText(W.Battle, "QteKeyText", "[ " .. seq[1].label .. " ]")
+            Battle.qteHitMult = mCfg.perKeyMult or 0.40
             SetChildText(W.Battle, "QteTitle",
                 string.format("[주문 캐스팅] %s → %s! 3초 내 W/A/S/D 10개 순서 입력!",
                     active.name, targetEnemy and targetEnemy.name or "적"))
-            -- 순서 미리보기 문자열
-            local preview = {}
-            for i = 1, seqLen do
-                table.insert(preview, (i == 1) and ("▶" .. seq[i].label) or seq[i].label)
-            end
-            local seqStr = table.concat(preview, " ")
-            SetChildText(W.Battle, "QteSeqText", seqStr)
-            SetChildText(W.Battle, "QteFeedbackText", seqStr)
+            SetChildText(W.Battle, "QteFeedbackText", "")
             RefreshQteUI()
             RefreshBattleUI()
             SafePlaySound(SOUNDS.chime, 0.65, 1.25)
@@ -1541,6 +1386,7 @@ function M.TriggerCommand(cmd)
             SetChildText(W.Battle, "TimingResult", "첫 타 판정 후 0.4초 박자(±80ms)마다 최대 5회 추가 타격 (x0.6)!")
             RefreshBattleUI()
             SafePlaySound(SOUNDS.chime, 0.55, 1.25)
+            View.AttackTimingStart()
             return
         end
     end
@@ -1549,10 +1395,13 @@ end
 -- ============================================================================
 -- 아군 공격 타이밍 판정 (기본 공격 PERFECT 시 AP +1 / 광폭 연타 첫 타 연결)
 -- ============================================================================
-local function StartBerserkRhythm(firstHitDmg)
+local function StartBerserkRhythm(firstHitDmg, grade)
     local bCfg = SKILL_CFG.berserkCombo or {}
     Battle.subState = "BERSERK_RHYTHM"
     Battle.rhythmClock = BattleClock.New()
+    -- 첫 타의 히트스톱이 끝난 뒤부터 박자를 센다
+    Battle.rhythmClock:Pause((grade == "PERFECT" and JUDGE_CFG.perfectHitstopMs)
+        or (grade == "GOOD" and JUDGE_CFG.goodHitstopMs) or 0.0, "hitstop")
     Battle.rhythmBeatIdx = 1
     Battle.rhythmExtraHits = 0
     Battle.rhythmTotalDmg = firstHitDmg or 0
@@ -1561,7 +1410,7 @@ local function StartBerserkRhythm(firstHitDmg)
     local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
     local baseHalf = bCfg.beatHalfMs or 80.0
     Battle.rhythmHalfMs = BattleClock.ClampHalfWindowMs(baseHalf * (hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0))
-    Battle.rhythmLastTickBeat = 0
+    Battle.rhythmLastBeat = 0
     S.InputLock = 0.06
     SetChildVisible(W.Battle, "TimingPanel", true)
     SetTimingZoneVisual(hasSoftSkill)
@@ -1572,8 +1421,8 @@ local function StartBerserkRhythm(firstHitDmg)
 end
 
 -- 바늘은 바를 한 번만 지나간다 (기획서 5.3). 끝에 닿으면 true
-local function AdvanceTimingNeedle(dt)
-    Battle.timingPos = math.min(0.98, Battle.timingPos + Battle.timingSpeed * dt)
+local function AdvanceTimingNeedle(realDt)
+    Battle.timingPos = math.min(0.98, Battle.timingPos + Battle.timingSpeed * realDt)
     SetChildSlider(W.Battle, "TimingSlider", Battle.timingPos)
     return Battle.timingPos >= 0.98
 end
@@ -1630,8 +1479,12 @@ local function ConfirmTimingInput(timedOut)
         local dealt = ApplyHeroDamageWithBuffs(Battle.activeSlot, targetEnemy, baseDmg, "BERSERK_FIRST", false)
         SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoSkill", true)
         SafePlayVFX(Actors.BattleVFX_Enemy, GetEnemyPos(targetEnemy) + FVector(0, 0, 1.45), 1.7)
-        SafePlaySound(SOUNDS.heavy, 0.78, 1.1)
-        StartCameraShake(0.45)
+        if grade == "MISS" then
+            SafePlaySound(SOUNDS.hit, 0.7, 1.0)
+            StartCameraShake(0.35)
+        else
+            View.AttackImpact(Battle, grade, targetEnemy.idx)
+        end
         SetBattleBanner(string.format("🔥 광폭 연타 첫 타 %s (-%d)!", grade, dealt), 0.75)
         RefreshBattleUI()
 
@@ -1642,11 +1495,12 @@ local function ConfirmTimingInput(timedOut)
             CheckPostDamageFlow(false)
             return
         end
-        StartBerserkRhythm(dealt)
+        StartBerserkRhythm(dealt, grade)
         return
     end
 
     Run.totalTurns = Run.totalTurns + 1
+    Battle.pendingJudge = grade
     ExecutePlayerDamage(mult, label)
 end
 
@@ -1664,7 +1518,7 @@ local function ConfirmSnipeAim(timedOut)
     local offsetMs = math.abs(signedMs)
 
     SetChildVisible(W.Battle, "TimingPanel", false)
-    SetChildVisible(W.Battle, "ChargeBar", false)
+    View.SnipeEnd()
     Run.totalTurns = Run.totalTurns + 1
 
     if (not timedOut) and offsetMs <= allowedHalfMs then
@@ -1676,10 +1530,10 @@ local function ConfirmSnipeAim(timedOut)
             slotIdx = Battle.activeSlot, enemyIdx = Battle.selectedEnemyIdx, action = "SNIPE", grade = "PERFECT",
             mult = mult, apGain = 0, offsetMs = signedMs,
         })
+        Battle.pendingJudge = "PERFECT"
         ExecutePlayerDamage(mult, string.format("🎯 정밀사격 명중!! (x%.1f · 오차 %.0fms)", mult, offsetMs), effAtk, true)
     else
         active.acted = true
-        SafePlaySound(SOUNDS.step, 0.55, 0.7)
         Emit("Battle.AttackJudge", {
             slotIdx = Battle.activeSlot, enemyIdx = Battle.selectedEnemyIdx, action = "SNIPE", grade = "MISS",
             mult = 0.0, apGain = 0, offsetMs = (not timedOut) and signedMs or nil,
@@ -1692,6 +1546,18 @@ local function ConfirmSnipeAim(timedOut)
         Battle.subState = "POST_SUPPORT"
         Battle.stateTimer = 0.80
     end
+end
+
+-- 광폭 연타가 끝나는 모든 경우 (완주, 적 처치, 박자 이탈, 박자 놓침)
+local function EndBerserkCombo(log, banner, bannerSec)
+    GetActiveHero().acted = true
+    Run.totalTurns = Run.totalTurns + 1
+    SetChildVisible(W.Battle, "TimingPanel", false)
+    View.RhythmEnd()
+    Battle.log1 = log
+    SetBattleBanner(banner, bannerSec)
+    RefreshBattleUI()
+    CheckPostDamageFlow(false)
 end
 
 -- 6.2 광폭 연타 리듬 입력 판정
@@ -1719,14 +1585,10 @@ local function ConfirmBerserkBeatInput()
         RefreshBattleUI()
 
         if AreAllEnemiesDead() or (targetEnemy and targetEnemy.hp <= 0) or Battle.rhythmExtraHits >= Battle.rhythmMaxHits then
-            active.acted = true
-            Run.totalTurns = Run.totalTurns + 1
-            SetChildVisible(W.Battle, "TimingPanel", false)
-            SetChildVisible(W.Battle, "RhythmBeatFlash", false)
-            Battle.log1 = string.format("🔥 [%s] 광폭 연타 완료!! 추가 %d타 · 총 %d DMG!",
-                active.name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg)
-            SetBattleBanner(string.format("🔥 광폭 연타 완주! 총 %d DMG!", Battle.rhythmTotalDmg), 1.1)
-            CheckPostDamageFlow(false)
+            EndBerserkCombo(
+                string.format("🔥 [%s] 광폭 연타 완료!! 추가 %d타 · 총 %d DMG!",
+                    active.name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg),
+                string.format("🔥 광폭 연타 완주! 총 %d DMG!", Battle.rhythmTotalDmg), 1.1)
             return
         end
 
@@ -1737,16 +1599,11 @@ local function ConfirmBerserkBeatInput()
             string.format("누적 피해: %d  |  추가 타격: %d / %d", Battle.rhythmTotalDmg, Battle.rhythmExtraHits, Battle.rhythmMaxHits))
     else
         -- 박자 이탈 -> 즉시 종료
-        active.acted = true
-        Run.totalTurns = Run.totalTurns + 1
-        SetChildVisible(W.Battle, "TimingPanel", false)
-        SetChildVisible(W.Battle, "RhythmBeatFlash", false)
         SafePlaySound(SOUNDS.step, 0.5, 0.7)
-        Battle.log1 = string.format("🔥 [%s] 광폭 연타 종료 (추가 %d타 · 총 %d DMG, 박자 오차 %+dms)",
-            active.name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg, math.floor(offsetMs + 0.5))
-        SetBattleBanner(string.format("🔥 광폭 연타 종료 (추가 %d타 · %d DMG)", Battle.rhythmExtraHits, Battle.rhythmTotalDmg), 1.0)
-        RefreshBattleUI()
-        CheckPostDamageFlow(false)
+        EndBerserkCombo(
+            string.format("🔥 [%s] 광폭 연타 종료 (추가 %d타 · 총 %d DMG, 박자 오차 %+dms)",
+                active.name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg, math.floor(offsetMs + 0.5)),
+            string.format("🔥 광폭 연타 종료 (추가 %d타 · %d DMG)", Battle.rhythmExtraHits, Battle.rhythmTotalDmg), 1.0)
     end
 end
 
@@ -1810,9 +1667,6 @@ local function ApplyDefenseJudgeEvent(payload)
         if enemy then
             SafePlayVFX(Actors.BattleVFX_Enemy, GetEnemyPos(enemy) + FVector(0, 0, 1.4), 1.9)
         end
-        SafePlaySound(SOUNDS.heavy, 0.85, 1.35)
-        StartCameraShake(0.65)
-        StartHitStop(0.11, 0.08)
 
         Battle.rtResultText = string.format("★ PARRY!! 반격 -%d DMG · 공용 AP +%d (오차 %+dms) ★",
             counterDmg, apGain, math.floor((payload.offsetMs or 0) + 0.5))
@@ -1837,9 +1691,6 @@ local function ApplyDefenseJudgeEvent(payload)
                 SafePlayVFX(Actors.BattleVFX_Hero, SLOT_POSITIONS[slot] + FVector(0, 0, 1.2), 1.35)
             end
         end
-        SafePlaySound(SOUNDS.chime, 0.75, 1.5)
-        StartCameraShake(0.20)
-        StartHitStop(0.06, 0.15)
 
         Battle.rtResultText = string.format("✨ DODGE [%s]!! 0 DMG (오차 %+dms)",
             payload.dir or "?", math.floor((payload.offsetMs or 0) + 0.5))
@@ -1871,8 +1722,6 @@ local function ApplyDefenseJudgeEvent(payload)
                 })
             end
         end
-        SafePlaySound(isAoe and SOUNDS.heavy or SOUNDS.hit, 0.78, 0.85)
-        StartCameraShake(isAoe and 0.95 or 0.65)
         local targetName = isAoe and "파티 전원" or (primaryHero and primaryHero.name or "아군")
         Battle.rtResultText = string.format("💥 HIT!! %s -%d HP", targetName, totalDealt)
         SetBattleBanner(string.format("💥 피격! %s -%d HP", targetName, totalDealt), 0.85)
@@ -1886,7 +1735,6 @@ local function ApplyDefenseJudgeEvent(payload)
     end
 
     SetChildText(W.Battle, "TimingResult", Battle.rtResultText or "")
-    SetChildText(W.Battle, "JudgePopupText", payload.result or "")
     RefreshBattleUI()
 end
 
@@ -1951,6 +1799,7 @@ BeginEnemyTurn = function(enemyIdx)
     Battle.rtTargetSlots = targetSlots
     Battle.rtDodgeVisualTimer = 0.0
     Battle.rtDodgeKey = nil
+    Battle.gridHitIdx = nil
     Battle.rtCuePlayed = {}
     Battle.rtFlashPlayed = {}
     Battle.rtResultText = "중앙(노랑=쳐내기 [E] · 하늘=회피 [A/D/W/S])에 맞춰 입력!"
@@ -1967,8 +1816,6 @@ BeginEnemyTurn = function(enemyIdx)
         emit          = function(evName, payload)
             Emit(evName, payload)
             if evName == "Battle.DodgeWarn" then
-                local hit = Battle.rtSeq and Battle.rtSeq.hits[payload.hitIdx]
-                SetDodgeGridVisual(hit and hit.cells or nil, true)
                 SetBattleAnim(GetEnemyActor(e), isAoe and "DoSkill" or "DoAttack", true)
             elseif evName == "Battle.DefenseJudge" then
                 ApplyDefenseJudgeEvent(payload)
@@ -2044,6 +1891,7 @@ local function FinishBattleVictory()
 
     Battle.summonTurns = 0
     SyncSummonActorVisual()
+    View.Leave(true)
 
     if encounterId == "tutorial" then
         Run.tutorialDone = true
@@ -2096,11 +1944,12 @@ function M.DebugForceWin()
         Battle.rtSeq:Abort()
         Battle.rtSeq = nil
     end
+    View.CancelInput()
     SetChildVisible(W.Battle, "CommandPanel", false)
     SetChildVisible(W.Battle, "TimingPanel", false)
     SetChildVisible(W.Battle, "QtePanel", false)
     SetChildVisible(W.Battle, "SwapPanel", false)
-    SetDodgeGridVisual(nil, false)
+    UI.HideDodgeGrid()
     for _, e in ipairs(Battle.enemies) do
         if e.hp > 0 then
             ApplyDamageToEnemy(e, e.hp, "DEBUG_WIN")
@@ -2211,15 +2060,16 @@ function M.Start(enemyId)
     SetChildVisible(W.Battle, "QtePanel", false)
     SetChildVisible(W.Battle, "SwapPanel", false)
     SetChildVisible(W.Battle, "BannerPanel", false)
-    SetDodgeGridVisual(nil, false)
+    UI.HideDodgeGrid()
     PositionBattleTurnMarker(false, true)
-    RefreshBattleUI()
 
+    -- 연출 쪽이 화면을 초기화하므로 첫 화면 갱신보다 먼저 보낸다
     Emit("Battle.Started", {
         encounterId = encounterId,
         isBoss = isBoss,
         enemyCount = #enemies,
     })
+    RefreshBattleUI()
 
     AimCamera(Actors.BattleCamera, BattleCamIntroStartPos, BattleCamIntroStartTarget)
     SetViewTargetWithBlend(Actors.BattleCamera, 0.50, "EaseInOut", 2.0)
@@ -2378,7 +2228,7 @@ function M.Tick(dt, pressed)
         end
 
     elseif Battle.subState == "TIMING_INPUT" then
-        local reachedEnd = AdvanceTimingNeedle(dt)
+        local reachedEnd = AdvanceTimingNeedle(RealDt(dt))
         if Run.debugJudgeWindow then
             local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
             local multWin = hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
@@ -2397,9 +2247,7 @@ function M.Tick(dt, pressed)
 
     -- 6.2 바바리안 광폭 연타: 0.4초 박자(±80ms) 최대 5회 추가 타격
     elseif Battle.subState == "BERSERK_RHYTHM" then
-        local realDt = dt
-        local okReal, rdt = pcall(function() return GetDeltaTime() end)
-        if okReal and type(rdt) == "number" and rdt > 0 then realDt = math.min(rdt, 0.05) end
+        local realDt = RealDt(dt)
         Battle.rhythmClock:Update(realDt)
 
         local nowMs = Battle.rhythmClock:NowMs()
@@ -2408,36 +2256,27 @@ function M.Tick(dt, pressed)
         local sliderVal = 0.5 + (signedMs / (Battle.rhythmIntervalMs))
         SetChildSlider(W.Battle, "TimingSlider", math.max(0.02, math.min(0.98, sliderVal)))
 
-        -- 시각 박자 깜빡임 (RhythmBeatFlash) + 3단계 오디오 해금 시 박자음
-        local nearBeat = (math.abs(signedMs) <= Battle.rhythmHalfMs)
-        SetChildVisible(W.Battle, "RhythmBeatFlash", nearBeat)
-        if HasBattleFeature("audio") and signedMs >= -10.0 and Battle.rhythmLastTickBeat < Battle.rhythmBeatIdx then
-            Battle.rhythmLastTickBeat = Battle.rhythmBeatIdx
-            SafePlaySound(SOUNDS.step, 0.55, 1.5)
+        -- 박자 깜빡임과 박자음. 박자보다 빨리 눌러 다음 박자로 넘어가도 빠지지 않게 시계로 센다
+        local beat = math.floor((nowMs + 10.0) / Battle.rhythmIntervalMs)
+        if beat > Battle.rhythmLastBeat then
+            Battle.rhythmLastBeat = beat
+            View.RhythmBeat(Battle.rhythmExtraHits, Battle.rhythmMaxHits)
         end
 
         if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
             ConfirmBerserkBeatInput()
         elseif signedMs > Battle.rhythmHalfMs then
             -- 박자를 놓침 -> 즉시 종료
-            local active = GetActiveHero()
-            active.acted = true
-            Run.totalTurns = Run.totalTurns + 1
-            SetChildVisible(W.Battle, "TimingPanel", false)
-            SetChildVisible(W.Battle, "RhythmBeatFlash", false)
             SafePlaySound(SOUNDS.step, 0.5, 0.7)
-            Battle.log1 = string.format("🔥 [%s] 광폭 연타 종료 (박자 놓침 · 추가 %d타 · 총 %d DMG)",
-                active.name, Battle.rhythmExtraHits or 0, Battle.rhythmTotalDmg or 0)
-            SetBattleBanner(string.format("🔥 광폭 연타 종료 (총 %d DMG)", Battle.rhythmTotalDmg or 0), 1.0)
-            RefreshBattleUI()
-            CheckPostDamageFlow(false)
+            EndBerserkCombo(
+                string.format("🔥 [%s] 광폭 연타 종료 (박자 놓침 · 추가 %d타 · 총 %d DMG)",
+                    GetActiveHero().name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg),
+                string.format("🔥 광폭 연타 종료 (총 %d DMG)", Battle.rhythmTotalDmg), 1.0)
         end
 
     -- 6.3 활 딜러 정밀사격: Space 홀드 차징 -> 떼면 조준 시작
     elseif Battle.subState == "SNIPE_CHARGE" then
-        local realDt = dt
-        local okReal, rdt = pcall(function() return GetDeltaTime() end)
-        if okReal and type(rdt) == "number" and rdt > 0 then realDt = math.min(rdt, 0.05) end
+        local realDt = RealDt(dt)
 
         local sCfg = SKILL_CFG.snipe or {}
         local spaceDown = false
@@ -2446,15 +2285,15 @@ function M.Tick(dt, pressed)
             Battle.snipeHolding = true
             Battle.snipeHoldSec = math.min(sCfg.maxHoldSec or 1.8, (Battle.snipeHoldSec or 0.0) + realDt)
             local tiers = sCfg.tiers or {}
-            local curTier = tiers[1] or Battle.snipeTier
-            for _, t in ipairs(tiers) do
+            local curTier, tierIdx = tiers[1] or Battle.snipeTier, 1
+            for i, t in ipairs(tiers) do
                 if Battle.snipeHoldSec >= (t.minHoldSec or 0.0) then
-                    curTier = t
+                    curTier, tierIdx = t, i
                 end
             end
             Battle.snipeTier = curTier
             local ratio = math.min(1.0, Battle.snipeHoldSec / 1.5)
-            SetProgressBarSafe(W.Battle, "ChargeBar", ratio)
+            View.SnipeCharge(tierIdx, ratio, curTier.mult)
             SetChildSlider(W.Battle, "TimingSlider", math.max(0.02, math.min(0.98, ratio)))
             SetChildText(W.Battle, "TimingResult",
                 string.format("차징 %.2fs → %s (Space 떼면 조준 시작!)", Battle.snipeHoldSec, curTier.label or ""))
@@ -2470,11 +2309,12 @@ function M.Tick(dt, pressed)
             SetChildText(W.Battle, "TimingResult",
                 string.format("허용 오차: ±%.0fms  |  명중 시 x%.1f  |  이탈 시 0 DMG!", tier.halfMs or 120.0, tier.mult or 2.0))
             SafePlaySound(SOUNDS.step, 0.5, 1.35)
+            View.AttackTimingStart()
         end
 
     -- 6.3 활 딜러 정밀사격: 조준 바늘
     elseif Battle.subState == "SNIPE_AIM" then
-        local reachedEnd = AdvanceTimingNeedle(dt)
+        local reachedEnd = AdvanceTimingNeedle(RealDt(dt))
         if Run.debugJudgeWindow then
             local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
             local multWin = hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
@@ -2493,9 +2333,7 @@ function M.Tick(dt, pressed)
 
     -- 6.4 마법사 주문 캐스팅: 3초 내 W/A/S/D 10개 순서 입력 (키당 ATK ×0.4, 오입력 시 진행 안 됨)
     elseif Battle.subState == "MAGE_QTE" then
-        local realDt = dt
-        local okReal, rdt = pcall(function() return GetDeltaTime() end)
-        if okReal and type(rdt) == "number" and rdt > 0 then realDt = math.min(rdt, 0.05) end
+        local realDt = RealDt(dt)
         Battle.qteTimer = Battle.qteTimer - realDt
         RefreshQteUI()
 
@@ -2510,19 +2348,8 @@ function M.Tick(dt, pressed)
                 SafePlaySound(SOUNDS.chime, 0.72, math.min(1.9, 1.0 + Battle.qteHits * 0.09))
                 SafePlayVFX(Actors.BattleVFX_Hero, SLOT_POSITIONS[Battle.activeSlot] + FVector(0, 0, 1.5), 1.0 + math.min(1.2, Battle.qteHits * 0.12))
 
-                local nextItem = seq[Battle.qteIdx]
-                Battle.qteCurrent = nextItem
-                if nextItem then
-                    SetChildText(W.Battle, "QteKeyText", "[ " .. nextItem.label .. " ]")
-                    local preview = {}
-                    for i = Battle.qteIdx, #seq do
-                        table.insert(preview, (i == Battle.qteIdx) and ("▶" .. seq[i].label) or seq[i].label)
-                    end
-                    local seqStr = table.concat(preview, " ")
-                    SetChildText(W.Battle, "QteSeqText", seqStr)
-                    SetChildText(W.Battle, "QteFeedbackText",
-                        string.format("⚡ %d/%d 성공! %s", Battle.qteHits, #seq, seqStr))
-                end
+                Battle.qteCurrent = seq[Battle.qteIdx]
+                SetChildText(W.Battle, "QteFeedbackText", string.format("%d/%d 성공!", Battle.qteHits, #seq))
                 RefreshQteUI()
             else
                 for _, item in ipairs(PartyData.QTE_KEY_POOL) do
@@ -2585,11 +2412,15 @@ function M.Tick(dt, pressed)
                 or (string.find(Battle.pendingGrade or "", "정밀사격") ~= nil)
             local vfxScale = isBig and 2.3 or (Battle.pendingIsSkill and 1.85 or 1.25)
             SafePlayVFX(Actors.BattleVFX_Enemy, GetEnemyPos(targetEnemy) + FVector(0, 0, 1.5), vfxScale)
-            SafePlaySound(isBig and SOUNDS.heavy or SOUNDS.hit, isBig and 0.85 or 0.7, isBig and 1.15 or 1.0)
-            StartCameraShake(isBig and 0.95 or (Battle.pendingIsSkill and 0.6 or 0.35))
-            if isBig or Battle.pendingIsSkill then
-                StartHitStop(isBig and 0.10 or 0.06, 0.12)
+            if Battle.pendingJudge == "PERFECT" or Battle.pendingJudge == "GOOD" then
+                View.AttackImpact(Battle, Battle.pendingJudge, targetEnemy and targetEnemy.idx)
+            else
+                -- 빗맞은 공격(x1.0)과 타이밍 바가 없는 주문 캐스팅
+                SafePlaySound(isBig and SOUNDS.heavy or SOUNDS.hit, isBig and 0.85 or 0.7, isBig and 1.15 or 1.0)
+                StartCameraShake(isBig and 0.95 or 0.35)
+                if isBig then StartHitStop(0.10, 0.12) end
             end
+            Battle.pendingJudge = nil
             RefreshBattleUI()
         end
 
@@ -2666,11 +2497,7 @@ function M.Tick(dt, pressed)
             return
         end
 
-        local realDt = dt
-        local okReal, rdt = pcall(function() return GetDeltaTime() end)
-        if okReal and type(rdt) == "number" and rdt > 0 then
-            realDt = math.min(rdt, 0.05)
-        end
+        local realDt = RealDt(dt)
 
         local inputMap = (S.InputLock <= 0) and {
             A = pressed["A"],
@@ -2681,6 +2508,7 @@ function M.Tick(dt, pressed)
         } or {}
 
         local finished = seq:Update(realDt, inputMap)
+        View.UpdateDodgeGrid(Battle)
 
         -- 슬라이더 및 3D 적 예비동작/돌진을 다음 미판정 타격의 timeMs에 직접 동기화
         local nowMs = seq.clock:NowMs()
@@ -2801,7 +2629,7 @@ function M.Tick(dt, pressed)
             end
             Battle.rtSeq = nil
             SetChildVisible(W.Battle, "TimingPanel", false)
-            SetDodgeGridVisual(nil, false)
+            UI.HideDodgeGrid()
 
             if AreAllEnemiesDead() then
                 CheckPostDamageFlow(false)
@@ -2833,6 +2661,7 @@ function M.Tick(dt, pressed)
     elseif Battle.subState == "DEFEAT" then
         Battle.stateTimer = Battle.stateTimer - dt
         if Battle.stateTimer <= 0 then
+            View.Leave(false)
             M.Flow.EnterGameOver()
         end
     end
