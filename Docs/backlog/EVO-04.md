@@ -1,9 +1,9 @@
 ---
 id: EVO-04
 title: Character Primitives, Enemy Visuals, Particle VFX and External Assets
-status: Waiting
+status: In Progress
 assignee: 김종곤
-branch:
+branch: feature/evo-04
 area: EVO
 depends_on: []
 created: 2026-12-04
