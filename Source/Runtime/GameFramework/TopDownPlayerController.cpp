@@ -73,6 +73,8 @@ bool ATopDownPlayerController::GetHitResultUnderCursor(FHitResult& OutHit) const
 
 void ATopDownPlayerController::OnSetDestination()
 {
+	if (!bClickMoveEnabled)
+		return;
 	FHitResult Hit;
 	if (ACharacter* Character = Cast<ACharacter>(GetPawn()); Character && GetHitResultUnderCursor(Hit))
 		Character->RequestMoveTo(Hit.ImpactPoint);

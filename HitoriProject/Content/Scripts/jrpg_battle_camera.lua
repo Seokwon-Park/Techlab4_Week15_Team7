@@ -1,22 +1,29 @@
 -- ============================================================================
--- jrpg_battle_camera.lua — 전투 카메라 (담당: B, 기획 5.11 / B 계획 10~14번)
+-- jrpg_battle_camera.lua — 전투 카메라 (담당: B, EVO-02 / 기획 5.11)
 -- ============================================================================
 -- 좌표를 박지 않는다. 전투에 들어갈 때 아군·적 액터 위치로 "전투 틀"을 만들고, 모든 샷을 그 틀 기준으로 계산한다.
 --   틀: 원점 = 아군 중심(발 높이), 앞 = 아군 중심 → 적 중심, 오른쪽 = 앞에서 90도 오른쪽, 위 = +Z
 --   → 스테이지마다 전투 무대가 어디 있든, 어느 방향을 보든 같은 구도가 나온다.
 --
 -- 단계별 (Evo 기준)
---   2D (3D 기능 전): 직교 탑뷰. 전장 전체가 화면에 들어오고 화면 위쪽 = 적, 아래쪽 = 아군 (jrpg_evo_view.lua 탑뷰 초점)
---   3D 이후        : 원근. 아군 뒤쪽 비스듬한 위에서 적을 본다 (프로토타입 구도를 틀 기준으로 옮긴 것)
+--   2D (3D 기능 전): 직교 탑뷰. 전장 전체 기준에서 자기 턴/발동/타격에 맞춰 초점·폭을 부드럽게 조절 (jrpg_evo_view.lua)
+--   3D 이후        : 원근 시네마틱 샷
+--     - Choice     : 현재 턴 캐릭터 등 뒤 오른쪽 숄더뷰 (누구 턴인지 직관적 표현 + 우측 UI 여백 확보)
+--     - AimAt      : 캐릭터 어깨 너머로 대상 적을 조준하는 숄더뷰 (타겟 선택 연출용)
+--     - Attack/Cast/Rapid : 발동 캐릭터를 낮고 가깝게 확대해 좌측~중앙에 강조
+--     - ImpactShot : 타격 순간 캐릭터+피격 적이 한 화면에 들어오도록 대각선 측면으로 축소 전환
+--     - EnemyTurn / FocusOn : 적 공격 시 피격 아군 쪽으로 부드럽게 접근
 --   3D 전환 직후 첫 전투: 탑뷰에서 아군 뒤쪽으로 내려온다 (돌리 줌). Enter가 true를 돌려주면 높이 축 안내를 띄운다
 --
---   BattleCam.Enter{ Camera = 카메라 액터, Allies = {액터…}, Enemies = {액터…} }  → 첫 3D 전투면 true
---   BattleCam.Intro(t)               인트로 이동 (t 0~1, 전투 시작 연출 동안 매 프레임)
---   BattleCam.Shot(name, actor?)     정해진 샷으로 바로 자른다. 이름은 아래 Shots 표.
---                                    "Choice"는 actor(지금 턴인 아군) 쪽으로 살짝 치우친다
---   BattleCam.FocusOn(actor)         적 공격 중: 공격받는 캐릭터 쪽으로 살짝 다가간다 (부드럽게)
---   BattleCam.CloseUp(a, b, seconds) 판정 성공 확대: a·b 사이로 확대했다가 seconds 뒤 원래 샷으로 (D가 판정 이벤트에서 부른다)
---   BattleCam.Exit()                 전투가 끝날 때. 탑뷰 초점을 플레이어로 돌린다
+--   BattleCam.Enter{ Camera, Allies, Enemies }     → 첫 3D 전투면 true
+--   BattleCam.Intro(t)                             인트로 이동 (t 0~1)
+--   BattleCam.Shot(name, actor?)                   지정 샷으로 전환 ("Choice"/"Attack"/"Cast"/"Rapid"는 활성 아군 기준)
+--   BattleCam.AimAt(hero, target)                  어깨 너머 타겟 조준 샷
+--   BattleCam.ImpactShot(attacker, target, sec?)   타격 순간 공격자+대상 동시 프레이밍 (축소 전환)
+--   BattleCam.FocusOn(actor, attacker)             적 공격 중: 피격 아군 뒤 어깨 너머에서 아군+공격하는 적
+--   BattleCam.HitShot(defender, attacker, sec)     적 공격 적중: 같은 구도로 확대했다가 sec 뒤 직전 샷으로
+--   BattleCam.CloseUp(a, b, seconds)               판정 성공 확대 (ImpactShot 별칭/호환)
+--   BattleCam.Exit()                               전투 종료 시 탑뷰 초점을 플레이어로 복귀
 -- ============================================================================
 
 local Evo  = require("jrpg_evolution")
@@ -26,29 +33,64 @@ local BattleCam = {}
 
 BattleCam.FirstKey        = "Evo.First3DBattleDone"  -- GameInstance 값: 첫 3D 전투를 봤는가 (0/1)
 BattleCam.FirstBlendTime  = 3.0     -- 첫 3D 전투: 탑뷰 → 아군 뒤 (초)
-BattleCam.FocusTime       = 0.5     -- FocusOn 이동 시간
+BattleCam.ChoiceBlendTime = 0.38    -- 자기 턴 숄더뷰 전환 시간
+BattleCam.ActionBlendTime = 0.22    -- 공격/스킬 발동 캐릭터 확대 전환 시간
+BattleCam.AimBlendTime    = 0.28    -- 타겟 조준 숄더뷰 전환 시간
+BattleCam.ImpactBlendTime = 0.14    -- 타격 순간 공격자+적 동시 프레이밍 전환 시간
+BattleCam.ParryBlendTime  = 0.11    -- 쳐내기 성공 시 찰나 줌인 전환 시간
+BattleCam.DodgeBlendTime  = 0.14    -- 회피 성공 시 잔상 강조 앵글 전환 시간
+BattleCam.FocusTime       = 0.45    -- FocusOn 이동 시간
+-- 적 공격·피격 컷: 맞는 아군 뒤 어깨 너머 (m). Back = 기본 + 거리 × BackPerDist, [BackMin, BackMax]
+--   Side: 아군 기준 옆 거리. 기본은 왼쪽 대각선 뒤. 그쪽 시선을 다른 아군이 가리면 오른쪽으로 바꾼다
+BattleCam.HitShotPose = {
+    Back = 1.9, BackPerDist = 0.18, BackMin = 2.2, BackMax = 3.8,
+    Side = 1.05, Up = 1.70,
+    LookUpHero = 1.10, LookUpEnemy = 1.35, EnemyBlend = 0.55,   -- 시선: 아군 가슴 → 적 가슴 쪽으로 55%
+    BlockRadius = 0.85,   -- 카메라→아군 시선에서 다른 아군이 이 거리(m) 안이면 가린다고 본다
+}
+-- 쳐내기·회피 컷은 같은 구도에서 조금 더 가깝게 (배율)
+BattleCam.DefenseShotScale = { PARRY = 0.85, DODGE = 1.0 }
+BattleCam.BreatheAmpZ     = 0.030   -- 핸드헬드 미세 호흡 상하 진폭 (m)
+BattleCam.BreatheAmpR     = 0.024   -- 핸드헬드 미세 호흡 좌우 진폭 (m)
 BattleCam.TopMargin       = 4.0     -- 2D 탑뷰: 전장 바깥 여유 (m, 양쪽 합). 회피 격자 좌우 1m씩 포함
 BattleCam.TopMinWidth     = 10.0
 BattleCam.ScreenAspect    = 16 / 9
 
--- 샷: 카메라 위치 = 아군 중심 + 앞·오른쪽·위 (m), 바라보는 곳 = 적 중심 + 위 LookUp (m)
--- 프로토타입 고정 좌표를 그 전투 틀 기준으로 옮긴 값이다.
+-- 전장 기준 고정 샷 (카메라 위치 = 아군 중심 + 앞·오른쪽·위, 바라보는 곳 = 적 중심 + LookUp)
 BattleCam.Shots = {
     IntroStart = { Fwd = -7.25, Right =  2.35, Up = 2.60, LookUp = 0.85 },
     Default    = { Fwd = -5.90, Right =  2.20, Up = 2.30, LookUp = 0.72 },
-    Choice     = { Fwd = -5.60, Right =  2.20, Up = 2.25, LookUp = 0.72 },  -- + 지금 턴인 아군 쪽 치우침
-    Attack     = { Fwd = -3.00, Right = -1.25, Up = 2.05, LookUp = 1.35 },  -- 아군 공격·스킬
-    Rapid      = { Fwd = -2.80, Right =  1.90, Up = 2.05, LookUp = 1.35 },  -- 연속 사격
-    Cast       = { Fwd = -4.05, Right =  0.55, Up = 2.00, LookUp = 1.35 },  -- 주문 영창 (QTE)
-    Summon     = { Fwd = -3.45, Right = -0.65, Up = 2.00, LookUp = 1.25 },  -- 소환수 공격
-    EnemyTurn  = { Fwd = -4.60, Right =  1.15, Up = 2.30, LookUp = 1.30 },  -- 적 공격 준비 (전체 공격 포함)
-    EnemyRoar  = { Fwd = -1.35, Right =  0.95, Up = 1.55, LookUp = 1.95 },  -- 보스 2페이즈 각성 (낮게 올려다봄)
+    Choice     = { Fwd = -5.60, Right =  2.20, Up = 2.25, LookUp = 0.72 },
+    Attack     = { Fwd = -3.00, Right = -1.25, Up = 2.05, LookUp = 1.35 },
+    Rapid      = { Fwd = -2.80, Right =  1.90, Up = 2.05, LookUp = 1.35 },
+    Cast       = { Fwd = -4.05, Right =  0.55, Up = 2.00, LookUp = 1.35 },
+    Summon     = { Fwd = -3.45, Right = -0.65, Up = 2.00, LookUp = 1.25 },
+    EnemyTurn  = { Fwd = -4.60, Right =  1.15, Up = 2.30, LookUp = 1.30 },
+    EnemyRoar  = { Fwd = -1.35, Right =  0.95, Up = 1.55, LookUp = 1.95 },
 }
-BattleCam.ChoiceLean = 0.2   -- Choice: 지금 턴인 아군의 좌우 위치 × 이 값만큼 카메라를 옆으로
 
-local Frame = nil     -- { Camera, Origin, Enemy, F, R, Yaw, Center, Width }
+-- 캐릭터 기준 시네마틱 샷 (발동/턴 아군의 위치 기준: Fwd/Right/Up, 시선 = 캐릭터 가슴↔적 중심 블렌드)
+BattleCam.HeroShots = {
+    -- 자기 턴 숄더뷰: 캐릭터 등 뒤 오른쪽 가까이 → 캐릭터가 좌측~중앙에 서고 우측이 트임
+    Choice = { Fwd = -2.55, Right =  1.05, Up = 1.55, LookFwd = 0.40, LookRight =  0.55, LookUp = 1.35, EnemyBlend = 0.52, Blend = "Choice" },
+    -- 공격 발동: 낮고 가깝게 확대해 캐릭터의 스윙 준비 자세를 화면 중앙에 강조
+    Attack = { Fwd = -2.15, Right =  0.65, Up = 1.18, LookFwd = 0.20, LookRight =  0.15, LookUp = 1.38, EnemyBlend = 0.34, Blend = "Action" },
+    -- 주문 영창(마법사 QTE): 캐릭터 등 뒤 정중앙으로 가깝게 확대해 양손 캐스팅이 화면을 채우게 함
+    Cast   = { Fwd = -2.05, Right =  0.00, Up = 1.38, LookFwd = 0.35, LookRight =  0.00, LookUp = 1.35, EnemyBlend = 0.12, Blend = "Choice" },
+    -- 연속 사격: 활/연타 조준 강조
+    Rapid  = { Fwd = -2.10, Right =  0.85, Up = 1.28, LookFwd = 0.25, LookRight =  0.20, LookUp = 1.35, EnemyBlend = 0.42, Blend = "Action" },
+    -- 소환/특수: 약간 넓게 캐릭터 중심 강조
+    Summon = { Fwd = -2.65, Right = -0.85, Up = 1.40, LookFwd = 0.20, LookRight = -0.15, LookUp = 1.32, EnemyBlend = 0.45, Blend = "Action" },
+}
+
+local Frame = nil          -- { Camera, Origin, Enemy, F, R, Yaw, Center, Width }
+local ActiveActor = nil    -- 마지막으로 턴을 잡은 아군 액터 (Attack/Cast 호출 시 actor 생략 대비)
 local MoveToken = 0
+local BreatheToken = 0
+local IsMoving = false
 local LastPos, LastLook = nil, nil
+local GoalPos, GoalLook = nil, nil   -- 진행 중인 이동의 목적지 (타격 컷이 끝나면 돌아갈 자리)
+local ImpactRestore = nil            -- { pos, look }: 3D 타격 컷 직전 샷. 다른 샷이 잡히면 버린다
 
 local function V(x, y, z) return FVector(x, y, z) end
 
@@ -82,7 +124,12 @@ local function Lerp(a, b, t)
     return V(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
 end
 
-local function Aim(pos, look)
+local function Dist2D(a, b)
+    local dx, dy = b.x - a.x, b.y - a.y
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local function AimRaw(pos, look)
     local cam = Frame and Frame.Camera
     if not (cam and cam:IsValid()) then return end
     cam.Location = pos
@@ -92,12 +139,43 @@ local function Aim(pos, look)
         rot:LookDirection(dir:Normalize())
         cam.Rotation = rot
     end
+end
+
+local function Aim(pos, look)
+    AimRaw(pos, look)
     LastPos, LastLook = pos, look
+end
+
+local function StartBreathing()
+    BreatheToken = BreatheToken + 1
+    local my = BreatheToken
+    StartCoroutine(function()
+        local t = 0
+        while BreatheToken == my and Frame do
+            t = t + GetDeltaTime()
+            if Evo.Has("3D") and not IsMoving and LastPos and LastLook then
+                local dr = math.sin(t * 1.15) * BattleCam.BreatheAmpR
+                local dz = math.sin(t * 1.85) * BattleCam.BreatheAmpZ
+                local bPos = ToWorld(LastPos, 0, dr, dz)
+                AimRaw(bPos, LastLook)
+            end
+            wait_frame()
+        end
+    end)
 end
 
 local function ShotPose(shot)
     return ToWorld(Frame.Origin, shot.Fwd, shot.Right, shot.Up),
            V(Frame.Enemy.x, Frame.Enemy.y, Frame.Enemy.z + shot.LookUp)
+end
+
+local function HeroShotPose(actor, hs)
+    local p = actor.Location
+    local pos = ToWorld(p, hs.Fwd, hs.Right, hs.Up)
+    local heroLook = ToWorld(p, hs.LookFwd or 0, hs.LookRight or 0, hs.LookUp or 1.35)
+    local enemyLook = V(Frame.Enemy.x, Frame.Enemy.y, Frame.Enemy.z + 1.15)
+    local look = Lerp(heroLook, enemyLook, hs.EnemyBlend or 0.4)
+    return pos, look
 end
 
 local function EaseInOut(a) return a < 0.5 and 2 * a * a or 1 - (-2 * a + 2) ^ 2 / 2 end
@@ -106,15 +184,25 @@ local function EaseInOut(a) return a < 0.5 and 2 * a * a or 1 - (-2 * a + 2) ^ 2
 local function MoveTo(pos, look, seconds)
     MoveToken = MoveToken + 1
     local my = MoveToken
-    if not (LastPos and seconds and seconds > 0) then Aim(pos, look) return end
+    GoalPos, GoalLook = pos, look
+    ImpactRestore = nil
+    if not (LastPos and seconds and seconds > 0) then
+        IsMoving = false
+        Aim(pos, look)
+        return
+    end
     local fromPos, fromLook = LastPos, LastLook
+    IsMoving = true
     StartCoroutine(function()
         local t = 0
         while MoveToken == my do
             t = t + GetDeltaTime()
             local a = EaseInOut(math.min(t / seconds, 1))
             Aim(Lerp(fromPos, pos, a), Lerp(fromLook, look, a))
-            if a >= 1 then return end
+            if a >= 1 then
+                IsMoving = false
+                return
+            end
             wait_frame()
         end
     end)
@@ -122,6 +210,9 @@ end
 
 local function Cut(pos, look)
     MoveToken = MoveToken + 1   -- 진행 중인 이동을 멈춘다
+    GoalPos, GoalLook = pos, look
+    ImpactRestore = nil
+    IsMoving = false
     Aim(pos, look)
 end
 
@@ -142,6 +233,20 @@ local function FitTopDown(allies, enemies)
     local depth = (maxF - minF) + BattleCam.TopMargin
     Frame.Width = math.max(BattleCam.TopMinWidth, lateral, depth * BattleCam.ScreenAspect)
     Frame.Center = ToWorld(Frame.Origin, (minF + maxF) * 0.5, 0, 0)
+end
+
+-- 2D 탑뷰에서도 3D 연출과 같은 리듬(턴 강조 → 발동 확대 → 타격 프레이밍 → 전장 복귀)을 맞춘다
+local function Apply2DShot(name, hero)
+    if not Frame or Evo.Has("3D") then return end
+    if name == "Choice" and hero and hero:IsValid() then
+        local c = Lerp(Frame.Center, hero.Location, 0.28)
+        View.SetFocus(c, Frame.Yaw, math.max(8.5, Frame.Width * 0.88))
+    elseif (name == "Attack" or name == "Cast" or name == "Rapid" or name == "Summon") and hero and hero:IsValid() then
+        local c = Lerp(Frame.Center, hero.Location, 0.45)
+        View.SetFocus(c, Frame.Yaw, math.max(7.5, Frame.Width * 0.76))
+    else
+        View.SetFocus(Frame.Center, Frame.Yaw, Frame.Width)
+    end
 end
 
 function BattleCam.Enter(opts)
@@ -165,13 +270,17 @@ function BattleCam.Enter(opts)
         F = F,
         R = V(-F.y, F.x, 0),                     -- 앞(X)에서 오른쪽(Y)으로 90도
         Yaw = math.deg(math.atan(dy, dx)),
+        Allies = opts.Allies or {},              -- 피격·방어 컷에서 다른 아군이 가리는지 볼 때
     }
+    ActiveActor = (opts.Allies and opts.Allies[1]) or nil
     FitTopDown(opts.Allies, opts.Enemies)
     LastPos, LastLook = nil, nil
+    GoalPos, GoalLook, ImpactRestore = nil, nil, nil
 
     -- 2D든 3D든 탑뷰 초점은 전장으로 (3D에서는 Mix가 0이라 쓰이지 않지만, 진화 전환 중에도 맞게)
     View.SetFocus(Frame.Center, Frame.Yaw, Frame.Width)
     BattleCam.Intro(0)
+    StartBreathing()
 
     local first = Evo.Has("3D") and GetGameValue(BattleCam.FirstKey, 0) < 1
     if first then
@@ -186,54 +295,165 @@ function BattleCam.Intro(t)
     if not Frame then return end
     local s = BattleCam.Shots
     local p0, l0 = ShotPose(s.IntroStart)
-    local p1, l1 = ShotPose(s.Default)
-    Cut(Lerp(p0, p1, t), Lerp(l0, l1, t))
+    -- 첫 턴 캐릭터가 있으면 드롭인 끝자세를 바로 첫 턴 숄더뷰로 연결해 끊김 없이 이어준다
+    local p1, l1
+    if ActiveActor and ActiveActor:IsValid() and BattleCam.HeroShots.Choice then
+        p1, l1 = HeroShotPose(ActiveActor, BattleCam.HeroShots.Choice)
+    else
+        p1, l1 = ShotPose(s.Default)
+    end
+    Cut(Lerp(p0, p1, EaseInOut(math.max(0, math.min(1, t or 0)))), Lerp(l0, l1, EaseInOut(math.max(0, math.min(1, t or 0)))))
 end
 
 function BattleCam.Shot(name, actor)
     if not Frame then return end
+    if actor and actor:IsValid() then ActiveActor = actor end
+    local hero = (actor and actor:IsValid()) and actor or (ActiveActor and ActiveActor:IsValid() and ActiveActor or nil)
+
+    local hs = BattleCam.HeroShots[name]
+    if hs and hero then
+        local pos, look = HeroShotPose(hero, hs)
+        local dur = (hs.Blend == "Choice") and BattleCam.ChoiceBlendTime or BattleCam.ActionBlendTime
+        MoveTo(pos, look, dur)
+        Apply2DShot(name, hero)
+        return
+    end
+
     local shot = BattleCam.Shots[name]
     if not shot then error("BattleCam.Shot: unknown shot '" .. tostring(name) .. "'", 2) end
     local pos, look = ShotPose(shot)
-    if name == "Choice" and actor and actor:IsValid() then
-        local _, r = ToFrame(actor.Location)
-        pos = ToWorld(pos, 0, r * BattleCam.ChoiceLean, 0)
+    if name == "EnemyTurn" or name == "Default" then
+        MoveTo(pos, look, BattleCam.ChoiceBlendTime)
+    else
+        Cut(pos, look)
     end
-    Cut(pos, look)
+    Apply2DShot(name, hero)
 end
 
-function BattleCam.FocusOn(actor)
+-- 공격/스킬 대상 선택 시: 캐릭터 어깨 너머로 대상 적을 겨누는 숄더뷰
+function BattleCam.AimAt(hero, target)
     if not Frame then return end
-    if not (actor and actor:IsValid()) then BattleCam.Shot("EnemyTurn") return end
-    local basePos, baseLook = ShotPose(BattleCam.Shots.EnemyTurn)
-    local p = actor.Location
-    local f, r = ToFrame(p)
-    -- 카메라는 맞는 캐릭터 쪽으로 옆 35%·앞 1m, 시선은 캐릭터 가슴과 적 사이 (적 쪽 35%)
-    local pos = ToWorld(basePos, 1.0, (r - BattleCam.Shots.EnemyTurn.Right) * 0.35, -0.1)
-    local look = Lerp(V(p.x, p.y, p.z + 1.15), baseLook, 0.35)
-    MoveTo(pos, look, BattleCam.FocusTime)
-end
-
-function BattleCam.CloseUp(a, b, seconds)
-    if not Frame then return end
-    seconds = seconds or 0.6
-    local pa = (a and a:IsValid()) and a.Location or Frame.Origin
-    local pb = (b and b:IsValid()) and b.Location or Frame.Enemy
-    local mid = Lerp(pa, pb, 0.5)
-    local restorePos, restoreLook = LastPos, LastLook
+    hero = (hero and hero:IsValid()) and hero or ActiveActor
+    if not (hero and hero:IsValid()) then return end
+    ActiveActor = hero
+    local hp = hero.Location
+    local tp = (target and target:IsValid()) and target.Location or Frame.Enemy
 
     if not Evo.Has("3D") then
-        -- 2D: 탑뷰 폭을 줄여 두 캐릭터 사이로 확대
-        local dx, dy = pb.x - pa.x, pb.y - pa.y
-        View.SetFocus(mid, Frame.Yaw, math.max(5.0, math.sqrt(dx * dx + dy * dy) + 3.0))
-    else
-        -- 두 캐릭터를 옆에서 본다: 사이 거리에 비례해 옆으로 물러나 둘 다 화면에 들어오게
-        local dx, dy = pb.x - pa.x, pb.y - pa.y
-        local side = math.max(2.5, math.sqrt(dx * dx + dy * dy) * 0.6)
-        local pos = ToWorld(mid, -side * 0.35, side, 1.4)
-        Cut(pos, V(mid.x, mid.y, mid.z + 0.9))
+        local mid = Lerp(hp, tp, 0.5)
+        View.SetFocus(mid, Frame.Yaw, math.max(7.0, Dist2D(hp, tp) + 4.0))
+        return
     end
 
+    local dx, dy = tp.x - hp.x, tp.y - hp.y
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 0.001 then dx, dy, len = Frame.F.x, Frame.F.y, 1 end
+    local fx, fy = dx / len, dy / len
+    local rx, ry = -fy, fx
+    local pos = V(hp.x - fx * 1.85 + rx * 0.68, hp.y - fy * 1.85 + ry * 0.68, hp.z + 1.58)
+    local look = V(tp.x, tp.y, tp.z + 1.15)
+    MoveTo(pos, look, BattleCam.AimBlendTime)
+end
+
+-- 타격 순간: 캐릭터 확대에서 살짝 물러나며 대각선 측면으로 전환해 공격자와 피격 대상이 함께 보이게 함
+local PlayImpactPose   -- 아래 BattleCam.HitShot 뒤에 정의
+
+local BehindPose       -- 아래 정의
+-- 아군(defender) 뒤 어깨 너머에서 적(attacker)을 본다. 둘 사이가 멀수록 뒤로 더 빠져 둘 다 화면에 들어온다
+-- 점 p에서 선분 a-b까지의 수평 거리
+local function DistToSegment2D(p, a, b)
+    local abx, aby = b.x - a.x, b.y - a.y
+    local l2 = abx * abx + aby * aby
+    local t = l2 > 0 and math.max(0, math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / l2)) or 0
+    local cx, cy = a.x + abx * t - p.x, a.y + aby * t - p.y
+    return math.sqrt(cx * cx + cy * cy)
+end
+
+-- 카메라 pos에서 defender를 볼 때 가장 가까이 끼어드는 다른 아군까지의 거리 (클수록 안 가림)
+local function Clearance(pos, defender, pd)
+    local best = math.huge
+    for _, a in ipairs(Frame.Allies or {}) do
+        if a:IsValid() then
+            local q = a.Location
+            -- 방어자 자신은 뺀다 (액터 참조는 같은 액터여도 ==로 비교되지 않을 수 있어 위치로 본다)
+            if (q.x - pd.x) ^ 2 + (q.y - pd.y) ^ 2 > 0.09 then
+                best = math.min(best, DistToSegment2D(q, pos, pd))
+            end
+        end
+    end
+    return best
+end
+
+BehindPose = function(defender, attacker, scale)
+    local pd = (defender and defender:IsValid()) and defender.Location or Frame.Origin
+    local pa = (attacker and attacker:IsValid()) and attacker.Location or Frame.Enemy
+    local dx, dy = pa.x - pd.x, pa.y - pd.y
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 0.001 then dx, dy, len = Frame.F.x, Frame.F.y, 1 end
+    local fx, fy = dx / len, dy / len
+    local rx, ry = -fy, fx                                   -- 적을 바라볼 때 오른쪽
+    local s = BattleCam.HitShotPose
+    local k = scale or 1.0
+    local back = math.max(s.BackMin, math.min(s.BackMax, s.Back + len * s.BackPerDist)) * k
+    local function At(side)   -- side: -1 왼쪽, +1 오른쪽
+        local off = s.Side * k * side
+        return V(pd.x - fx * back + rx * off, pd.y - fy * back + ry * off, pd.z + s.Up)
+    end
+    -- 왼쪽 대각선 뒤가 기본. 그쪽을 다른 아군이 가리고 오른쪽이 더 트였으면 오른쪽
+    local pos = At(-1)
+    local clearL = Clearance(pos, defender, pd)
+    if clearL < s.BlockRadius then
+        local alt = At(1)
+        if Clearance(alt, defender, pd) > clearL then pos = alt end
+    end
+    local look = Lerp(V(pd.x, pd.y, pd.z + s.LookUpHero), V(pa.x, pa.y, pa.z + s.LookUpEnemy), s.EnemyBlend)
+    return pos, look
+end
+
+function BattleCam.ImpactShot(attacker, target, seconds)
+    if not Frame then return end
+    seconds = seconds or 0.70
+    local pa = (attacker and attacker:IsValid()) and attacker.Location or Frame.Origin
+    local pb = (target and target:IsValid()) and target.Location or Frame.Enemy
+    local mid = Lerp(pa, pb, 0.5)
+    local dist = Dist2D(pa, pb)
+
+    if not Evo.Has("3D") then
+        View.SetFocus(mid, Frame.Yaw, math.max(7.5, dist + 4.5))
+        local my = MoveToken
+        StartCoroutine(function()
+            local t = 0
+            while t < seconds do
+                t = t + GetDeltaTime()
+                wait_frame()
+            end
+            if Frame and MoveToken == my then
+                View.SetFocus(Frame.Center, Frame.Yaw, Frame.Width)
+            end
+        end)
+        return
+    end
+
+    local side = math.max(3.2, math.min(6.2, dist * 0.72 + 1.8))
+    local pos = ToWorld(mid, -side * 0.42, side * 0.92, 1.65)
+    local look = V(mid.x, mid.y, mid.z + 1.05)
+    PlayImpactPose(pos, look, seconds)
+end
+
+-- 맞는 아군 뒤에서 그 아군과 때리는 적을 함께 본다 (3D). 2D는 둘 사이로 탑뷰 확대
+function BattleCam.HitShot(defender, attacker, seconds)
+    if not Frame then return end
+    if not Evo.Has("3D") then BattleCam.ImpactShot(attacker, defender, seconds) return end
+    local pos, look = BehindPose(defender, attacker)
+    if pos then PlayImpactPose(pos, look, seconds or 0.70) end
+end
+
+-- (내부) 타격 컷: pos/look로 빠르게 옮겼다가 seconds 뒤 직전 샷으로 돌아온다
+PlayImpactPose = function(pos, look, seconds)
+    -- 연속 타격이면 첫 타격 직전 샷을 그대로 돌아갈 자리로 둔다
+    local restore = ImpactRestore or ((GoalPos or LastPos) and { GoalPos or LastPos, GoalLook or LastLook }) or nil
+    MoveTo(pos, look, BattleCam.ImpactBlendTime)
+    ImpactRestore = restore
     local my = MoveToken
     StartCoroutine(function()
         local t = 0
@@ -241,16 +461,55 @@ function BattleCam.CloseUp(a, b, seconds)
             t = t + GetDeltaTime()
             wait_frame()
         end
-        if not Frame then return end
-        View.SetFocus(Frame.Center, Frame.Yaw, Frame.Width)
-        -- 그 사이 다른 샷으로 바뀌지 않았으면 원래 샷으로
-        if MoveToken == my and restorePos then Cut(restorePos, restoreLook) end
+        -- 그 사이 다른 샷(턴 전환·방어 컷 등)이 잡혔으면 돌아가지 않는다
+        if Frame and MoveToken == my and ImpactRestore then
+            local r = ImpactRestore
+            MoveTo(r[1], r[2], BattleCam.ImpactBlendTime * 2.0)
+        end
     end)
+end
+
+function BattleCam.FocusOn(actor, attacker)
+    if not Frame then return end
+    if not (actor and actor:IsValid()) then BattleCam.Shot("EnemyTurn") return end
+    local p = actor.Location
+    -- 공격받을 아군 뒤에서 그 아군과 공격하는 적이 함께 보이게 (attacker가 없으면 적 무리 중심)
+    local pos, look = BehindPose(actor, attacker)
+    MoveTo(pos, look, BattleCam.FocusTime)
+    if not Evo.Has("3D") then
+        local c = Lerp(Frame.Center, p, 0.25)
+        View.SetFocus(c, Frame.Yaw, math.max(8.5, Frame.Width * 0.90))
+    end
+end
+
+-- 쳐내기(PARRY)·회피(DODGE) 성공 시 전용 동적 카메라 리액션
+function BattleCam.DefenseShot(kind, defender, attacker)
+    if not Frame then return end
+    local pd = (defender and defender:IsValid()) and defender.Location or Frame.Origin
+    local pa = (attacker and attacker:IsValid()) and attacker.Location or Frame.Enemy
+    local mid = Lerp(pd, pa, 0.42)
+
+    if not Evo.Has("3D") then
+        local w = (kind == "PARRY") and 6.8 or 8.2
+        View.SetFocus(kind == "PARRY" and mid or pd, Frame.Yaw, w)
+        return
+    end
+
+    -- 피격 컷과 같은 구도(방어자 왼쪽 대각선 뒤, 가리면 오른쪽). 쳐내기는 조금 더 가깝게
+    local pos, look = BehindPose(defender, attacker, BattleCam.DefenseShotScale[kind] or 1.0)
+    MoveTo(pos, look, (kind == "PARRY") and BattleCam.ParryBlendTime or BattleCam.DodgeBlendTime)
+end
+
+function BattleCam.CloseUp(a, b, seconds)
+    BattleCam.ImpactShot(a, b, seconds)
 end
 
 function BattleCam.Exit()
     MoveToken = MoveToken + 1
+    BreatheToken = BreatheToken + 1
+    IsMoving = false
     Frame = nil
+    ActiveActor = nil
     View.SetFocus(nil, nil, View.DefaultWidth)
 end
 
