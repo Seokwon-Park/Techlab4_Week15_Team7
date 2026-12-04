@@ -132,7 +132,7 @@
                     "FontPath": "Engine/Fonts/CookieRun.json",
                     "FontSize": 52.0,
                     "Justification": 1,
-                    "Text": "STAFF ROLL  ·  크래프톤 정글 4기 7팀"
+                    "Text": "STAFF ROLL  -  크래프톤 정글 4기 7팀"
                 }
             },
             {
@@ -203,7 +203,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 36.0,
                             "Justification": 1,
-                            "Text": "KRAFTON JUNGLE GAME TECH LAB 4기 · TEAM 7"
+                            "Text": "KRAFTON JUNGLE GAME TECH LAB 4기 - TEAM 7"
                         }
                     },
                     {
@@ -237,7 +237,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 30.0,
                             "Justification": 1,
-                            "Text": "고준원 (바바리안)  ·  황성민 (회피 탱커)"
+                            "Text": "고준원 (바바리안)  -  황성민 (회피 탱커)"
                         }
                     },
                     {
@@ -271,7 +271,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 1,
-                            "Text": "김종곤 (활 딜러)  ·  박석원 (마법사)"
+                            "Text": "김종곤 (활 딜러)  -  박석원 (마법사)"
                         }
                     },
                     {
@@ -305,7 +305,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 1,
-                            "Text": "SPECIAL THANKS : 백승현 코치님 (사제) · 임정환 코치님 (성기사)"
+                            "Text": "SPECIAL THANKS : 백승현 코치님 (사제) - 임정환 코치님 (성기사)"
                         }
                     },
                     {
@@ -373,7 +373,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 26.0,
                             "Justification": 1,
-                            "Text": "FONT : Pretendard · Galmuri11 (SIL OFL 1.1)"
+                            "Text": "FONT : Pretendard - Galmuri11 (SIL OFL 1.1)"
                         }
                     },
                     {
@@ -480,7 +480,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 24.0,
                             "Justification": 1,
-                            "Text": "다음 페이지 / 건너뛰기  [Space · Enter · Tab · 클릭]"
+                            "Text": "다음 페이지 / 건너뛰기  [Space - Enter - Tab - 클릭]"
                         }
                     }
                 ],

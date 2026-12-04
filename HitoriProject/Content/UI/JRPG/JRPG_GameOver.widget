@@ -175,7 +175,7 @@
                                     "FontPath": "Engine/Fonts/Pretendard.json",
                                     "FontSize": 26.0,
                                     "Justification": 1,
-                                    "Text": "▶  재도전  (직전 체크포인트)  [R / Enter]"
+                                    "Text": ">  재도전  (직전 체크포인트)  [R / Enter]"
                                 }
                             }
                         ],

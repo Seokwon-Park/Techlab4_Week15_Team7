@@ -101,7 +101,7 @@
                     "FontPath": "Engine/Fonts/Pretendard.json",
                     "FontSize": 22.0,
                     "Justification": 1,
-                    "Text": "KRAFTON JUNGLE · GAME TECH LAB 4기 · TEAM 7"
+                    "Text": "KRAFTON JUNGLE - GAME TECH LAB 4기 - TEAM 7"
                 }
             },
             {
@@ -169,7 +169,7 @@
                     "FontPath": "Engine/Fonts/Pretendard.json",
                     "FontSize": 30.0,
                     "Justification": 1,
-                    "Text": "1주차 엔진에서 수료까지 · 타이밍 턴제 RPG"
+                    "Text": "1주차 엔진에서 수료까지 - 타이밍 턴제 RPG"
                 }
             },
             {
@@ -206,7 +206,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 30.0,
                             "Justification": 1,
-                            "Text": "▶  새 게임 시작  (New Game)"
+                            "Text": ">  새 게임 시작  (New Game)"
                         }
                     }
                 ],
@@ -362,7 +362,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 28.0,
                             "Justification": 1,
-                            "Text": "   조작 방법  (How to Play · F1)"
+                            "Text": "   조작 방법  (How to Play - F1)"
                         }
                     }
                 ],
@@ -627,7 +627,7 @@
                     "FontPath": "Engine/Fonts/Pretendard.json",
                     "FontSize": 21.0,
                     "Justification": 1,
-                    "Text": "마우스 클릭  |  W/S·방향키 + Enter  |  F1 도움말"
+                    "Text": "마우스 클릭  |  W/S-방향키 + Enter  |  F1 도움말"
                 }
             },
             {
@@ -692,7 +692,7 @@
                     "FontPath": "Engine/Fonts/Pretendard.json",
                     "FontSize": 22.0,
                     "Justification": 1,
-                    "Text": "Hitori Engine · Team 7"
+                    "Text": "Hitori Engine - Team 7"
                 }
             }
         ],

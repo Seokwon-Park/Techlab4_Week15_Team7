@@ -365,7 +365,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 22.0,
                             "Justification": 2,
-                            "Text": "[Space / Enter / 클릭] 다음 ▶"
+                            "Text": "[Space / Enter / 클릭] 다음 >"
                         }
                     },
                     {
