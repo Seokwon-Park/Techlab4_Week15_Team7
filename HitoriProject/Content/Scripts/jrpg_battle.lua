@@ -1548,13 +1548,13 @@ local function AdvanceTimingNeedle(realDt)
     if Battle.subState == "SNIPE_AIM" then
         outerMs = BattleClock.ClampHalfWindowMs((Battle.snipeTier.halfMs or 180.0) * softMult)
         View.NeedleSnipe(offsetMs, outerMs, Battle.snipeTierIdx or 1, edgeMs, "SPACE",
-            string.format("정밀사격 x%.1f", Battle.snipeTier and Battle.snipeTier.mult or 2.0))
+            string.format("정밀사격 x%.1f", Battle.snipeTier and Battle.snipeTier.mult or 2.0), Battle.activeSlot)
     else
         outerMs = BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * softMult)
         View.NeedleTwoZones(offsetMs,
             BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackPerfectMs * softMult),
             outerMs, edgeMs,
-            true, "SPACE", (Battle.pendingAction == "BERSERK_COMBO") and "광폭 연타 첫 타" or "공격 타이밍")
+            true, "SPACE", (Battle.pendingAction == "BERSERK_COMBO") and "광폭 연타 첫 타" or "공격 타이밍", Battle.activeSlot)
     end
     return offsetMs > outerMs + 30.0 or Battle.timingPos >= 0.98
 end
@@ -1650,7 +1650,7 @@ local function ConfirmSnipeAim(timedOut)
     local offsetMs = math.abs(signedMs)
 
     SetChildVisible(W.Battle, "TimingPanel", false)
-    View.SnipeEnd()
+    View.SnipeEnd(not timedOut)
     Run.totalTurns = Run.totalTurns + 1
 
     if (not timedOut) and offsetMs <= allowedHalfMs then
@@ -1681,11 +1681,15 @@ local function ConfirmSnipeAim(timedOut)
 end
 
 -- 광폭 연타가 끝나는 모든 경우 (완주, 적 처치, 박자 이탈, 박자 놓침)
-local function EndBerserkCombo(log, banner, bannerSec)
+local function EndBerserkCombo(log, banner, bannerSec, pressOutGrade)
     GetActiveHero().acted = true
     Run.totalTurns = Run.totalTurns + 1
     SetChildVisible(W.Battle, "TimingPanel", false)
-    UI.HideDiamondTiming()
+    if pressOutGrade then
+        UI.PlayDiamondKeyPressOut(pressOutGrade)
+    else
+        UI.HideDiamondTiming()
+    end
     View.RhythmEnd()
     Battle.log1 = log
     SetBattleBanner(banner, bannerSec)
@@ -1721,11 +1725,12 @@ local function ConfirmBerserkBeatInput()
             EndBerserkCombo(
                 string.format("🔥 [%s] 광폭 연타 완료!! 추가 %d타 · 총 %d DMG!",
                     active.name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg),
-                string.format("🔥 광폭 연타 완주! 총 %d DMG!", Battle.rhythmTotalDmg), 1.1)
+                string.format("🔥 광폭 연타 완주! 총 %d DMG!", Battle.rhythmTotalDmg), 1.1, "PERFECT")
             return
         end
 
         Battle.rhythmBeatIdx = Battle.rhythmBeatIdx + 1
+        UI.RelocateDiamondTiming(Battle.activeSlot)
         SetChildText(W.Battle, "TimingPrompt",
             string.format("🔥 광폭 연타 리듬! [%d/%d타] 0.4초 박자에 [SPACE / 클릭]!", Battle.rhythmBeatIdx, Battle.rhythmMaxHits))
         SetChildText(W.Battle, "TimingResult",
@@ -1736,7 +1741,7 @@ local function ConfirmBerserkBeatInput()
         EndBerserkCombo(
             string.format("🔥 [%s] 광폭 연타 종료 (추가 %d타 · 총 %d DMG, 박자 오차 %+dms)",
                 active.name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg, math.floor(offsetMs + 0.5)),
-            string.format("🔥 광폭 연타 종료 (추가 %d타 · %d DMG)", Battle.rhythmExtraHits, Battle.rhythmTotalDmg), 1.0)
+            string.format("🔥 광폭 연타 종료 (추가 %d타 · %d DMG)", Battle.rhythmExtraHits, Battle.rhythmTotalDmg), 1.0, "MISS")
     end
 end
 
@@ -2447,7 +2452,7 @@ function M.Tick(dt, pressed)
         local beatMs = GetBerserkBeatTargetMs(Battle.rhythmBeatIdx)
         local signedMs = nowMs - beatMs
         View.NeedleRhythm(signedMs, Battle.rhythmHalfMs, "SPACE",
-            string.format("광폭 연타 %d/%d타", Battle.rhythmBeatIdx or 1, Battle.rhythmMaxHits or 5))
+            string.format("광폭 연타 %d/%d타", Battle.rhythmBeatIdx or 1, Battle.rhythmMaxHits or 5), Battle.activeSlot)
 
         -- 박자 깜빡임과 박자음. 첫 박자 준비 시간(leadInMs) 이후부터 시계로 센다
         local leadMs = Battle.rhythmLeadInMs or 750.0
