@@ -442,6 +442,10 @@ function Tick(dt)
         Actors.Player:StopPathFollowing()
         Actors.Player.Location = S.LockedPlayerPos
     end
+    -- 점프(Space)는 필드 이동 중에만. 대화·도움말·전투에서 Space가 캐릭터 점프로 새지 않게 (EVO-02)
+    if Actors.Player and Actors.Player:IsValid() and Actors.Player.SetJumpEnabled then
+        Actors.Player:SetJumpEnabled(S.State == "FIELD" and not S.HelpOpen)
+    end
 
     if S.InputLock <= 0 and (pressed["F1"] or pressed["H"]) and S.State ~= "BOOT_SPLASH" then
         UI.ToggleHelp()

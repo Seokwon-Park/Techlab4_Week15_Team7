@@ -29,6 +29,9 @@
 
 local Evo = {}
 
+-- 스켈레탈 캐릭터(영웅 6·적·보스)가 많아 JRPG 씬에서는 GPU 스키닝을 켠다. 엔진 기본값은 꺼짐 (다른 데모 씬 영향 없게)
+if type(SetGPUSkinningEnabled) == "function" then pcall(SetGPUSkinningEnabled, true) end
+
 Evo.StageKey = "Evo.Stage"
 Evo.MaxStage = 9
 

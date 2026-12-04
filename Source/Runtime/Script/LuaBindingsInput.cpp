@@ -4,6 +4,7 @@
 #include "Core/EngineTimer.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/TopDownPlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Input/InputSystem.h"
 #include "Script/LuaActorRef.h"
@@ -254,6 +255,19 @@ namespace LuaBindingsDetail
 				{
 					PC->bShowMouseCursor = bVisible;
 				}
+			});
+
+		// TopDownPlayerController의 우클릭 지점 이동을 켜고 끈다. 다른 컨트롤러면 false (EVO-02)
+		Lua.set_function("SetClickMoveEnabled",
+			[](sol::this_environment Env, bool bEnable) -> bool
+			{
+				UWorld* World = WorldFromEnv(Env, "SetClickMoveEnabled");
+				if (auto* PC = Cast<ATopDownPlayerController>(World->GetPlayerController()))
+				{
+					PC->bClickMoveEnabled = bEnable;
+					return true;
+				}
+				return false;
 			});
 
 		Lua.set_function("GetPlayerPawn",

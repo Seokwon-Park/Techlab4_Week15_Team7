@@ -25,7 +25,8 @@ AnimSet.Sets = {
     UAL = {
         Idle = UAL("Sword_Idle"), Attack = UAL("Sword_Attack"), Skill = UAL("Spell_Simple_Shoot"),
         Cast = UAL("Spell_Simple_Idle_Loop"), Shoot = UAL("Pistol_Shoot"), Support = UAL("Interact"),
-        Guard = UAL("Crouch_Idle_Loop"), Evade = UAL("Roll"), Run = UAL("Sprint_Loop"), Land = UAL("Jump_Land"),
+        Guard = UAL("Crouch_Idle_Loop"), Evade = UAL("Roll"), EvadeLeft = UAL("Roll"), EvadeRight = UAL("Roll"),
+        Parry = UAL("Sword_Attack"), Run = UAL("Sprint_Loop"), Land = UAL("Jump_Land"),
         Hit = UAL("Hit_Chest"), Death = UAL("Death01"), Victory = UAL("Dance_Loop"), Jump = UAL("Jump_Loop"),
         Crouch = UAL("Crouch_Idle_Loop"),
         FieldIdle = UAL("Idle_Loop"), FieldWalk = UAL("Walk_Loop"), FieldJog = UAL("Jog_Fwd_Loop"),
@@ -39,10 +40,14 @@ AnimSet.Sets = {
         Shoot   = Mixamo("StandingAimRecoil"),
         Support = Mixamo("PushButton"),
         Guard   = Mixamo("StandingBlock"),
+        Parry   = Mixamo("ParryBlock"),
         Evade   = Mixamo("StandingDodgeBackward"),
+        EvadeLeft  = Mixamo("StandingDodgeLeft"),
+        EvadeRight = Mixamo("StandingDodgeRight"),
         Run     = Mixamo("StandingRunForward"),
         Land    = Mixamo("FallALandToStandingIdle01"),
-        Hit     = Mixamo("StandingReactSmallFromFront"),
+        Hit     = Mixamo("HitReact"),
+        HitFallback = Mixamo("StandingReactSmallFromFront"),
         Death   = Mixamo("StandingDeathBackward01"),
         Victory = Mixamo("Victory"),
         Jump    = Mixamo("FallALoop"),
@@ -56,13 +61,14 @@ AnimSet.Sets = {
 -- 파티원(heroId)별로 세트 칸을 바꾼다. 믹사모 세트에만 적용 (UAL 마네킹은 공용)
 AnimSet.HeroOverrides = {
     -- 바바리안: 광폭 연타 첫 타(DoSkill)도 공격 동작. 첫 박자까지(0.75초) 안에 끝나게 빨리 튼다
+    -- Ready: 자기 턴 시작(카메라가 그 캐릭터로 확대될 때) 한 번 트는 준비 동작 (DoReady)
     junwon   = { Attack = Mixamo("BarbarianAttack"), FieldAttack = Mixamo("BarbarianAttack"),
-                 Skill = Mixamo("BarbarianAttack"), SkillFitSec = 0.75 },
-    seongmin = { Attack = Mixamo("TankerAttack"), Support = Mixamo("TankerTaunt") },           -- 회피 탱커 (스킬 도발 = DoSupport)
-    jonggon  = { Attack = Mixamo("BowAttack"), FieldAttack = Mixamo("BowAttack") },              -- 활 딜러
-    seokwon  = { Attack = Mixamo("MageCastShoot"), FieldAttack = Mixamo("MageCastShoot") },      -- 마법사
-    seunghyun = { Attack = Mixamo("ClericAttack"), FieldAttack = Mixamo("ClericAttack") },     -- 사제
-    jeonghwan = { Attack = Mixamo("TankerAttack"), FieldAttack = Mixamo("TankerAttack") },     -- 성기사 (성민 공격과 같은 동작)
+                 Skill = Mixamo("BarbarianAttack"), SkillFitSec = 0.75, Ready = Mixamo("BarbarianReady") },
+    seongmin = { Attack = Mixamo("TankerAttack"), Support = Mixamo("TankerTaunt"), Ready = Mixamo("TankerPaladinReady") },           -- 회피 탱커 (스킬 도발 = DoSupport)
+    jonggon  = { Attack = Mixamo("BowAttack"), FieldAttack = Mixamo("BowAttack"), Ready = Mixamo("ArcherReady") },              -- 활 딜러
+    seokwon  = { Attack = Mixamo("MageCastShoot"), FieldAttack = Mixamo("MageCastShoot"), Ready = Mixamo("MageClericReady") },      -- 마법사
+    seunghyun = { Attack = Mixamo("ClericAttack"), FieldAttack = Mixamo("ClericAttack"), Ready = Mixamo("MageClericReady") },     -- 사제
+    jeonghwan = { Attack = Mixamo("TankerAttack"), FieldAttack = Mixamo("TankerAttack"), Ready = Mixamo("TankerPaladinReady") },     -- 성기사 (성민 공격과 같은 동작)
 }
 
 -- 광폭 연타(바바리안) 추가 타격: 맞힌 박자마다 공격 동작을 한 번씩 다시 튼다.
@@ -133,8 +139,11 @@ function AnimSet.BuildBattle(actor, heroId)
     local A = Clips(set, heroId)
     local graph = actor:CreateAnimGraph()
     -- FitSec: 클립이 이 시간보다 길면 이 시간 안에 끝나게 빨리 튼다 (짧으면 그대로)
-    local function Player(state, loop, fitSec, speedup)
-        local seq = Load(graph, A[state])
+    local function Player(state, loop, fitSec, speedup, fallbackState)
+        local path = A[state]
+        local seq = path and graph:LoadSequence(path) or nil
+        if not seq and fallbackState then seq = Load(graph, A[fallbackState]) end
+        if not seq then error("AnimSet: animation not found: " .. tostring(path), 3) end
         local rate = 1
         if fitSec and fitSec > 0 and seq.Length > fitSec then rate = seq.Length / fitSec end
         return graph:SequencePlayer(seq, { Loop = loop, PlayRate = rate * (speedup or 1) })
@@ -148,14 +157,21 @@ function AnimSet.BuildBattle(actor, heroId)
     local sShoot   = machine:AddState("Shoot", Player("Shoot", false), { OnExit = { Bool = "DoShoot", Value = false } })
     local sSupport = machine:AddState("Support", Player("Support", false), { OnExit = { Bool = "DoSupport", Value = false } })
     local sGuard   = machine:AddState("Guard", Player("Guard", true))
-    local sEvade   = machine:AddState("Evade", Player("Evade", false), { OnExit = { Bool = "DoEvade", Value = false } })
+    local sParry   = machine:AddState("Parry", Player("Parry", false, 0.55, 1.15, "Guard"), { OnExit = { Bool = "DoParry", Value = false } })
+    local sEvade      = machine:AddState("Evade", Player("Evade", false, 0.50), { OnExit = { Bool = "DoEvade", Value = false } })
+    local sEvadeLeft  = machine:AddState("EvadeLeft", Player("EvadeLeft", false, 0.50, 1.0, "Evade"), { OnExit = { Bool = "DoEvadeLeft", Value = false } })
+    local sEvadeRight = machine:AddState("EvadeRight", Player("EvadeRight", false, 0.50, 1.0, "Evade"), { OnExit = { Bool = "DoEvadeRight", Value = false } })
     local sRun     = machine:AddState("Run", Player("Run", true))
     local sLand    = machine:AddState("Land", Player("Land", false), { OnExit = { Bool = "DoLand", Value = false } })
-    local sHit     = machine:AddState("Hit", Player("Hit", false), { OnExit = { Bool = "DoHit", Value = false } })
+    local sHit     = machine:AddState("Hit", Player("Hit", false, nil, 1.0, "HitFallback"), { OnExit = { Bool = "DoHit", Value = false } })
     local sDeath   = machine:AddState("Death", Player("Death", false))
     local sVictory = machine:AddState("Victory", Player("Victory", true))
     local sJump    = machine:AddState("Jump", Player("Jump", true))
     local sCrouch  = machine:AddState("Crouch", Player("Crouch", true))
+    -- 준비 동작: 파티원별 클립이 있을 때만 (없으면 DoReady는 아무 일도 안 한다)
+    local readySeq = A.Ready and graph:LoadSequence(A.Ready) or nil
+    local sReady   = readySeq and machine:AddState("Ready", graph:SequencePlayer(readySeq, { Loop = false, PlayRate = 1 }),
+        { OnExit = { Bool = "DoReady", Value = false } }) or nil
 
     -- 광폭 연타 추가 타격: 어느 상태에서든 N번째 타 상태로 바로 넘어간다 (들어가면 DoAttack을 끈다)
     local beatSec, maxHits = ComboConfig()
@@ -191,12 +207,21 @@ function AnimSet.BuildBattle(actor, heroId)
     machine:AddTransition(sIdle, sSupport, { Bool = "DoSupport", Value = true }, { Crossfade = 0.08 })
     machine:AddTransition(sSupport, sIdle, { Finished = true }, { Crossfade = 0.12 })
 
-    -- 가드·회피
+    -- 가드·쳐내기·방향별 회피
     machine:AddTransition(sIdle, sGuard, { Bool = "IsGuarding", Value = true }, { Crossfade = 0.10 })
     machine:AddTransition(sGuard, sIdle, { Bool = "IsGuarding", Value = false }, { Crossfade = 0.10 })
+    machine:AddTransition(sIdle, sParry, { Bool = "DoParry", Value = true }, { Crossfade = 0.04 })
+    machine:AddTransition(sGuard, sParry, { Bool = "DoParry", Value = true }, { Crossfade = 0.04 })
+    machine:AddTransition(sParry, sIdle, { Finished = true }, { Crossfade = 0.10 })
     machine:AddTransition(sIdle, sEvade, { Bool = "DoEvade", Value = true }, { Crossfade = 0.05 })
     machine:AddTransition(sGuard, sEvade, { Bool = "DoEvade", Value = true }, { Crossfade = 0.05 })
     machine:AddTransition(sEvade, sIdle, { Finished = true }, { Crossfade = 0.10 })
+    machine:AddTransition(sIdle, sEvadeLeft, { Bool = "DoEvadeLeft", Value = true }, { Crossfade = 0.05 })
+    machine:AddTransition(sGuard, sEvadeLeft, { Bool = "DoEvadeLeft", Value = true }, { Crossfade = 0.05 })
+    machine:AddTransition(sEvadeLeft, sIdle, { Finished = true }, { Crossfade = 0.10 })
+    machine:AddTransition(sIdle, sEvadeRight, { Bool = "DoEvadeRight", Value = true }, { Crossfade = 0.05 })
+    machine:AddTransition(sGuard, sEvadeRight, { Bool = "DoEvadeRight", Value = true }, { Crossfade = 0.05 })
+    machine:AddTransition(sEvadeRight, sIdle, { Finished = true }, { Crossfade = 0.10 })
 
     -- 파티 교체: 달려 나가기·달려 들어와 착지
     machine:AddTransition(sIdle, sRun, { Bool = "IsRunning", Value = true }, { Crossfade = 0.06 })
@@ -213,6 +238,18 @@ function AnimSet.BuildBattle(actor, heroId)
     machine:AddTransition(sCrouch, sIdle, { Bool = "IsCrouching", Value = false }, { Crossfade = 0.10 })
     machine:AddTransition(sCrouch, sHit, { Bool = "DoHit", Value = true }, { Crossfade = 0.06 })
     machine:AddTransition(sJump, sHit, { Bool = "DoHit", Value = true }, { Crossfade = 0.06 })
+
+    -- 자기 턴 준비 동작: 끝나면 Idle. 도중에 행동·피격·교체가 시작되면 바로 Idle로 빠져 그 행동으로 이어진다
+    if sReady then
+        machine:AddTransition(sIdle, sReady, { Bool = "DoReady", Value = true }, { Crossfade = 0.10 })
+        machine:AddTransition(sReady, sIdle, { Finished = true }, { Crossfade = 0.15 })
+        local interrupts = { "DoAttack", "DoSkill", "IsCasting", "DoShoot", "DoSupport", "IsGuarding", "DoParry",
+            "DoEvade", "DoEvadeLeft", "DoEvadeRight", "IsRunning", "DoHit", "IsJumping", "IsCrouching", "IsVictory" }
+        machine:AddTransition(sReady, sIdle, function()
+            for _, b in ipairs(interrupts) do if graph:GetBool(b, false) then return true end end
+            return false
+        end, { Crossfade = 0.06 })
+    end
 
     -- 피격·쓰러짐·승리
     machine:AddTransition(sIdle, sHit, { Bool = "DoHit", Value = true }, { Crossfade = 0.06 })

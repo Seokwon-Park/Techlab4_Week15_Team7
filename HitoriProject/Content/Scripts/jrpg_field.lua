@@ -4,6 +4,7 @@ local S    = require("jrpg_session")
 local Util = require("jrpg_util")
 local UI   = require("jrpg_ui")
 local Text = require("jrpg_text")
+local Evo  = require("jrpg_evolution")
 local Checkpoint = require("jrpg_checkpoint")
 
 local M = {}
@@ -105,9 +106,14 @@ function M.Enter(showWelcomeToast)
     S.State = "FIELD"
     S.InputLock = 0.20
     ShowOnlyScreen(W.FieldHUD, 10)
-    SetMouseCursorVisible(true)
+    -- 3D 해금 이후 필드 이동에서는 마우스를 숨기고 잠가 숄더뷰 회전에 집중한다 (2D는 커서 표시)
+    SetMouseCursorVisible(not Evo.Has("3D"))
     if Actors.Player and Actors.Player:IsValid() then
         S.LockedPlayerPos = Actors.Player.Location
+        -- 좌클릭 공격·우클릭 테스트 이동(엔진 데모 입력)은 JRPG 필드에서 끈다
+        if Actors.Player.SetDemoActionsEnabled then Actors.Player:SetDemoActionsEnabled(false) end
+        -- 우클릭 지점 이동(TopDownPlayerController)도 JRPG에서는 끈다 (WASD 이동만)
+        if type(SetClickMoveEnabled) == "function" then SetClickMoveEnabled(false) end
         SetViewTargetWithBlend(Actors.Player, 0.55, "EaseInOut", 2.0)
     end
     ApplyFieldLeaderVisual()
