@@ -9,6 +9,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/MeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Render/Mesh.h"
 #include "Components/LightComponentBase.h"
 #include "Render/MaterialInstanceDynamic.h"
 #include "Render/Texture2D.h"
@@ -82,6 +84,14 @@ namespace
 		for (UActorComponent* Comp : Deref(Ref).GetComponents())
 			if (auto* Particle = Cast<UParticleSubUVComponent>(Comp)) return *Particle;
 		throw sol::error("Actor does not have a ParticleSubUVComponent.");
+	}
+
+	// "Cube"·"Capsule" 같은 기본 도형 이름 또는 Content 경로
+	UStaticMesh& StaticMeshByPath(const FString& Path)
+	{
+		UStaticMesh* Mesh = UAssetManager::GetAssetByPath<UStaticMesh>(Path);
+		if (!Mesh) throw sol::error("Static mesh not found: " + Path);
+		return *Mesh;
 	}
 
 	USpringArmComponent& CameraArm(const FLuaActorRef& Ref)
@@ -198,6 +208,24 @@ namespace LuaBindingsDetail
 					if (Component && Component->GetName() == Name)
 						return FLuaComponentRef::Make(Component);
 				return sol::nullopt;
+			},
+			// 실행 중에 스태틱 메시 컴포넌트를 붙인다 (진화 도형 캐릭터처럼 씬을 고치지 않고 모양을 더할 때).
+			// 루트 컴포넌트에 붙고 충돌은 없다. 같은 이름이 이미 있으면 새로 만들지 않고 그것을 돌려준다
+			"AddStaticMeshComponent", [](const FLuaActorRef& Ref, const FString& Name, const FString& MeshPath) -> FLuaComponentRef
+			{
+				AActor& Actor = Deref(Ref);
+				if (Name.empty()) throw sol::error("AddStaticMeshComponent: name is empty.");
+				for (UActorComponent* Component : Actor.GetComponents())
+					if (Component && Component->GetName() == Name)
+						return FLuaComponentRef::Make(Component);
+
+				UStaticMesh& Mesh = StaticMeshByPath(MeshPath);
+				auto* MeshComponent = Cast<UStaticMeshComponent>(Actor.AddComponent(UStaticMeshComponent::StaticClass(), FName(Name)));
+				if (!MeshComponent) throw sol::error("AddStaticMeshComponent: could not create the component.");
+				MeshComponent->SetStaticMesh(&Mesh);
+				MeshComponent->BodyInstance.CollisionEnabled = ECollisionEnabled::NoCollision;
+				MeshComponent->UpdateCollisionSettings();
+				return FLuaComponentRef::Make(MeshComponent);
 			},
 			// 컴포넌트 이름 목록 (씬에 적힌 이름)
 			"GetComponentNames", [](const FLuaActorRef& Ref, sol::this_state State)
@@ -563,6 +591,17 @@ namespace LuaBindingsDetail
 					else
 						throw sol::error("Component is not a scene component.");
 				}),
+			// 게임에서 숨김 (씬의 bHiddenInGame). 자식에게 퍼뜨리지 않는다.
+			// 이 엔진은 부모 중 하나라도 숨김이면 자식도 안 그린다 → 캐릭터 캡슐이 숨김이면 붙인 메시도 안 보인다
+			"HiddenInGame", sol::property(
+				[](const FLuaComponentRef& Ref) { return Deref(Ref).IsHiddenInGame(); },
+				[](const FLuaComponentRef& Ref, bool bHidden)
+				{
+					if (auto* SceneComp = Cast<USceneComponent>(&Deref(Ref)))
+						SceneComp->SetHiddenInGame(bHidden, USceneComponent::EVisibilityPropagation::NoPropagation);
+					else
+						Deref(Ref).SetHiddenInGame(bHidden);
+				}),
 			// 충돌 방식: "None" / "QueryOnly" / "PhysicsOnly" / "QueryAndPhysics". 끄기 전 값을 Lua가 기억했다가 되돌린다
 			"CollisionMode", sol::property(
 				[](const FLuaComponentRef& Ref) -> std::string
@@ -588,6 +627,22 @@ namespace LuaBindingsDetail
 					Primitive.UpdateCollisionSettings();
 				}),
 			"IsPrimitive", [](const FLuaComponentRef& Ref) { return Cast<UPrimitiveComponent>(&Deref(Ref)) != nullptr; },
+			// 스태틱 메시 (스태틱 메시 컴포넌트만). 기본 도형 이름("Cube"·"Sphere"·"Cylinder"·"Cone"·"Capsule") 또는 Content 경로.
+			// 바꾸면 머티리얼 덮어쓰기는 지워진다 (색은 다시 칠해야 한다)
+			"StaticMesh", sol::property(
+				[](const FLuaComponentRef& Ref) -> FString
+				{
+					auto* MeshComponent = Cast<UStaticMeshComponent>(&Deref(Ref));
+					if (!MeshComponent) throw sol::error("StaticMesh requires a static mesh component.");
+					UStaticMesh* Mesh = MeshComponent->GetStaticMesh();
+					return Mesh ? Mesh->GetPath() : FString();
+				},
+				[](const FLuaComponentRef& Ref, const FString& Path)
+				{
+					auto* MeshComponent = Cast<UStaticMeshComponent>(&Deref(Ref));
+					if (!MeshComponent) throw sol::error("StaticMesh requires a static mesh component.");
+					MeshComponent->SetStaticMesh(&StaticMeshByPath(Path));
+				}),
 			// 그림자 드리우기 (진화 그림자 토글). 바꾸면 그림자 캐시도 무효화된다
 			"CastShadow", sol::property(
 				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bCastShadow; },

@@ -23,6 +23,8 @@ public:
 	static TUniquePtr<FStaticMeshData> CreateUnitQuad(const FVector4& Color = FVector4(1.0f, 1.0f, 1.0f, 1.0f));
 
 	static TUniquePtr<FStaticMeshData> CreateSphere(float _radius, uint32 _numSlices, uint32 _numStacks, const FVector4& Color);
+	// 원점 중심 Z축 캡슐. 전체 높이 = CylinderHeight + 2 * Radius (진화 도형 단계 캐릭터용 "Capsule")
+	static TUniquePtr<FStaticMeshData> CreateCapsule(float Radius, float CylinderHeight, uint32 NumSlices, uint32 NumStacks, const FVector4& Color);
 
 	// 캡슐 조각. 반구는 +Z쪽 반쪽(밑면 없음), 원기둥은 Z축 높이 1에 뚜껑이 없다.
 	// 둘레 분할 수를 같게 만들어야 이어 붙인 자리가 맞는다.
