@@ -6,6 +6,7 @@
 #include "Script/LuaActorRef.h"
 #include "Script/LuaWidgetRef.h"
 #include "Script/CoroutineScheduler.h"
+#include "Script/LuaScriptManager.h"
 #include "Engine/World.h"
 #include "Engine/GameplayStatics.h"
 #include "Engine/GameInstance.h"
@@ -32,14 +33,16 @@ namespace LuaBindingsDetail
 {
 	AActor* OwnerFromEnv(sol::this_environment& ThisEnv)
 	{
-		if (!ThisEnv)
-			return nullptr;
-
-		sol::environment& Env = ThisEnv;
-		sol::optional<FLuaActorRef> Ref = Env["obj"];
-		return Ref
-			? Ref->Get()
-			: nullptr;
+		// 액터 스크립트의 함수: 그 environment의 obj
+		if (ThisEnv)
+		{
+			sol::environment& Env = ThisEnv;
+			sol::optional<FLuaActorRef> Ref = Env["obj"];
+			if (Ref)
+				return Ref->Get();
+		}
+		// 모듈(require) 함수: obj가 없으므로 지금 Lua를 실행 중인 액터 (FLuaScriptManager::FScopedOwner)
+		return FLuaScriptManager::Get().GetCurrentOwner();
 	}
 
 
@@ -123,6 +126,7 @@ namespace LuaBindingsDetail
 				Button.OnClicked = [OwnerRef, Fn]
 					{
 						if (!OwnerRef.Get()) return;              // 액터가 이미 지워졌다
+						FLuaScriptManager::FScopedOwner Scope(OwnerRef.Get());
 						sol::protected_function_result Result = Fn();
 						if (!Result.valid())
 						{
