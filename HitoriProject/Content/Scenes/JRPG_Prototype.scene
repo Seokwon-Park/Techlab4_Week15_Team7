@@ -278,7 +278,7 @@
                     ],
                     "Properties": {
                         "FolderPath": "System",
-                        "ScriptPath": "Content/Scripts/jrpg_game.lua",
+                        "ScriptPath": "Content/Scripts/jrpg_main.lua",
                         "bActorEnableCollision": false
                     }
                 },

@@ -1,4 +1,4 @@
--- 대사와 스태프롤 (소유: D). jrpg_game.lua가 require로 불러온다.
+-- 대사와 스태프롤 (소유: D). jrpg_main.lua, jrpg_ui.lua, jrpg_field.lua가 쓴다.
 
 local TEAM_CREDITS = {
     cohort = "KRAFTON JUNGLE  ·  Game Tech Lab 4기  ·  Team 8",
