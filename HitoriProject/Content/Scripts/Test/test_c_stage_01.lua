@@ -1,0 +1,112 @@
+local Battle = require("jrpg_battle")
+local EnemyData = require("jrpg_data_enemy")
+local Evo = require("jrpg_evolution")
+local Session = require("jrpg_session")
+local Transfer = require("Test.stage_preview_transfer")
+local UI = require("jrpg_ui")
+
+local originalBoss
+local originalEncounters
+local originalEnterField
+local door
+local doorReveal
+local barrier
+local portal
+local portalTrigger
+local portalSurface
+local portalLabel
+local markers = {}
+local exitOpen = false
+local skipHeld = false
+
+local function SetExitOpen(open)
+    door.Visible = not open
+    barrier.CollisionMode = open and "None" or "QueryAndPhysics"
+    portalTrigger.CollisionMode = open and "QueryOnly" or "None"
+    portalSurface.Visible = open
+    portalLabel.Visible = open
+    for _, marker in ipairs(markers) do
+        marker.Visible = open
+        marker.CollisionMode = "None"
+    end
+    exitOpen = open
+end
+
+local function EnterFieldAfterBattle(showWelcomeToast)
+    originalEnterField(showWelcomeToast)
+    local battle = Battle.GetBattleState()
+    if battle.encounterId == "boss" and Session.Run.defeated.boss then
+        doorReveal.OnBossReturn()
+    end
+end
+
+function BeginPlay()
+    Transfer.Clear()
+    local gate = GetActorByName("Stage01_ExitWall")
+    portal = GetActorByName("Stage02_Portal")
+    if GetActorByName("Stage01_DoorWest") then
+        doorReveal = require("Test.stage01_door_reveal")
+        doorReveal.Init(gate, portal)
+        originalEnterField = Battle.Flow.EnterField
+        Battle.Flow.EnterField = EnterFieldAfterBattle
+    else
+        door = gate:GetComponent("UStaticMeshComponent")
+        door.CollisionMode = "None"
+        barrier = gate:GetComponent("GateBarrier")
+        portalTrigger = portal:GetComponent("BoxComponent")
+        portalSurface = portal:GetComponent("PortalSurface")
+        portalLabel = portal:GetComponent("PortalLabel")
+        portalSurface.CollisionMode = "None"
+        portalSurface:SetMaterialUnlit(0, true)
+        for _, name in ipairs({ "Stage01_DoorMarker_Tex_Left", "Stage01_DoorMarker_Tex_Right" }) do
+            table.insert(markers, GetActorByName(name):GetComponent("UStaticMeshComponent"))
+        end
+        SetExitOpen(false)
+    end
+
+    originalBoss = EnemyData.ENEMY_DB.boss
+    originalEncounters = EnemyData.ENCOUNTER_DB
+    EnemyData.ENEMY_DB.boss = {
+        id = "boss", kind = "boss", name = "Stage 1: Texture", maxHp = 110,
+        atk = 14, spd = 8, scale = originalBoss.scale, actorName = "Enemy_Boss",
+        unlockFeature = not doorReveal and "texture" or nil, bossException = "texture",
+        patterns = {{
+            id = "texture_slam", name = "Slam", targetRule = "random", warnLeadMs = 650,
+            hits = {{ timeMs = 1100, cells = "VERTICAL", dmgMult = 1, telegraph = { "grid" }, element = "none" }},
+        }},
+    }
+    EnemyData.ENCOUNTER_DB = { goblin = { enemies = { "goblin" } } }
+    Evo.SetAlwaysOn("Enemy_Boss", "Texture")
+end
+
+function Tick()
+    Session.Run.zoneName = "스테이지 1"
+    local skip = IsInputKeyDown("K")
+    if skip and not skipHeld and Session.State == "BATTLE" then
+        Battle.DebugForceWin()
+    end
+    skipHeld = skip
+
+    local defeated = Session.Run.defeated and Session.Run.defeated.boss == true
+    if doorReveal then
+        doorReveal.Tick(defeated)
+        return
+    end
+    if exitOpen ~= defeated then
+        if defeated then Evo.SetStage(math.max(Evo.GetStage(), 1)) end
+        SetExitOpen(defeated)
+        if defeated then
+            UI.ShowToast("Texture unlocked. The exit is open.", 4)
+            print("[Stage01 Preview] Boss cleared, texture unlocked, exit opened")
+        end
+    end
+end
+
+function EndPlay()
+    if Battle.Flow.EnterField == EnterFieldAfterBattle then
+        Battle.Flow.EnterField = originalEnterField
+    end
+    EnemyData.ENEMY_DB.boss = originalBoss
+    EnemyData.ENCOUNTER_DB = originalEncounters
+    Evo.ClearAlwaysOn("Enemy_Boss")
+end
