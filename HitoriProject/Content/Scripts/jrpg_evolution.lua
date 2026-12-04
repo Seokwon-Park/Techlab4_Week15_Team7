@@ -12,6 +12,11 @@
 --   Evo.SetAlwaysOn(actor, "Light", ...)   보스 예외: 이 액터는 해당 기능이 항상 켜짐
 --   Evo.Features                   기능 목록 (순서 = 단계 번호). 각 항목 { Id, Name }
 --   Evo.Feature(n)                 n단계 기능 항목 (진화 연출의 "OO 기능 획득" 문구용)
+--   Evo.InitScene()                씬 시작 때 한 번: 진화 대응 오브젝트를 찾아 지금 단계 버전으로 맞춘다
+--                                  (씬에 "EvoDirector" 액터 + jrpg_evolution_director.lua를 두면 자동)
+--   Evo.ApplyVersions()            버전 다시 적용 (단계가 바뀌면 자동으로 불린다)
+--   Evo.ScanVersionedObjects()     레벨을 다시 훑는다 (런타임에 액터를 새로 만들었을 때)
+--   버전 컴포넌트 이름 규칙(_Shape/_Tex/_Mesh)은 아래 "진화 대응 오브젝트" 절 참고
 --
 -- 기능 이름 (단계 순서): Texture, 3D, Audio, StaticMesh, Animation, Light, Shadow, Particle, Terrain
 --   단계 N이면 1..N번 기능이 켜져 있다. 오타는 에러로 알려 준다.
@@ -125,6 +130,8 @@ end
 -- 예: Evo.SetAlwaysOn(GetActorByName("Boss_06"), "Light")
 -- 나중에 진화 대응 컴포넌트의 속성(씬에서 지정)으로도 같은 표를 채운다.
 
+local Versioned = nil             -- ScanVersionedObjects 결과 (nil = 아직 안 찾음)
+
 function Evo.SetAlwaysOn(actor, ...)
     local key = ActorKey(actor)
     if not key then error("Evo.SetAlwaysOn: invalid actor", 2) end
@@ -134,11 +141,93 @@ function Evo.SetAlwaysOn(actor, ...)
         set[feature] = true
     end
     AlwaysOn[key] = set
+    if Versioned then Evo.ApplyVersions() end   -- 이미 적용된 씬이면 바로 반영
 end
 
 function Evo.ClearAlwaysOn(actor)
     local key = ActorKey(actor)
     if key then AlwaysOn[key] = nil end
+    if Versioned then Evo.ApplyVersions() end
+end
+
+-- ── 진화 대응 오브젝트 (도형 / 텍스처 / 메시 버전 전환) ──────────────────
+-- 씬 규칙 (C가 배치할 때):
+--   한 액터 안에 같은 이름 + 접미사로 버전 컴포넌트를 형제로 둔다.
+--     Wall_Shape  : 도형 (단색 큐브 등)            ← 0단계
+--     Wall_Tex    : 텍스처 입은 도형 (선택)         ← Texture 이후
+--     Wall_Mesh   : 실제 모델                       ← StaticMesh 이후
+--   없는 버전은 건너뛴다 (예: _Shape와 _Mesh만 있으면 Texture 단계에서도 _Shape).
+--   지금 단계에 맞는 버전만 보이고 충돌한다. 나머지는 숨기고 충돌을 끈다.
+--   버전을 서로의 자식으로 두지 말 것 (숨기기가 자식까지 퍼진다).
+--   보스 예외는 Evo.SetAlwaysOn(액터 이름, "StaticMesh") 등으로 지정하면 그 액터만 앞 버전을 쓴다.
+
+local Suffixes = { "_Shape", "_Tex", "_Mesh" }
+local VersionOrder = { Shape = 1, Tex = 2, Mesh = 3 }
+
+-- 레벨의 모든 액터에서 버전 컴포넌트를 찾는다. 씬 시작 때 한 번 (디렉터 스크립트가 부른다)
+function Evo.ScanVersionedObjects()
+    Versioned = {}
+    for _, actor in ipairs(GetAllActors()) do
+        local groups = {}
+        for _, name in ipairs(actor:GetComponentNames()) do
+            for _, suffix in ipairs(Suffixes) do
+                if #name > #suffix and name:sub(-#suffix) == suffix then
+                    local base = name:sub(1, -#suffix - 1)
+                    local version = suffix:sub(2)
+                    local comp = actor:GetComponent(name)
+                    groups[base] = groups[base] or {}
+                    groups[base][version] = {
+                        Comp = comp,
+                        -- 끄기 전 충돌 방식을 기억해 두었다가 켤 때 되돌린다
+                        Collision = comp:IsPrimitive() and comp.CollisionMode or nil,
+                    }
+                end
+            end
+        end
+        for base, versions in pairs(groups) do
+            table.insert(Versioned, { Actor = actor, Base = base, Versions = versions })
+        end
+    end
+    print(string.format("[Evo] versioned objects: %d", #Versioned))
+    return #Versioned
+end
+
+-- 이 액터가 지금 써야 할 버전 이름 ("Shape" / "Tex" / "Mesh"). 없는 버전은 한 단계씩 내려간다
+local function PickVersion(actor, versions)
+    local want = 1
+    if Evo.HasFor(actor, "StaticMesh") then want = 3
+    elseif Evo.HasFor(actor, "Texture") then want = 2 end
+    local best, bestOrder = nil, 0
+    local lowest, lowestOrder = nil, 99
+    for version in pairs(versions) do
+        local order = VersionOrder[version]
+        if order <= want and order > bestOrder then best, bestOrder = version, order end
+        if order < lowestOrder then lowest, lowestOrder = version, order end
+    end
+    return best or lowest    -- 원하는 단계 이하가 하나도 없으면 가장 낮은 버전
+end
+
+function Evo.ApplyVersions()
+    if not Versioned then return end
+    for _, entry in ipairs(Versioned) do
+        if entry.Actor:IsValid() then
+            local pick = PickVersion(entry.Actor, entry.Versions)
+            for version, v in pairs(entry.Versions) do
+                if v.Comp:IsValid() then
+                    local on = version == pick
+                    v.Comp.Visible = on
+                    if v.Collision then v.Comp.CollisionMode = on and v.Collision or "None" end
+                end
+            end
+        end
+    end
+end
+
+-- 씬 시작 때 디렉터가 부른다: 찾기 + 적용 + 단계 변경 시 자동 적용
+function Evo.InitScene()
+    Evo.ScanVersionedObjects()
+    Evo.ApplyVersions()
+    Evo.OnChanged(function() Evo.ApplyVersions() end)
 end
 
 return Evo

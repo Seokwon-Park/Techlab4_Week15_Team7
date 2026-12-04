@@ -1,0 +1,33 @@
+-- jrpg_evolution_director.lua — 씬마다 하나 두는 진화 디렉터 (담당: B)
+-- 스테이지 씬에 "EvoDirector" 액터를 만들고 이 스크립트를 붙인다 (C가 배치).
+--   BeginPlay: 진화 대응 오브젝트(_Shape/_Tex/_Mesh)를 찾아 지금 단계 버전으로 맞춘다
+--   디버그 키 (발표 빌드에도 남긴다, 기획 15장):
+--     PageUp   : 단계 +1
+--     PageDown : 단계 -1
+--     Home     : 단계 0
+--     End      : 단계 9
+
+local Evo = require("jrpg_evolution")
+
+local Keys = { "PageUp", "PageDown", "Home", "End" }
+local Prev = {}
+
+local function Pressed(key)
+    local down = IsInputKeyDown(key)
+    local edge = down and not Prev[key]
+    Prev[key] = down
+    return edge
+end
+
+function BeginPlay()
+    Evo.InitScene()
+    for _, k in ipairs(Keys) do Prev[k] = IsInputKeyDown(k) end
+    print(string.format("[Evo] director ready (stage %d). PageUp/PageDown +-1, Home 0, End 9", Evo.GetStage()))
+end
+
+function Tick(dt)
+    if Pressed("PageUp") then Evo.Advance() end
+    if Pressed("PageDown") then Evo.SetStage(Evo.GetStage() - 1) end
+    if Pressed("Home") then Evo.SetStage(0) end
+    if Pressed("End") then Evo.SetStage(Evo.MaxStage) end
+end

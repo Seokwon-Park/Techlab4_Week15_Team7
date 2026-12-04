@@ -168,6 +168,25 @@ namespace LuaBindingsDetail
 						}
 				return false;
 			},
+			// 이 액터의 컴포넌트를 이름으로 찾는다 (전역 GetComponentByName은 스크립트 주인 액터만 본다)
+			"GetComponent", [](const FLuaActorRef& Ref, const FString& Name) -> sol::optional<FLuaComponentRef>
+			{
+				for (UActorComponent* Component : Deref(Ref).GetComponents())
+					if (Component && Component->GetName() == Name)
+						return FLuaComponentRef::Make(Component);
+				return sol::nullopt;
+			},
+			// 컴포넌트 이름 목록 (씬에 적힌 이름)
+			"GetComponentNames", [](const FLuaActorRef& Ref, sol::this_state State)
+			{
+				sol::state_view Lua(State);
+				sol::table Result = Lua.create_table();
+				int32 Index = 1;
+				for (UActorComponent* Component : Deref(Ref).GetComponents())
+					if (Component)
+						Result[Index++] = Component->GetName();
+				return Result;
+			},
 			"GetOverlappingActors", [](const FLuaActorRef& Ref, sol::this_state State)
 			{
 				TArray<AActor*> Actors;
@@ -334,6 +353,18 @@ namespace LuaBindingsDetail
 				}
 				return sol::nullopt;
 			});
+		// 현재 레벨의 모든 액터 (진화 대응 오브젝트를 찾을 때 한 번씩 쓴다. 매 프레임 부르지 말 것)
+		Lua.set_function("GetAllActors", [](sol::this_environment Env, sol::this_state State)
+			{
+				UWorld* World = WorldFromEnv(Env, "GetAllActors");
+				sol::state_view Lua(State);
+				sol::table Result = Lua.create_table();
+				int32 Index = 1;
+				for (AActor* Actor : World->GetCurrentLevel()->GetActors())
+					if (Actor)
+						Result[Index++] = FLuaActorRef::Make(Actor);
+				return Result;
+			});
 		Lua.set_function("GetComponentByName", [](sol::this_environment Env, const std::string& Name) -> sol::optional<FLuaComponentRef>
 			{
 				AActor* Owner = OwnerFromEnv(Env);
@@ -479,6 +510,41 @@ namespace LuaBindingsDetail
 						throw sol::error("Component is not a scene component.");
 					}
 				}),
+			// 보이기. 자식 컴포넌트까지 같이 바꾼다 (진화 대응 오브젝트의 버전 전환용)
+			"Visible", sol::property(
+				[](const FLuaComponentRef& Ref) { return Deref(Ref).IsVisible(); },
+				[](const FLuaComponentRef& Ref, bool bVisible)
+				{
+					if (auto* SceneComp = Cast<USceneComponent>(&Deref(Ref)))
+						SceneComp->SetVisibility(bVisible, true);
+					else
+						throw sol::error("Component is not a scene component.");
+				}),
+			// 충돌 방식: "None" / "QueryOnly" / "PhysicsOnly" / "QueryAndPhysics". 끄기 전 값을 Lua가 기억했다가 되돌린다
+			"CollisionMode", sol::property(
+				[](const FLuaComponentRef& Ref) -> std::string
+				{
+					switch (PrimitiveOf(Ref).BodyInstance.CollisionEnabled)
+					{
+					case ECollisionEnabled::NoCollision: return "None";
+					case ECollisionEnabled::QueryOnly: return "QueryOnly";
+					case ECollisionEnabled::PhysicsOnly: return "PhysicsOnly";
+					default: return "QueryAndPhysics";
+					}
+				},
+				[](const FLuaComponentRef& Ref, const std::string& Mode)
+				{
+					ECollisionEnabled Value;
+					if (Mode == "None") Value = ECollisionEnabled::NoCollision;
+					else if (Mode == "QueryOnly") Value = ECollisionEnabled::QueryOnly;
+					else if (Mode == "PhysicsOnly") Value = ECollisionEnabled::PhysicsOnly;
+					else if (Mode == "QueryAndPhysics") Value = ECollisionEnabled::QueryAndPhysics;
+					else throw sol::error("CollisionMode must be None, QueryOnly, PhysicsOnly or QueryAndPhysics.");
+					UPrimitiveComponent& Primitive = PrimitiveOf(Ref);
+					Primitive.BodyInstance.CollisionEnabled = Value;
+					Primitive.UpdateCollisionSettings();
+				}),
+			"IsPrimitive", [](const FLuaComponentRef& Ref) { return Cast<UPrimitiveComponent>(&Deref(Ref)) != nullptr; },
 			"SimulatePhysics", sol::property(
 				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bSimulatePhysics; },
 				[](const FLuaComponentRef& Ref, bool bSimulate) { PrimitiveOf(Ref).SetSimulatePhysics(bSimulate); }),
