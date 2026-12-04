@@ -7,6 +7,20 @@ local PartyData = require("jrpg_data_party")
 local Text      = require("jrpg_text")
 
 local M = { W = {} }             -- W: 이름 -> 위젯 (Boot, Title, Dialogue, FieldHUD, Battle, Pause, Notice, ...)
+
+-- 통합 창구(jrpg_present)는 이 모듈을 require하므로, 서로 물리지 않게 처음 쓸 때 불러온다.
+local PresentModule, PresentFailed = nil, false
+local function Present()
+    if PresentModule or PresentFailed then return PresentModule end
+    local ok, P = pcall(require, "jrpg_present")
+    if ok then
+        PresentModule = P
+    else
+        PresentFailed = true   -- 매 프레임 경로에서 불리므로 실패는 한 번만 알린다
+        print("[UI] jrpg_present 로드 실패: " .. tostring(P))
+    end
+    return PresentModule
+end
 local W, Actors, Run = M.W, S.Actors, S.Run
 local SOUNDS = Util.SOUNDS
 
@@ -64,9 +78,14 @@ function M.CreateWidgets()
     W.Pause    = CreateWidget("Content/UI/JRPG/JRPG_Pause.widget")
     W.Notice   = CreateWidget("Content/UI/JRPG/JRPG_Notice.widget")
     M.ApplyUIEvolution(GetGameValue("Evo.Stage", 0), true)
+    -- 진화 단계가 바뀌면 UI 티어·안내 배너·효과음이 자동으로 따라가게 연결
+    local P = Present()
+    if P then P.AttachEvolution() end
 end
 
 function M.DestroyWidgets()
+    -- 엔진 require는 package 라이브러리를 열지 않으므로 이미 불러 둔 모듈만 쓴다
+    if PresentModule then PresentModule.DetachEvolution() end
     for _, w in pairs(W) do
         if w and w:IsValid() then
             w:Destroy()
@@ -381,7 +400,14 @@ end
 -- ============================================================================
 -- 필드 HUD
 -- ============================================================================
+-- 매 프레임 불리는 갱신 함수에 오버레이 타이머를 실어 보낸다 (같은 프레임 중복은 Present.Tick이 무시)
+local function AutoTick()
+    local P = Present()
+    if P then P.Tick() end
+end
+
 function M.RefreshFieldHUD(pos)
+    AutoTick()
     local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
     local zoneName = Run.zoneName or string.format("스테이지 %d · 엔진 진화 구역", math.min(9, evoStage + 1))
     if not Run.zoneName and pos then
@@ -477,6 +503,7 @@ end
 
 -- Battle: 전투 상태(읽기만 한다), active: 지금 행동할 직업, turnOrder: 속도순 슬롯 번호
 function M.RefreshBattle(Battle, active, turnOrder)
+    AutoTick()
     local e = Battle.enemy
     if not e then return end
     local isIntro = (Battle.subState == "INTRO")
