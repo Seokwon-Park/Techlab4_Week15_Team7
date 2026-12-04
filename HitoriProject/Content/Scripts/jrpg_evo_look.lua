@@ -1,8 +1,11 @@
 -- ============================================================================
 -- jrpg_evo_look.lua — 머티리얼 겉모습 (담당: B)
 -- ============================================================================
--- 진화 1단계 "텍스처" 토글 + 동작 표현용 색(깜빡임·회색)을 한 곳에서 칠한다.
--- 둘 다 같은 BaseColor를 건드리므로 따로 쓰면 서로 덮어쓴다. 그래서 여기서 합쳐서 쓴다.
+-- 진화 1단계 "텍스처", 6단계 "빛" 토글 + 동작 표현용 색(깜빡임·회색)을 한 곳에서 칠한다.
+-- 모두 같은 메시 머티리얼 인스턴스를 건드리므로 따로 쓰면 서로 덮어쓴다. 그래서 여기서 합쳐서 쓴다.
+--
+--   빛 꺼짐 (Light 기능 전, 보스 6 예외 제외): 머티리얼을 Unlit으로 → 조명·노멀 맵 없이 색 그대로 보인다.
+--     빛을 얻으면 원래 머티리얼 설정(대부분 Lit)으로 돌아간다. 노멀 맵은 Lit에서만 쓰이므로 같이 켜진다.
 --
 --   텍스처 꺼짐 (Texture 기능 전, 보스 예외 제외):
 --     BaseColor 텍스처를 흰 텍스처로 바꾸고, 원래 색 × 텍스처 평균색으로 칠한다 → 같은 물체가 평균색 단색으로 보인다.
@@ -59,6 +62,7 @@ end
 local function Paint(e)
     if not e.Actor:IsValid() then return end
     local texOn = Evo.HasFor(e.Actor, "Texture") and not e.Gray
+    local lit = Evo.HasFor(e.Actor, "Light")
     local t = e.Tint
     for _, s in ipairs(e.Slots) do
         if s.Comp:IsValid() then
@@ -74,11 +78,13 @@ local function Paint(e)
             end
             r, g, b = r * t[1], g * t[2], b * t[3]
             -- 바뀐 것만 쓴다 (안 바뀐 슬롯은 머티리얼 인스턴스를 만들지 않는다)
-            local key = string.format("%s|%.4f|%.4f|%.4f", tostring(tex), r, g, b)
-            local original = string.format("%s|%.4f|%.4f|%.4f", tostring(s.Tex), c[1], c[2], c[3])
+            local key = string.format("%s|%.4f|%.4f|%.4f|%s", tostring(tex), r, g, b, tostring(lit))
+            local original = string.format("%s|%.4f|%.4f|%.4f|true", tostring(s.Tex), c[1], c[2], c[3])
             if key ~= (s.Written or original) then
                 if tex then s.Comp:SetMaterialTexture(s.Slot, TexParam, tex) end
                 s.Comp:SetMaterialVector(s.Slot, ColorParam, r, g, b, c[4])
+                -- true = Unlit 강제, nil = 원래 머티리얼 설정
+                s.Comp:SetMaterialUnlit(s.Slot, (not lit) or nil)
                 s.Written = key
             end
         end
@@ -113,7 +119,9 @@ function Look.InitScene()
         local e = Entry(actor)
         for _, s in ipairs(e.Slots) do if s.Tex then textured = textured + 1 end end
     end
-    print(string.format("[Evo] textured material slots: %d", textured))
+    local total = 0
+    for _, e in pairs(Actors) do total = total + #e.Slots end
+    print(string.format("[Evo] material slots: %d (textured %d)", total, textured))
     Look.RefreshAll()
     Evo.AddApplier(Look.RefreshAll)
 end
