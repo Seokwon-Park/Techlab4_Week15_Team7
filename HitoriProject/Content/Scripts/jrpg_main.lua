@@ -257,7 +257,16 @@ EnterResultScreen = function()
     StartCameraFade(0.6, 0.0, 0.45, 0.0, 0.0, 0.0, false)
 end
 
-Field.Flow.StartBattle = Battle.Start
+-- 필드에서 적을 만나면 필드 화면이 깨지고 그 아래로 전투가 드러난다.
+-- 전투 인트로(1.55초)가 끝나 입력을 받기 전에 조각이 다 떨어지게 한다.
+local SHATTER_CRACK_TIME = 0.35
+local SHATTER_FALL_TIME  = 1.1
+
+Field.Flow.StartBattle = function(enemyId)
+    -- 이 함수가 없는 이전 엔진 빌드에서도 전투는 시작되어야 한다
+    if StartScreenShatter then StartScreenShatter(0.5, 0.5, SHATTER_CRACK_TIME, SHATTER_FALL_TIME) end
+    Battle.Start(enemyId)
+end
 Battle.Flow.EnterField = EnterField
 Battle.Flow.EnterEndingCutscene = EnterEndingCutscene
 Battle.Flow.EnterGameOver = EnterGameOver
