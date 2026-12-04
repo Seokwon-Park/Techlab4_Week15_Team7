@@ -16,7 +16,6 @@ local JUDGE_CONFIG = {
     dodgeHalfMs          = 150.0,
     parryHalfMs          = 70.0,
     inputLockMs          = 300.0,
-    tankDodgeMult        = 1.5,
     softSkillMult        = 1.3,
     blindMult            = 1.2,
     skillPerfectGrantsAp = false,  -- AGENTS.md 5장 미결정(제안: false)

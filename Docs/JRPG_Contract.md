@@ -19,8 +19,8 @@
 - `Battle.Tick(dt, pressed)` — 전투 상태 머신 갱신 (판정은 내부 `BattleClock`의 `GetDeltaTime()` 실시간 기준)
 - `Battle.TriggerCommand(cmd, arg)` — `"ATTACK" | "SKILL" | "SKILL2" | "SWITCH"`
 - `Battle.SelectTarget(enemyIdx)` — 다수 적 대상 선택 (`1..3`)
-- `Battle.OpenReserveSwapMenu()` / `Battle.ConfirmReserveSwap(reserveIdx)` / `Battle.CloseReserveSwapMenu()`
-- `Battle.HandleTimingClick()` — 타이밍 바 클릭 처리
+- `Battle.ConfirmReserveSwap(reserveIdx)` / `Battle.CloseReserveSwapMenu()` (교체 창은 `TriggerCommand("SWITCH")`로 연다)
+- 타이밍 바 클릭은 `Battle.Tick`이 `pressed["MouseClick"]`으로 직접 받는다. `BtnTimingHit`에 함수를 연결하면 두 번 입력된다
 - `Battle.Subscribe(listener)` — 판정·전투 이벤트 리스너 등록 `(eventName, payload)` (D/B가 구독)
 - `Battle.DebugForceWin()` — 디버그 즉시 승리
 
@@ -55,7 +55,13 @@
   - `"ALL_CELLS"` = `{ "UP", "DOWN", "LEFT", "CENTER", "RIGHT" }` (쳐내기 전용)
 - `telegraph`: `"grid"`, `"pattern"`, `"audio"`, `"weapon"`, `"windup"`, `"feint"`, `"flash"`, `"shadow"`, `"particle"`
 - `element`: `"none"`(기본), `"fire"`(회피만 가능), `"electric"`(쳐내기만 가능)
-- `targetRule`: `"random"`(도발 우선), `"lowest_hp"`, `"all_allies"`(파티 전체)
+- `targetRule` (패턴마다): `"random"`(기본), `"lowest_hp"`, `"all_allies"`(파티 전체)
+  - 도발 중이면 `"random"`과 `"lowest_hp"`는 도발한 탱커를 노린다. `"all_allies"`에는 도발이 듣지 않는다
+- `patternSelect` (적마다): `"cycle"`(순서대로, 기본), `"random"`, `"hp_phase"`
+  - `"hp_phase"`는 HP 비율이 패턴의 `hpMin` 초과 `hpMax` 이하일 때만 그 패턴을 쓴다. 안 쓰면 `hpMin = 0.0`, `hpMax = 1.0`. 맞는 패턴이 없으면 전체에서 고른다
+- `kind`: `"mob"`, `"boss"`, `"final_boss"`
+  - `"boss"`를 이기면 전원 완전 회복 후 필드로, `"final_boss"`를 이기면 엔딩으로 간다
+- `patterns`가 없는 적은 프로토타입 기본 패턴을 쓴다. 프로토타입 보스의 2페이즈와 전체 메테오도 `patterns`가 없는 보스에게만 나온다
 
 ### 2.2 적 패턴 예시 (3연타 포함)
 ```lua
@@ -99,23 +105,39 @@ s2_boss = {
 }
 ```
 
+- `ENCOUNTER_DB`도 `ENEMY_DB`처럼 `jrpg_data_enemy.lua`가 반환하는 테이블에 넣는다
+- `Battle.Start(id)`는 `ENCOUNTER_DB`에서 먼저 찾고, 없으면 `ENEMY_DB`의 적 하나로 시작한다
+- `ENEMY_DB`에 없는 적 ID는 로그를 남기고 건너뛴다
+- `tutorialId`는 아직 전투 코드가 읽지 않는다
+
 ---
 
 ## 3. 판정 · 전투 이벤트 목록 (소비자: D UI/사운드, B 연출)
 
-| 이벤트명 | 발생 시점 | Payload | 관련 `feat/UI` 위젯 |
+`side`는 `"ALLY"` 또는 `"ENEMY"`이고, `slotIdx`는 그 편의 자리 번호(1~3)다.
+
+| 이벤트명 | 발생 시점 | Payload | 관련 위젯 |
 |---|---|---|---|
 | `Battle.Started` | 전투 진입 | `{ encounterId, isBoss, enemyCount }` | `JRPG_Battle` |
-| `Battle.TurnStarted` | 턴 시작 | `{ side, slotIdx, actorId, turnQueue }` | `TurnOrderPanel`, `TurnQueueBg1..6` |
+| `Battle.TurnStarted` | 턴 시작 | `{ side, slotIdx, actorId, turnQueue, round }` | `TurnOrderPanel`, `TurnQueueBg1..6` |
 | `Battle.ApChanged` | 공용 AP 변동 | `{ ap, maxAp, delta, reason }` | `SharedApPanel`, `SharedApPip1..5_On` |
-| `Battle.TargetChanged` | 대상 적 변경 | `{ enemyIdx }` | `EnemySelected1..3` |
-| `Battle.AttackJudge` | 아군 공격 판정 | `{ slotIdx, enemyIdx, grade, offsetMs, mult, apGain }` | `JudgePopupText` |
-| `Battle.DodgeWarn` | 적 타격 예고 시작 | `{ targetSlots, hitIdx, cells, leadMs, telegraph, element, allowVertical }` | `DodgeGridPanel` (`DodgeCell_*`) |
-| `Battle.DefenseJudge` | 회피/쳐내기/피격 판정 | `{ targetSlots, hitIdx, result, dir, offsetMs, apGain, counterDmg }` | `JudgePopupText`, `DodgeGridPanel` |
-| `Battle.InputLocked` | 판정 창 밖 오입력 잠금 | `{ lockMs, key }` | `DodgePromptText` |
+| `Battle.TargetChanged` | 대상 적 변경 (쓰러져서 자동으로 바뀔 때 포함) | `{ enemyIdx }` | `EnemySelected1..3` |
+| `Battle.AttackJudge` | 타이밍 바 판정 (기본 공격, 광폭 연타 첫 타, 정밀사격) | `{ slotIdx, enemyIdx, action, grade, offsetMs, mult, apGain }` | `JudgePopupText` |
+| `Battle.DodgeWarn` | 적 타격 예고 시작 | `{ targetSlots, hitIdx, hitTotal, cells, cellPreset, leadMs, timeMs, telegraph, element, allowVertical }` | `DodgeGridPanel` (`DodgeCell_*`) |
+| `Battle.DefenseJudge` | 회피/쳐내기/피격 판정 | `{ targetSlots, hitIdx, hitTotal, result, dir, offsetMs, damage, apGain, counterDmg, element }` | `JudgePopupText`, `DodgeGridPanel` |
+| `Battle.InputLocked` | 판정 창 밖 오입력 잠금 | `{ lockMs, key, offsetMs, reason }` | `DodgePromptText` |
+| `Battle.InputBlocked2D` | 2D 단계에서 W/S 입력 | `{ key }` | `DodgePromptText` |
 | `Battle.DamageApplied` | 피해/회복 확정 | `{ side, slotIdx, amount, isHeal, isCounter, isDead }` | `DamageNum_Enemy1..3`, `DamageNum_Ally1..3` |
-| `Battle.BuffChanged` | 버프/도발 변동 | `{ buffs }` | `BattleBuffText` |
+| `Battle.BuffChanged` | 효과가 걸림, 라운드가 지남, 교체로 풀림 | `{ buffs }` | `BattleBuffText` |
 | `Battle.Ended` | 승패 확정 | `{ outcome, encounterId, isBoss, unlockEvo, stats }` | `JRPG_Result` / `JRPG_GameOver` |
+
+- `grade`: `"PERFECT"`, `"GOOD"`, `"MISS"`. `action`: `"ATTACK"`, `"BERSERK_COMBO"`, `"SNIPE"`
+- `offsetMs`: 음수 = 빠름, 양수 = 늦음. 누르지 않고 끝난 `AttackJudge`에는 없다(`nil`)
+- `result`: `"DODGE"`, `"PARRY"`, `"HIT"`. `DefenseJudge.damage`는 예정 피해이고, 실제로 깎인 값은 `DamageApplied.amount`다
+- `cells`: `{ LEFT = true, CENTER = true, ... }`
+- `buffs`: 지금 걸린 효과 전체 목록 `{ id, turns, slotIdx }`. `id`는 `"soft_skill"`, `"taunt"`, `"paladin"`, `"enemy_blind"`이고, `slotIdx`는 `taunt`와 `paladin`에만 있다
+- `outcome`: `"VICTORY"`, `"DEFEAT"`. `unlockEvo`는 승리했을 때 적의 `unlockFeature`(없으면 `nil`)이고, 전투는 진화 단계를 직접 올리지 않는다
+- `stats`: 이번 전투의 `{ rounds, parry, dodge, damageTaken }`
 
 ---
 
@@ -139,4 +161,5 @@ clock:IsInWindow(targetTimeMs, halfMs) -- |offset| <= max(24, halfMs)
 
 ## 5. 미결정 항목 ([AGENTS.md](../../AGENTS.md) 5장)
 
-- 연타 간격(350ms) 대비 판정 창 상한, 늦은 입력 피해 확정 시점, 전체 공격 쳐내기 AP, 연타 중 사망 시 중단, 기술 Perfect AP, 성기사 강화 단일 대상 배율, 마법사 AP/범위, 도발 지속 시간은 `jrpg_battle_judge.lua`의 `opts` 설정값으로 분리해 두었으며, 확정 시 데이터 파일로 고정한다.
+- 연타 간격(350ms) 대비 판정 창 상한, 늦은 입력 피해 확정 시점, 전체 공격 쳐내기 AP, 연타 중 사망 시 중단, 기술 Perfect AP, 성기사 강화 단일 대상 배율, 마법사 AP/범위, 도발 지속 시간은 `jrpg_data_party.lua`와 `jrpg_battle_judge.lua`의 `DEFAULT_CONFIG` 설정값으로 분리해 두었으며, 확정 시 데이터 파일로 고정한다.
+- 판정 창 수치는 `jrpg_data_party.lua`의 `JUDGE_CONFIG`에서 바꾼다. `DEFAULT_CONFIG`와 이름이 같으면 `JUDGE_CONFIG`가 우선한다.
