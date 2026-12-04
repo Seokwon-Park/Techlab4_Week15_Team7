@@ -9,6 +9,9 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/MeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Render/Mesh.h"
+#include "Render/SkeletalMesh.h"
 #include "Components/LightComponentBase.h"
 #include "Render/MaterialInstanceDynamic.h"
 #include "Render/Texture2D.h"
@@ -82,6 +85,14 @@ namespace
 		for (UActorComponent* Comp : Deref(Ref).GetComponents())
 			if (auto* Particle = Cast<UParticleSubUVComponent>(Comp)) return *Particle;
 		throw sol::error("Actor does not have a ParticleSubUVComponent.");
+	}
+
+	// "Cube"·"Capsule" 같은 기본 도형 이름 또는 Content 경로
+	UStaticMesh& StaticMeshByPath(const FString& Path)
+	{
+		UStaticMesh* Mesh = UAssetManager::GetAssetByPath<UStaticMesh>(Path);
+		if (!Mesh) throw sol::error("Static mesh not found: " + Path);
+		return *Mesh;
 	}
 
 	USpringArmComponent& CameraArm(const FLuaActorRef& Ref)
@@ -198,6 +209,63 @@ namespace LuaBindingsDetail
 					if (Component && Component->GetName() == Name)
 						return FLuaComponentRef::Make(Component);
 				return sol::nullopt;
+			},
+			// 실행 중에 스태틱 메시 컴포넌트를 붙인다 (진화 도형 캐릭터처럼 씬을 고치지 않고 모양을 더할 때).
+			// 루트 컴포넌트에 붙고 충돌은 없다. 같은 이름이 이미 있으면 새로 만들지 않고 그것을 돌려준다
+			"AddStaticMeshComponent", [](const FLuaActorRef& Ref, const FString& Name, const FString& MeshPath) -> FLuaComponentRef
+			{
+				AActor& Actor = Deref(Ref);
+				if (Name.empty()) throw sol::error("AddStaticMeshComponent: name is empty.");
+				for (UActorComponent* Component : Actor.GetComponents())
+					if (Component && Component->GetName() == Name)
+						return FLuaComponentRef::Make(Component);
+
+				UStaticMesh& Mesh = StaticMeshByPath(MeshPath);
+				auto* MeshComponent = Cast<UStaticMeshComponent>(Actor.AddComponent(UStaticMeshComponent::StaticClass(), FName(Name)));
+				if (!MeshComponent) throw sol::error("AddStaticMeshComponent: could not create the component.");
+				MeshComponent->SetStaticMesh(&Mesh);
+				MeshComponent->BodyInstance.CollisionEnabled = ECollisionEnabled::NoCollision;
+				MeshComponent->UpdateCollisionSettings();
+				return FLuaComponentRef::Make(MeshComponent);
+			},
+			// 실행 중에 파티클 시스템 컴포넌트를 붙인다 (EVO-04 전투·진화·무기 리본 VFX).
+			// 같은 이름이 이미 있으면 새로 만들지 않고 템플릿만 갱신해 돌려준다
+			"AddParticleSystemComponent", [](const FLuaActorRef& Ref, const FString& Name, const FString& TemplatePath, sol::optional<bool> bAutoActivate) -> FLuaComponentRef
+			{
+				AActor& Actor = Deref(Ref);
+				if (Name.empty()) throw sol::error("AddParticleSystemComponent: name is empty.");
+				UParticleSystem* System = TemplatePath.empty() ? nullptr : UAssetManager::LoadParticleSystem(TemplatePath);
+				if (!TemplatePath.empty() && !System)
+					throw sol::error("AddParticleSystemComponent: particle system not found: " + TemplatePath);
+
+				UParticleSystemComponent* ParticleComp = nullptr;
+				for (UActorComponent* Component : Actor.GetComponents())
+				{
+					if (Component && Component->GetName() == Name)
+					{
+						ParticleComp = Cast<UParticleSystemComponent>(Component);
+						if (!ParticleComp) throw sol::error("AddParticleSystemComponent: existing component is not UParticleSystemComponent: " + Name);
+						break;
+					}
+				}
+				if (!ParticleComp)
+				{
+					ParticleComp = Cast<UParticleSystemComponent>(Actor.AddComponent(UParticleSystemComponent::StaticClass(), FName(Name)));
+					if (!ParticleComp) throw sol::error("AddParticleSystemComponent: could not create the component.");
+				}
+				if (System && ParticleComp->Template != System)
+				{
+					ParticleComp->SetTemplate(System);
+				}
+				if (bAutoActivate.value_or(false) && ParticleComp->Template)
+				{
+					ParticleComp->Activate(true);
+				}
+				else if (!bAutoActivate.value_or(false))
+				{
+					ParticleComp->Deactivate();
+				}
+				return FLuaComponentRef::Make(ParticleComp);
 			},
 			// 컴포넌트 이름 목록 (씬에 적힌 이름)
 			"GetComponentNames", [](const FLuaActorRef& Ref, sol::this_state State)
@@ -563,6 +631,17 @@ namespace LuaBindingsDetail
 					else
 						throw sol::error("Component is not a scene component.");
 				}),
+			// 게임에서 숨김 (씬의 bHiddenInGame). 자식에게 퍼뜨리지 않는다.
+			// 이 엔진은 부모 중 하나라도 숨김이면 자식도 안 그린다 → 캐릭터 캡슐이 숨김이면 붙인 메시도 안 보인다
+			"HiddenInGame", sol::property(
+				[](const FLuaComponentRef& Ref) { return Deref(Ref).IsHiddenInGame(); },
+				[](const FLuaComponentRef& Ref, bool bHidden)
+				{
+					if (auto* SceneComp = Cast<USceneComponent>(&Deref(Ref)))
+						SceneComp->SetHiddenInGame(bHidden, USceneComponent::EVisibilityPropagation::NoPropagation);
+					else
+						Deref(Ref).SetHiddenInGame(bHidden);
+				}),
 			// 충돌 방식: "None" / "QueryOnly" / "PhysicsOnly" / "QueryAndPhysics". 끄기 전 값을 Lua가 기억했다가 되돌린다
 			"CollisionMode", sol::property(
 				[](const FLuaComponentRef& Ref) -> std::string
@@ -588,6 +667,42 @@ namespace LuaBindingsDetail
 					Primitive.UpdateCollisionSettings();
 				}),
 			"IsPrimitive", [](const FLuaComponentRef& Ref) { return Cast<UPrimitiveComponent>(&Deref(Ref)) != nullptr; },
+			// 스태틱 메시 (스태틱 메시 컴포넌트만). 기본 도형 이름("Cube"·"Sphere"·"Cylinder"·"Cone"·"Capsule") 또는 Content 경로.
+			// 바꾸면 머티리얼 덮어쓰기는 지워진다 (색은 다시 칠해야 한다)
+			"StaticMesh", sol::property(
+				[](const FLuaComponentRef& Ref) -> FString
+				{
+					auto* MeshComponent = Cast<UStaticMeshComponent>(&Deref(Ref));
+					if (!MeshComponent) throw sol::error("StaticMesh requires a static mesh component.");
+					UStaticMesh* Mesh = MeshComponent->GetStaticMesh();
+					return Mesh ? Mesh->GetPath() : FString();
+				},
+				[](const FLuaComponentRef& Ref, const FString& Path)
+				{
+					auto* MeshComponent = Cast<UStaticMeshComponent>(&Deref(Ref));
+					if (!MeshComponent) throw sol::error("StaticMesh requires a static mesh component.");
+					MeshComponent->SetStaticMesh(&StaticMeshByPath(Path));
+				}),
+			// 스켈레탈 메시 (스켈레탈 메시 컴포넌트만). Content 기준 경로 (예: "FBX/Hero_Cleric/Hero_Cleric.fbx.bin").
+			// 바꾸면 머티리얼 덮어쓰기는 지워지고 본은 새 메시의 기본 포즈로 돌아간다. 애님 그래프는 Lua에서 다시 만든다
+			"SkeletalMesh", sol::property(
+				[](const FLuaComponentRef& Ref) -> FString
+				{
+					auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref));
+					if (!Skeletal) throw sol::error("SkeletalMesh requires a skeletal mesh component.");
+					USkeletalMesh* Mesh = Skeletal->GetSkeletalMesh();
+					return Mesh ? Mesh->GetPath() : FString();
+				},
+				[](const FLuaComponentRef& Ref, const FString& Path)
+				{
+					auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref));
+					if (!Skeletal) throw sol::error("SkeletalMesh requires a skeletal mesh component.");
+					USkeletalMesh* Mesh = UAssetManager::GetAssetByPath<USkeletalMesh>(Path);
+					if (!Mesh) throw sol::error("Skeletal mesh not found: " + Path);
+					if (Skeletal->GetSkeletalMesh() == Mesh) return;
+					Skeletal->SetSkeletalMesh(Mesh);
+					Skeletal->ResetPose();
+				}),
 			// 그림자 드리우기 (진화 그림자 토글). 바꾸면 그림자 캐시도 무효화된다
 			"CastShadow", sol::property(
 				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bCastShadow; },
@@ -620,6 +735,12 @@ namespace LuaBindingsDetail
 			{
 				auto* Mesh = Cast<UMeshComponent>(&Deref(Ref));
 				return Mesh ? Mesh->GetNumMaterials() : 0;
+			},
+			// 슬롯 이름 (FBX 머티리얼 이름). 텍스처가 빠진 슬롯을 이름으로 골라 채울 때 쓴다
+			"GetMaterialSlotName", [](const FLuaComponentRef& Ref, int32 Slot) -> FString
+			{
+				auto* Mesh = Cast<UMeshComponent>(&Deref(Ref));
+				return Mesh ? Mesh->GetMaterialSlotName(Slot) : FString();
 			},
 			"GetMaterialTexture", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name) -> sol::optional<FString>
 			{
@@ -693,11 +814,86 @@ namespace LuaBindingsDetail
 						Skeletal->SetAnimationPaused(bPaused);
 				}),
 			"IsSkeletal", [](const FLuaComponentRef& Ref) { return Cast<USkeletalMeshComponent>(&Deref(Ref)) != nullptr; },
+			// 메시 공간 AABB (컴포넌트 크기·회전 적용 전). 반환: Min, Max. 메시가 없으면 0, 0
+			// 임포트한 모델의 원래 키를 재서 원하는 키로 맞출 때 쓴다 (진화 적 메시)
+			"GetLocalBounds", [](const FLuaComponentRef& Ref) -> std::tuple<FVector, FVector>
+			{
+				if (auto* Scene = Cast<USceneComponent>(&Deref(Ref)))
+				{
+					const FBox Box = Scene->CalcLocalBounds();
+					return { Box.Min, Box.Max };
+				}
+				return { FVector(), FVector() };
+			},
 			// 파티클 컴포넌트인가 (SubUV 빌보드 파티클 또는 파티클 시스템). 진화 파티클 토글이 숨길 대상
 			"IsParticle", [](const FLuaComponentRef& Ref)
 			{
 				UActorComponent& Comp = Deref(Ref);
 				return Cast<UParticleSubUVComponent>(&Comp) != nullptr || Cast<UParticleSystemComponent>(&Comp) != nullptr;
+			},
+			// 파티클 시스템 에셋 경로 (.particle). UParticleSystemComponent 전용
+			"ParticleTemplate", sol::property(
+				[](const FLuaComponentRef& Ref) -> FString
+				{
+					auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref));
+					return (PSC && PSC->Template) ? UAssetManager::FindParticleSystemPath(PSC->Template) : FString();
+				},
+				[](const FLuaComponentRef& Ref, const FString& Path)
+				{
+					auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref));
+					if (!PSC) throw sol::error("ParticleTemplate requires a particle system component.");
+					UParticleSystem* System = Path.empty() ? nullptr : UAssetManager::LoadParticleSystem(Path);
+					if (!Path.empty() && !System) throw sol::error("ParticleTemplate: particle system not found: " + Path);
+					PSC->SetTemplate(System);
+				}),
+			"ActivateParticle", [](const FLuaComponentRef& Ref, sol::optional<bool> bReset)
+			{
+				if (auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref)))
+					PSC->Activate(bReset.value_or(true));
+			},
+			"DeactivateParticle", [](const FLuaComponentRef& Ref)
+			{
+				if (auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref)))
+					PSC->Deactivate();
+			},
+			"ResetParticles", [](const FLuaComponentRef& Ref)
+			{
+				if (auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref)))
+					PSC->ResetParticles();
+			},
+			// 스켈레탈 메시의 지정 본 월드 위치·회전을 따라간다 (무기/방패 소켓 부착용, EVO-04).
+			// 본 행렬의 스케일(0.01 또는 100 등)은 정규화로 제거하므로 무기 크기가 캐릭터 스케일에 오염되지 않는다.
+			"SyncToBone", [](const FLuaComponentRef& Ref, const FLuaComponentRef& SkeletalRef, const FString& BoneName,
+				sol::optional<FVector> LocalOffset, sol::optional<FRotator> LocalRot, sol::optional<FVector> LocalScale)
+			{
+				auto* SceneComp = Cast<USceneComponent>(&Deref(Ref));
+				auto* SkelComp = Cast<USkeletalMeshComponent>(&Deref(SkeletalRef));
+				if (!SceneComp || !SkelComp) return false;
+				const int32 BoneIdx = SkelComp->FindBoneIndex(BoneName);
+				if (BoneIdx < 0) return false;
+
+				const FMatrix BoneWorld = SkelComp->GetBoneWorldMatrix(BoneIdx);
+				FVector AxisX(BoneWorld.M[0][0], BoneWorld.M[0][1], BoneWorld.M[0][2]);
+				FVector AxisY(BoneWorld.M[1][0], BoneWorld.M[1][1], BoneWorld.M[1][2]);
+				FVector AxisZ(BoneWorld.M[2][0], BoneWorld.M[2][1], BoneWorld.M[2][2]);
+				if (AxisX.SizeSquared() > 1e-12f) AxisX = AxisX.Normalized(); else AxisX = FVector(1, 0, 0);
+				if (AxisY.SizeSquared() > 1e-12f) AxisY = AxisY.Normalized(); else AxisY = FVector(0, 1, 0);
+				if (AxisZ.SizeSquared() > 1e-12f) AxisZ = AxisZ.Normalized(); else AxisZ = FVector(0, 0, 1);
+
+				FMatrix BoneRigid = FMatrix::Identity;
+				BoneRigid.M[0][0] = AxisX.X; BoneRigid.M[0][1] = AxisX.Y; BoneRigid.M[0][2] = AxisX.Z;
+				BoneRigid.M[1][0] = AxisY.X; BoneRigid.M[1][1] = AxisY.Y; BoneRigid.M[1][2] = AxisY.Z;
+				BoneRigid.M[2][0] = AxisZ.X; BoneRigid.M[2][1] = AxisZ.Y; BoneRigid.M[2][2] = AxisZ.Z;
+				BoneRigid.M[3][0] = BoneWorld.M[3][0];
+				BoneRigid.M[3][1] = BoneWorld.M[3][1];
+				BoneRigid.M[3][2] = BoneWorld.M[3][2];
+
+				const FVector Off = LocalOffset.value_or(FVector(0, 0, 0));
+				const FRotator Rot = LocalRot.value_or(FRotator(0, 0, 0));
+				const FVector Scl = LocalScale.value_or(FVector(1, 1, 1));
+				const FMatrix FinalWorld = FTransform(Off, Scl, FQuat(Rot)).GetLocalMatrix() * BoneRigid;
+				SceneComp->SetWorldTransform(FinalWorld, false);
+				return true;
 			},
 			"ResetPose", [](const FLuaComponentRef& Ref)
 			{

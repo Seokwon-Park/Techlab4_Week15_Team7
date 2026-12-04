@@ -72,6 +72,9 @@ private:
 
 	// 스켈레톤의 본 설정에 따라 애니메이션의 이동값을 재생하는 메시에 맞춘다
 	FVector RetargetTranslation(const FVector& Location, int32 TrackIndex, const FBoneInfo& TargetBone) const;
+	// 이동 리타깃 모드가 Animation이 아닌 본은 스케일도 재생하는 메시 기준으로 맞춘다: 애니 값 × (메시 바인드 스케일 / 스켈레톤 기본 스케일).
+	// 리그마다 본에 스케일이 구워진 경우(믹사모 리그의 Hips 100 + 자식 0.01)에 애니 값 1이 그대로 들어가 메시가 1/100로 줄어드는 것을 막는다
+	FVector RetargetScale(const FVector& Scale, const FBoneInfo& TargetBone) const;
 
 	FString ClipName;
 	FString SkeletonPath;

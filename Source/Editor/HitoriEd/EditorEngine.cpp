@@ -160,6 +160,9 @@ bool UEditorEngine::Init()
 	InitPanels();
 	InitCommands();
 
+	// -ImportFbx=<목록 파일>이면 목록을 임포트하고 바로 종료를 요청한다
+	FEditorFileUtils::RunCommandLineImport();
+
 	return true;
 }
 
