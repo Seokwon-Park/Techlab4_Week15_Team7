@@ -2,7 +2,7 @@
 id: STAGE-04
 title: Stages 1 to 5 Scenes, Hidden Paths and Ally Join Events
 status: Waiting
-assignee: 김종곤
+assignee: 고준원
 branch:
 area: STAGE
 depends_on: [STAGE-02, STAGE-03, EVO-03]

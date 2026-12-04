@@ -40,8 +40,8 @@ Precedence on conflict: `Docs/design/` (game rules) > `Docs/plan/` (roadmap/stat
 - Always guide the user on manual verification upon completion (exact scene/file paths, controls, expected results, reset steps). Never stop at automated checks alone.
 - Respect role file ownership ([Docs/plan/Team.md](Docs/plan/Team.md)):
   - **Role A** (`박석원`): `jrpg_main.lua`, `jrpg_battle.lua`, `jrpg_data_party.lua`, `jrpg_session.lua`, `jrpg_util.lua`.
-  - **Role B** (`고준원`): Engine C++ (`Source/`), `jrpg_evolution*.lua`, `jrpg_evo_*.lua`, `jrpg_action.lua`, `jrpg_battle_actor.lua`, asset conventions.
-  - **Role C** (`김종곤`): `jrpg_field.lua`, `jrpg_data_enemy.lua`, shared stage scenes (`HitoriProject/Content/Scenes/`).
+  - **Role B** (`김종곤`): Engine C++ (`Source/`), `jrpg_evolution*.lua`, `jrpg_evo_*.lua`, `jrpg_action.lua`, `jrpg_battle_actor.lua`, asset conventions.
+  - **Role C** (`고준원`): `jrpg_field.lua`, `jrpg_data_enemy.lua`, shared stage scenes (`HitoriProject/Content/Scenes/`).
   - **Role D** (`황성민`): `HitoriProject/Content/UI/JRPG/*.widget`, `HitoriProject/Content/UI/JRPG/Textures/*`, `jrpg_ui.lua`, `jrpg_text.lua`, `jrpg_fx.lua`, `jrpg_present.lua`, fonts/sounds.
 - Coordinate before modifying another owner's files; use isolated test scenes (`Test_<Role>_*.scene`) instead of editing shared stage scenes directly.
 
