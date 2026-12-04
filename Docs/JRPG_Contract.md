@@ -28,7 +28,7 @@
 - `Field.Flow`: `jrpg_main.lua`가 채우는 전환 콜백 (`StartBattle(encounterId)`)
 - `Field.Enter(showWelcomeToast)` / `Field.Tick(dt, pressed)`
 - `Field.SelectSlot(idx)` / `Field.SwapWithReserve()` / `Field.ExecuteInteraction(target)`
-- `Field.SaveCheckpoint()` / `Field.RestoreCheckpoint()` (전투 직전 스냅샷 저장·복원, `SetGameValue` 숫자 키 사용)
+- `Field.SaveCheckpoint(encounterId, returnPosition?)` saves the run state and the supplied return position (defaults to the player's current position) before combat. `Field.SetCheckpointLevel(levelName, capsuleHalfHeight?)` registers the owning scene and optionally its player's world-space capsule half-height. With that dimension configured, proximity encounters project their return position outside the trigger and raycast down from the player's head height. The scene's player start is used if the direction is undefined or the ray finds no surface below its origin. `Field.RestoreCheckpoint()` restores the snapshot and returns the encounter ID on a successful in-run retry. The caller then starts that encounter. `Field.RestoreContinueCheckpoint()` restores the saved field position, run state, and defeated field actors after returning to the title. Its caller enters the normal field flow. Tutorial flags and elapsed time stay live across retries and title resumes.
 
 ### 1.4 `jrpg_ui.lua` (소유: D)
 - `UI.W`: 생성된 위젯 테이블 (`Boot`, `Title`, `Dialogue`, `FieldHUD`, `Battle`, `Help`, `Credits`, `Result`, `GameOver`, `Pause`, `Notice`)

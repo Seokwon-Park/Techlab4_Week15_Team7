@@ -7,6 +7,8 @@
 | Scene | Owner | Purpose |
 |---|---|---|
 | `HitoriProject/Content/Scenes/JRPG_Prototype.scene` | C | Current integrated prototype scene (field + battle arena, entry script `jrpg_main.lua`) |
+| `HitoriProject/Content/Scenes/Test_C_Stage01_Checkpoint.scene` | C | Open this scene from the checkpoint worktree project. Stage 1 field play uses the orthographic view before the 3D unlock. The first field entry starts the first party member at half HP. During battle, `L` triggers the defeat screen. Click Retry or press `R` or `Enter` to resume the same encounter from its pre-battle snapshot. Return to the title after defeat and click Continue to restore the saved pre-battle field position and run. Field `N` opens the paired travel preview. |
+| `HitoriProject/Content/Scenes/Test_C_Stage02_Checkpoint.scene` | C | Stage travel arrival preview. Retains party, evolution, defeated encounters, and score after loading a new level. |
 | `HitoriProject/Content/Scenes/Test_A_Battle.scene` | A | Isolated scene for testing battle clock, AP, dodge grid, parry, multi-enemy, and class skills (`Test/test_a_battle.lua`) |
 | `HitoriProject/Content/Scenes/evotest.scene` | B | Isolated scene for testing the 9 evolution toggles and boss exceptions |
 | `HitoriProject/Content/Scenes/Test_B_Shatter.scene` | B | Isolated scene for the screen shatter effect (`Test/test_screen_shatter.lua`) |
