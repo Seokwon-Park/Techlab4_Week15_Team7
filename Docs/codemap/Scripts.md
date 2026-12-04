@@ -28,6 +28,7 @@
 | `jrpg_npc_anim.lua` | B | Field NPC animation controller |
 | `jrpg_player_anim.lua` | B | Field player animation controller |
 | `jrpg_field.lua` | C | Field movement, interactions, encounters, checkpoints |
+| `jrpg_checkpoint.lua` | C | Numeric GameInstance storage for pre-battle retry snapshots and stage travel |
 | `jrpg_data_enemy.lua` | C | Enemy definitions and patterns |
 | `jrpg_ui.lua` | D | Widget lifecycle, HUD/battle/overlay refresh, tiered UI evolution (`Tier 0/1/2`), class colors |
 | `jrpg_text.lua` | D | Team 7 story (`STORY` table), dialogue beats, staff roll, tutorial/unlock/join notices |
