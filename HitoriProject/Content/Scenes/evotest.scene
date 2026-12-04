@@ -2270,7 +2270,7 @@
                             }
                         }
                     ],
-                    "Name": "EvoFloor",
+                    "Name": "Ground_Flat",
                     "Properties": {
                         "FolderPath": "",
                         "ScriptPath": "",
@@ -2431,6 +2431,102 @@
                         "FolderPath": "",
                         "ScriptPath": "",
                         "bActorEnableCollision": false
+                    }
+                },
+                {
+                    "Class": "ALandscape",
+                    "Components": [
+                        {
+                            "Class": "USceneComponent",
+                            "Name": "DefaultSceneRoot",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": {
+                                        "X": -29.7,
+                                        "Y": -36,
+                                        "Z": 4.5
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0,
+                                        "Roll": 0,
+                                        "Yaw": 0
+                                    },
+                                    "Scale": {
+                                        "X": 1,
+                                        "Y": 1,
+                                        "Z": 1
+                                    }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "ULandscapeCollisionComponent",
+                            "Name": "CollisionComponent",
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": {
+                                        "X": 0,
+                                        "Y": 0,
+                                        "Z": 0
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0,
+                                        "Roll": 0,
+                                        "Yaw": 0
+                                    },
+                                    "Scale": {
+                                        "X": 1,
+                                        "Y": 1,
+                                        "Z": 1
+                                    }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": false,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "Ground_Terrain",
+                    "Properties": {
+                        "Coordinates": {
+                            "CellSize": 100,
+                            "ChunkQuads": 64,
+                            "SizeX": 65,
+                            "SizeY": 65,
+                            "ZScale": 100
+                        },
+                        "FolderPath": "",
+                        "HeightmapPath": "Content/Terrain/EvoTest_Hills_65.png",
+                        "LODDistanceScale": 1,
+                        "Material": {
+                            "Albedo0": "Content/Terrain/Layers/Grass_Albedo.png",
+                            "Albedo1": "Content/Terrain/Layers/Dirt_Albedo.png",
+                            "Albedo2": "Content/Terrain/Layers/Rock_Albedo.png",
+                            "Albedo3": "Content/Terrain/Layers/Sand_Albedo.png",
+                            "Normal0": "Content/Terrain/Layers/Grass_Normal.png",
+                            "Normal1": "Content/Terrain/Layers/Dirt_Normal.png",
+                            "Normal2": "Content/Terrain/Layers/Rock_Normal.png",
+                            "Normal3": "Content/Terrain/Layers/Sand_Normal.png",
+                            "SplatMap": "",
+                            "TileScale": 0.25
+                        },
+                        "ScriptPath": "",
+                        "bActorEnableCollision": true
                     }
                 }
             ],

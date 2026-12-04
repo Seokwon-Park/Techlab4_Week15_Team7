@@ -47,6 +47,11 @@ Content/Fonts/           폰트 (D에게 전달)
 - 씬에 `EvoDirector` 액터 + `Content/Scripts/jrpg_evolution_director.lua`가 있어야 한다.
 - 캡슐 도형은 `Content/Models/Shapes/Capsule.obj` (반지름 0.5, 높이 2, 가운데 기준).
 
+## 바닥 (지형 토글)
+
+- 같은 자리에 바닥 두 벌: 액터 이름 끝 `_Flat`(평지, 지형 전) / `_Terrain`(랜드스케이프, 지형 후). 보이기와 충돌이 같이 바뀐다.
+- 보스 9 주변만 솟은 땅: 작은 지형 액터(예: `BossMound_Terrain`) + `Evo.SetAlwaysOn("BossMound_Terrain", "Terrain")`.
+
 ## 캐릭터 액터
 
 - **버전이 있는 캐릭터는 액터 클래스를 `AActor`로 만든다.** `ASkeletalMeshActor`는 `USkeletalMeshComponent`라는 기본 컴포넌트에 테스트용 막대 메시를 넣어 두므로, 스켈레탈 컴포넌트 이름을 `Body_Mesh`로 바꾸면 막대가 따로 남는다.
