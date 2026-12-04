@@ -13,6 +13,7 @@ local View = require("jrpg_evo_view")
 local Audio = require("jrpg_evo_audio")
 local Anim = require("jrpg_evo_anim")
 local Shadow = require("jrpg_evo_shadow")
+local Particle = require("jrpg_evo_particle")
 
 local Keys = { "PageUp", "PageDown", "Home", "End" }
 local Prev = {}
@@ -31,11 +32,13 @@ function BeginPlay()
     Audio.InitScene()    -- 오디오 토글 (무음 ↔ 소리, 페이드)
     Anim.InitScene()     -- 애니메이션 토글 (T포즈 고정 ↔ 재생)
     Shadow.InitScene()   -- 그림자 토글 (CastShadow 끔 ↔ 원래 값)
+    Particle.InitScene() -- 파티클 토글 (파티클 컴포넌트 숨김 ↔ 원래 값)
     for _, k in ipairs(Keys) do Prev[k] = IsInputKeyDown(k) end
     print(string.format("[Evo] director ready (stage %d). PageUp/PageDown +-1, Home 0, End 9", Evo.GetStage()))
 end
 
 function Tick(dt)
+    Particle.Tick(dt)
     if Pressed("PageUp") then Evo.Advance() end
     if Pressed("PageDown") then Evo.SetStage(Evo.GetStage() - 1) end
     if Pressed("Home") then Evo.SetStage(0) end

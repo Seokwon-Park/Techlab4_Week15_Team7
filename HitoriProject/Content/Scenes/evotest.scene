@@ -2276,6 +2276,162 @@
                         "ScriptPath": "",
                         "bActorEnableCollision": true
                     }
+                },
+                {
+                    "Class": "AParticleActor",
+                    "Name": "FxNormal",
+                    "Components": [
+                        {
+                            "Class": "USceneComponent",
+                            "Name": "DefaultSceneRoot",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": {
+                                        "X": -0.5,
+                                        "Y": -6,
+                                        "Z": 6
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0,
+                                        "Yaw": 0,
+                                        "Roll": 0
+                                    },
+                                    "Scale": {
+                                        "X": 1,
+                                        "Y": 1,
+                                        "Z": 1
+                                    }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UParticleSubUVComponent",
+                            "Name": "UParticleSubUVComponent",
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "ColSize": 4,
+                                "FrameRate": 18,
+                                "RowSize": 4,
+                                "Transform": {
+                                    "Location": {
+                                        "X": 0,
+                                        "Y": 0,
+                                        "Z": 0
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0,
+                                        "Yaw": 0,
+                                        "Roll": 0
+                                    },
+                                    "Scale": {
+                                        "X": 1,
+                                        "Y": 1,
+                                        "Z": 1
+                                    }
+                                },
+                                "TranslucencySortPriority": 2,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": false,
+                                "bGenerateOverlapEvents": false,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": false,
+                                "bReceivesDecals": false,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Properties": {
+                        "FolderPath": "",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": false
+                    }
+                },
+                {
+                    "Class": "AParticleActor",
+                    "Name": "FxBoss",
+                    "Components": [
+                        {
+                            "Class": "USceneComponent",
+                            "Name": "DefaultSceneRoot",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": {
+                                        "X": 5,
+                                        "Y": -6,
+                                        "Z": 6
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0,
+                                        "Yaw": 0,
+                                        "Roll": 0
+                                    },
+                                    "Scale": {
+                                        "X": 1,
+                                        "Y": 1,
+                                        "Z": 1
+                                    }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UParticleSubUVComponent",
+                            "Name": "UParticleSubUVComponent",
+                            "Parent": "DefaultSceneRoot",
+                            "ParentActor": "",
+                            "Properties": {
+                                "ColSize": 4,
+                                "FrameRate": 18,
+                                "RowSize": 4,
+                                "Transform": {
+                                    "Location": {
+                                        "X": 0,
+                                        "Y": 0,
+                                        "Z": 0
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0,
+                                        "Yaw": 0,
+                                        "Roll": 0
+                                    },
+                                    "Scale": {
+                                        "X": 1,
+                                        "Y": 1,
+                                        "Z": 1
+                                    }
+                                },
+                                "TranslucencySortPriority": 2,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastShadow": false,
+                                "bGenerateOverlapEvents": false,
+                                "bHiddenInGame": false,
+                                "bReceiveShadow": false,
+                                "bReceivesDecals": false,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Properties": {
+                        "FolderPath": "",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": false
+                    }
                 }
             ],
             "Properties": {

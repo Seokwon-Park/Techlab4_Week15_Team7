@@ -5,6 +5,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/ParticleSubUVComponent.h"
+#include "Components/ParticleSystemComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/MeshComponent.h"
@@ -671,6 +672,12 @@ namespace LuaBindingsDetail
 						Skeletal->SetAnimationPaused(bPaused);
 				}),
 			"IsSkeletal", [](const FLuaComponentRef& Ref) { return Cast<USkeletalMeshComponent>(&Deref(Ref)) != nullptr; },
+			// 파티클 컴포넌트인가 (SubUV 빌보드 파티클 또는 파티클 시스템). 진화 파티클 토글이 숨길 대상
+			"IsParticle", [](const FLuaComponentRef& Ref)
+			{
+				UActorComponent& Comp = Deref(Ref);
+				return Cast<UParticleSubUVComponent>(&Comp) != nullptr || Cast<UParticleSystemComponent>(&Comp) != nullptr;
+			},
 			"ResetPose", [](const FLuaComponentRef& Ref)
 			{
 				if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))
