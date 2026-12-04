@@ -9,6 +9,7 @@ local BattleClock = require("jrpg_battle_clock")
 local Judge       = require("jrpg_battle_judge")
 local View        = require("jrpg_battle_present")
 local BattleCam   = require("jrpg_battle_camera")   -- 카메라 샷은 B 모듈이 전투 틀 기준으로 계산
+local Action      = require("jrpg_action")          -- B 동작 모듈 (약속 9: 진화 단계에 따라 트윈/애님 자동 선택)
 
 local M = {}
 
@@ -18,7 +19,6 @@ local M = {}
 M.Flow = {}
 
 local Actors, Run, W, SOUNDS = S.Actors, S.Run, UI.W, Util.SOUNDS
-local SetBattleAnim = Util.SetBattleAnim
 local SetChildText = UI.SetChildText
 local SetChildVisible = UI.SetChildVisible
 local SetChildSlider = UI.SetChildSlider
@@ -28,6 +28,52 @@ local ShowToast = UI.ShowToast
 local GetHeroEffectiveAtk = S.GetHeroEffectiveAtk
 local GetHeroEffectiveSpd = S.GetHeroEffectiveSpd
 local ForEachAllHeroes = S.ForEachAllHeroes
+
+-- B의 Action.PlayAction 래퍼 (애니메이션 해금 전에는 트윈, 해금 후에는 스켈레탈 애님 자동 선택)
+local function PlayAction(actor, actionName, opts)
+    if not (actor and actor:IsValid()) then return nil end
+    return Action.PlayAction(actor, actionName, opts)
+end
+
+local function SetActionHome(actor)
+    if actor and actor:IsValid() then Action.SetHome(actor) end
+end
+
+local function ResetAction(actor)
+    if actor and actor:IsValid() then Action.Reset(actor) end
+end
+
+local BOOL_TO_ACTION = {
+    DoAttack   = "Attack",
+    DoSkill    = "Skill",
+    DoShoot    = "Shoot",
+    DoSupport  = "Support",
+    DoHit      = "Hit",
+    DoEvade    = "Dodge",
+    DoLand     = "Land",
+    IsCasting  = "Cast",
+    IsGuarding = "Guard",
+    IsRunning  = "Run",
+    IsVictory  = "Victory",
+}
+
+local function SetBattleAnim(actor, boolName, val)
+    if not (actor and actor:IsValid()) then return end
+    if boolName == "IsDead" then
+        PlayAction(actor, val and "Death" or "Revive")
+        return
+    end
+    local act = BOOL_TO_ACTION[boolName]
+    if act then
+        if val then
+            PlayAction(actor, act, { On = true })
+        elseif boolName:sub(1, 2) == "Is" then
+            PlayAction(actor, act, { On = false })
+        end
+    else
+        Util.SetBattleAnim(actor, boolName, val)
+    end
+end
 
 local Battle = {}                -- 이번 전투의 상태. M.Start가 새로 만든다
 local Listeners = {}             -- 이벤트 구독자 (B/D 연동용)
@@ -559,12 +605,14 @@ local function SyncEnemyActorsVisual()
         local e = Battle.enemies and Battle.enemies[i]
         if actor and actor:IsValid() then
             if e then
+                ResetAction(actor)
                 actor.Location = e.basePos
                 actor.Rotation = FRotator(0, BattleEnemyBaseYaw, 0)
                 local s = 0.01 * (e.scale or 1.0)
                 pcall(function()
                     actor:SetComponentRelativeScale("USkeletalMeshComponent", FVector(s, s, s))
                 end)
+                SetActionHome(actor)
                 SetBattleAnim(actor, "IsDead", e.hp <= 0)
                 SetBattleAnim(actor, "IsVictory", false)
                 SetBattleAnim(actor, "IsGuarding", false)
@@ -1252,10 +1300,10 @@ function M.TriggerCommand(cmd)
         SetChildVisible(W.Battle, "CommandPanel", false)
         SetChildVisible(W.Battle, "TimingPanel", true)
         SetTimingZoneVisual(false)
-        -- 공격 모션 시작 + 슬로모션 상태에서 타이밍 바 진행 (Expedition 33 연출)
-        SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoAttack", true)
+        -- 공격 모션 시작 (슬로모션은 View.AttackTimingStart -> FX.SetAttackTimingSlowMo가 담당)
+        -- 근접 기사만 적 앞으로 다가간다. 궁수·마법사·사제는 제자리에서 공격 (돌진 거리 0)
+        PlayAction(GetSlotActor(Battle.activeSlot), "Attack", { Target = GetEnemyActor(targetEnemy), Distance = (not IsMeleeHero(active)) and 0 or nil })
         BattleCam.Shot("Attack")
-        StartHitStop(1.2, 0.20)
         SetChildText(W.Battle, "TimingPrompt",
             string.format("⚡ [%s] 일반 공격 → %s! 황금 구간 [SPACE/클릭] (PERFECT 시 AP +1!)%s",
                 active.name, targetEnemy and targetEnemy.name or "적", hasSoftSkill and " (소프트 스킬 완화!)" or ""))
@@ -1414,9 +1462,8 @@ function M.TriggerCommand(cmd)
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "TimingPanel", true)
             SetTimingZoneVisual(false)
-            SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoSkill", true)
+            PlayAction(GetSlotActor(Battle.activeSlot), "Skill", { Target = GetEnemyActor(targetEnemy) })
             BattleCam.Shot("Attack")
-            StartHitStop(1.2, 0.20)
             SetChildText(W.Battle, "TimingPrompt",
                 string.format("🔥 [%s] 광폭 연타 첫 타 → %s! [SPACE/클릭] 후 박자 연타!",
                     active.name, targetEnemy and targetEnemy.name or "적"))
@@ -1755,7 +1802,7 @@ local function ApplyDefenseJudgeEvent(payload)
         end
         for _, slot in ipairs(targetSlots) do
             if Run.party[slot] and Run.party[slot].hp > 0 then
-                SetBattleAnim(GetSlotActor(slot), "DoAttack", true)
+                PlayAction(GetSlotActor(slot), "Attack", { Target = GetEnemyActor(enemy) })
                 SafePlayVFX(Actors.BattleVFX_Hero, SLOT_POSITIONS[slot] + FVector(0, 0, 1.3), 1.8)
             end
         end
@@ -1778,11 +1825,23 @@ local function ApplyDefenseJudgeEvent(payload)
     elseif payload.result == "DODGE" then
         Run.dodgeCount = (Run.dodgeCount or 0) + 1
         Run.perfectHits = (Run.perfectHits or 0) + 1
-        Battle.rtDodgeVisualTimer = 0.28
+        Battle.rtDodgeRecenterTimer = 0.28
         Battle.rtDodgeKey = payload.dir or "A"
+        local dk = Battle.rtDodgeKey
         for _, slot in ipairs(targetSlots) do
             if Run.party[slot] and Run.party[slot].hp > 0 then
-                SetBattleAnim(GetSlotActor(slot), "DoEvade", true)
+                local ha = GetSlotActor(slot)
+                if dk == "A" then
+                    PlayAction(ha, "Dodge", { Dir = "Left" })
+                elseif dk == "D" then
+                    PlayAction(ha, "Dodge", { Dir = "Right" })
+                elseif dk == "W" then
+                    PlayAction(ha, "Jump")
+                elseif dk == "S" then
+                    PlayAction(ha, "Crouch")
+                else
+                    PlayAction(ha, "Dodge", { Dir = "Left" })
+                end
                 SafePlayVFX(Actors.BattleVFX_Hero, SLOT_POSITIONS[slot] + FVector(0, 0, 1.2), 1.35)
             end
         end
@@ -1988,6 +2047,8 @@ local function FinishBattleVictory()
 
     Battle.summonTurns = 0
     SyncSummonActorVisual()
+    for i = 1, 3 do ResetAction(GetSlotActor(i)) end
+    for _, e in ipairs(Battle.enemies or {}) do ResetAction(GetEnemyActor(e)) end
     View.Leave(true)
     BattleCam.Exit()
 
@@ -2088,8 +2149,10 @@ function M.Start(enemyId)
         m.guarding = false
         local a = GetSlotActor(i)
         if a and a:IsValid() then
+            ResetAction(a)
             a.Location = SLOT_POSITIONS[i]
             a.Rotation = FRotator(0, SLOT_YAWS[i] or 0.0, 0)
+            SetActionHome(a)
             SetBattleAnim(a, "IsVictory", false)
             SetBattleAnim(a, "IsGuarding", false)
             SetBattleAnim(a, "IsRunning", false)
@@ -2329,18 +2392,8 @@ function M.Tick(dt, pressed)
         end
 
     elseif Battle.subState == "TIMING_INPUT" then
-        -- 공격 돌진 모션 중 슬로모션과 동기화해 전진
-        local targetEnemy = GetSelectedEnemy()
-        local heroActor = GetSlotActor(Battle.activeSlot)
-        if heroActor and heroActor:IsValid() and targetEnemy and IsMeleeHero(GetActiveHero()) then
-            local lungeT = math.min(1.0, math.max(0.0, Battle.timingPos / 0.65))
-            local lunge = 0.55 + lungeT * 2.05
-            local dir = Dir2DToEnemy(SLOT_POSITIONS[Battle.activeSlot], targetEnemy)
-            heroActor.Location = SLOT_POSITIONS[Battle.activeSlot] + FVector(dir.x * lunge, dir.y * lunge, 0.0)
-        end
         -- 누른 순간에 화면에 보이던 바늘 위치로 판정한다 (바늘을 움직이기 전)
         if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
-            StartHitStop(0.01, 1.0)
             ConfirmTimingInput(false)
             return
         end
@@ -2355,10 +2408,7 @@ function M.Tick(dt, pressed)
                 string.format("[DBG] 오차 %+.0fms | PERFECT ±%.0fms | GOOD ±%.0fms", offMs, pHalf, gHalf))
         end
 
-        if reachedEnd then
-            StartHitStop(0.01, 1.0)
-            ConfirmTimingInput(true)
-        end
+        if reachedEnd then ConfirmTimingInput(true) end
 
     -- 6.2 바바리안 광폭 연타: 첫 박자 준비 여유(leadInMs) + 0.58초 박자(±130ms) 최대 5회 추가 타격
     elseif Battle.subState == "BERSERK_RHYTHM" then
@@ -2705,20 +2755,12 @@ function M.Tick(dt, pressed)
             enemyActor.Location = eBasePos + FVector(dirToHero.x * offset, dirToHero.y * offset, zLift)
         end
 
-        -- 아군 회피 스텝 연출
-        if Battle.rtDodgeVisualTimer and Battle.rtDodgeVisualTimer > 0 then
-            Battle.rtDodgeVisualTimer = Battle.rtDodgeVisualTimer - realDt
-            local t = math.max(0.0, Battle.rtDodgeVisualTimer / 0.28)
-            local amt = math.sin(t * math.pi) * 0.85
-            local dk = Battle.rtDodgeKey or "A"
-            local offVec = (dk == "A") and FVector(0, -amt, 0)
-                or (dk == "D") and FVector(0, amt, 0)
-                or (dk == "W") and FVector(0, 0, amt * 0.8)
-                or FVector(-amt * 0.7, 0, 0)
-            for _, slot in ipairs(Battle.rtTargetSlots or {}) do
-                local ha = GetSlotActor(slot)
-                if ha and ha:IsValid() then
-                    ha.Location = SLOT_POSITIONS[slot] + offVec
+        -- 아군 회피/점프/숙이기 후 중앙 복귀 (Action.PlayAction Recenter)
+        if Battle.rtDodgeRecenterTimer and Battle.rtDodgeRecenterTimer > 0 then
+            Battle.rtDodgeRecenterTimer = Battle.rtDodgeRecenterTimer - realDt
+            if Battle.rtDodgeRecenterTimer <= 0 then
+                for _, slot in ipairs(Battle.rtTargetSlots or {}) do
+                    PlayAction(GetSlotActor(slot), "Recenter")
                 end
             end
         end
@@ -2726,13 +2768,12 @@ function M.Tick(dt, pressed)
         if finished or seq.finished then
             if enemyActor and enemyActor:IsValid() then
                 enemyActor.Location = eBasePos
+                SetActionHome(enemyActor)
             end
             for _, slot in ipairs(Battle.rtTargetSlots or {}) do
-                local ha = GetSlotActor(slot)
-                if ha and ha:IsValid() then
-                    ha.Location = SLOT_POSITIONS[slot]
-                end
+                PlayAction(GetSlotActor(slot), "Recenter")
             end
+            Battle.rtDodgeRecenterTimer = 0.0
             Battle.rtSeq = nil
             SetChildVisible(W.Battle, "TimingPanel", false)
             UI.HideDodgeGrid()

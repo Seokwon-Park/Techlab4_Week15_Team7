@@ -11,6 +11,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include <cmath>
 #include "Math/Frustum.h"
+#include "Core/EngineTimer.h"
 #include "Render/RenderCommand.h"
 #include "UI/UserWidget.h"
 #include "UI/UIRenderer.h"
@@ -306,6 +307,9 @@ void FGameViewportClient::Draw(FViewport* InViewport, FUIRenderer* Canvas)
 	const uint32 Height = static_cast<uint32>(InViewport->GetSizeXY().Y);
 	if (!Width || !Height) return;
 
+	// 새로 그리기 전이라 뷰포트에는 직전 프레임의 최종 화면이 남아 있다.
+	ScreenShatter.BeginFrame(InViewport->GetRenderTargetTexture(), EngineTimer::GetDeltaTime());
+
 	// 카메라를 뷰·투영 행렬로 바꾼다.
 	const FRect ViewRect{ 0.0f, 0.0f, static_cast<float>(Width), static_cast<float>(Height) };
 	const FSceneView SceneView = CalcSceneView(ViewRect);
@@ -356,12 +360,16 @@ void FGameViewportClient::Draw(FViewport* InViewport, FUIRenderer* Canvas)
 					};
 			}
 		});
+
+	// FXAA를 쓰면 Render가 색상 텍스처를 맞바꾸므로 여기서 다시 얻는다.
+	ScreenShatter.Render(InViewport->GetRenderTargetTexture());
 }
 
 void FGameViewportClient::Reset()
 {
 	// PIE가 끝나면 화면에 남은 위젯을 정리한다.
 	ClearViewportWidgets();
+	ScreenShatter.Stop();
 
 	RenderData.ResetScene();
 	LostFocus();

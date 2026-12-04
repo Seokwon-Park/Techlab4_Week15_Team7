@@ -20,7 +20,14 @@
 
 ## Textures & Fonts
 
-- **UI Textures** (`HitoriProject/Content/UI/JRPG/Textures/`): 10 `T_UI_*.png` files (`T_UI_ApDiamond`, `T_UI_ApPipOff`, `T_UI_ApPipOn`, `T_UI_BossBarFrame`, `T_UI_ChargeIcon`, `T_UI_CommandBg`, `T_UI_PartyCardActive`, `T_UI_PartyCardBg`, `T_UI_TopLeftCrest`, `T_UI_TurnPillBg`) + portraits (`T_Portrait_*.png`).
+- **UI Textures** (`HitoriProject/Content/UI/JRPG/Textures/`):
+  - 16 unified editorial-geometric `T_UI_*.png` files (`UI-06`, midnight-slate alpha gradients + antique/champagne gold hairlines + diagonal/diamond silhouettes):
+    - Command plates & keycap: `T_UI_CommandBg`, `T_UI_CommandBgHover`, `T_UI_CommandBgSelected`, `T_UI_KeycapFrame`
+    - Party cards: `T_UI_PartyCardBg`, `T_UI_PartyCardActive`
+    - Turn timeline & corner crest: `T_UI_TurnPillBg`, `T_UI_TurnPillActive`, `T_UI_TopLeftCrest`
+    - Shared AP cluster: `T_UI_ApDiamond`, `T_UI_ApPipOn`, `T_UI_ApPipOff`
+    - Boss bar, charge reticle, rank crest & overlay scrim: `T_UI_BossBarFrame`, `T_UI_ChargeIcon`, `T_UI_RankCrest`, `T_UI_OverlayScrim`
+  - 6 active hero portraits (`T_Portrait_junwon.png`, `T_Portrait_seongmin.png`, `T_Portrait_jonggon.png`, `T_Portrait_seokwon.png`, `T_Portrait_seunghyun.png`, `T_Portrait_jeonghwan.png`). Legacy prototype portraits removed.
 - **Fonts**:
   - `HitoriProject/Content/Fonts/Galmuri11.json` + `.png` (SIL OFL 1.1, MTSDF 1708x1708, 2,526 glyphs) — Tier 0/1 pixel font.
   - `EngineResources/Fonts/Pretendard.json` + `.png` — Tier 2 high-res font.

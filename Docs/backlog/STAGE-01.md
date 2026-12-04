@@ -1,9 +1,9 @@
 ---
 id: STAGE-01
 title: Cross-Stage Persistence and Pre-Battle Snapshot Checkpoints
-status: Waiting
+status: In Progress
 assignee: 고준원
-branch:
+branch: feature/stage-01
 area: STAGE
 depends_on: []
 created: 2026-12-04
