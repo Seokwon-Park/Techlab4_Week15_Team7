@@ -35,9 +35,12 @@ VFX.Templates = {
     TauntAnger      = "Evo/Effects/Taunt/PS_TauntAnger.particle",
     DustPuff        = "Evo/Effects/Dust/PS_DustPuff.particle",
     HeavyImpactDust = "Evo/Effects/Dust/PS_HeavyImpactDust.particle",
-    DazzleFlash     = "Evo/Effects/LightGimmick/PS_DazzleFlash.particle",
-    PaladinBuff     = "Evo/Effects/LightGimmick/PS_PaladinBuff.particle",
-    FieldFire       = "Evo/Effects/FieldGimmick/PS_FieldFire.particle",
+    DazzleFlash          = "Evo/Effects/LightGimmick/PS_DazzleFlash.particle",
+    PaladinBuff          = "Evo/Effects/LightGimmick/PS_PaladinBuff.particle",
+    PaladinSkill         = "Evo/Effects/PaladinSkill/PS_PaladinSkill.particle",
+    PriestAttackProj     = "Evo/Effects/PriestAttack/PS_PriestAttackProjectile.particle",
+    PriestAttackHit      = "Evo/Effects/PriestAttack/PS_PriestAttackHit.particle",
+    FieldFire            = "Evo/Effects/FieldGimmick/PS_FieldFire.particle",
     FieldWind       = "Evo/Effects/FieldGimmick/PS_FieldWind.particle",
     EnemyDeath      = "Evo/Effects/EnemyDeath/PS_EnemyDeath.particle",
     Evolution       = "Evo/Effects/Evolution/PS_Evolution.particle",
@@ -180,7 +183,7 @@ function VFX.PlayDazzleFlash(actor, opts)
     return VFX.Play("DazzleFlash", actor, o)
 end
 
--- 1g) 6단계 성기사 빛 버프 오라
+-- 1g) 6단계 성기사 빛 버프 오라 / 성기사 스킬("강화")
 function VFX.PlayPaladinBuff(actor, opts)
     local o = {
         compName = "EvoVFX_PaladinBuff",
@@ -191,6 +194,82 @@ function VFX.PlayPaladinBuff(actor, opts)
         force    = opts and opts.force,
     }
     return VFX.Play("PaladinBuff", actor, o)
+end
+
+function VFX.PlayPaladinSkill(targetAllyActor, opts)
+    local o = {
+        compName = "EvoVFX_PaladinSkill",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("PaladinSkill", targetAllyActor, o)
+end
+
+-- 1g2) 사제 기본 공격: 성광탄이 시전자 -> 대상으로 날아가 명중 순간 신성 폭발
+function VFX.PlayPriestAttackHit(targetActor, opts)
+    local o = {
+        compName = "EvoVFX_PriestAttackHit",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.15,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("PriestAttackHit", targetActor, o)
+end
+
+function VFX.PlayPriestAttack(casterActor, targetActor, opts)
+    if not (casterActor and casterActor.IsValid and casterActor:IsValid()) then return end
+    if not IsAllowed(casterActor, opts) then return end
+
+    local compName = (opts and opts.compName) or "EvoVFX_PriestAttackProj"
+    local comp = EnsureComp(casterActor, compName, VFX.Templates.PriestAttackProj)
+    comp.Visible = true
+
+    local duration = (opts and opts.duration) or 0.26
+    local startX   = (opts and opts.startX) or 0.55
+    local height   = (opts and opts.height) or 1.32
+    local arc      = (opts and opts.arc) or 0.30
+
+    -- 대상 액터가 있으면 실제 거리·방향을 로컬 좌표로 변환, 없으면 정면 4.8m
+    local endX, endY, endZ = 4.8, 0.0, height
+    if targetActor and targetActor.IsValid and targetActor:IsValid() then
+        local cPos = casterActor.Location
+        local tPos = targetActor.Location
+        local dx, dy, dz = tPos.x - cPos.x, tPos.y - cPos.y, (tPos.z + 1.15) - cPos.z
+        local yawRad = math.rad(casterActor.Rotation.yaw or 0)
+        local cy, sy = math.cos(yawRad), math.sin(yawRad)
+        endX = dx * cy + dy * sy
+        endY = -dx * sy + dy * cy
+        endZ = dz
+    end
+
+    comp.Location = FVector(startX, 0, height)
+    comp:ResetParticles()
+    comp:ActivateParticle(true)
+
+    StartCoroutine(function()
+        local elapsed = 0
+        while elapsed < duration do
+            if not (casterActor:IsValid() and comp:IsValid()) then return end
+            local t = elapsed / duration
+            local x = startX + (endX - startX) * t
+            local y = endY * t
+            local z = height + (endZ - height) * t + math.sin(t * math.pi) * arc
+            comp.Location = FVector(x, y, z)
+            elapsed = elapsed + GetDeltaTime()
+            coroutine.yield()
+        end
+        if comp:IsValid() then
+            comp:DeactivateParticle()
+        end
+        if targetActor and targetActor.IsValid and targetActor:IsValid() then
+            VFX.PlayPriestAttackHit(targetActor, opts)
+        end
+    end)
 end
 
 -- 1h) 적 처치 소멸 연출 (어두운 먹물 연기 + 빛가루 승천)

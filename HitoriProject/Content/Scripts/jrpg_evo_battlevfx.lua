@@ -3,7 +3,8 @@
 -- ============================================================================
 -- 전투 코드(A, jrpg_battle)는 고치지 않고 이벤트 버스(Battle.Subscribe)만 듣는다. 파티클은 jrpg_evo_vfx가 틀고,
 -- 진화 8단계(Particle) 전에는 jrpg_evo_vfx가 알아서 숨긴다.
---   기본 공격·광폭 연타 적중   → 직업색 검기 리본 (근접·사제) + 적에 타격 임팩트  Battle.DamageApplied (적)
+--   기본 공격·광폭 연타 적중   → 직업색 검기 리본 (근접) + 적에 타격 임팩트  Battle.DamageApplied (적)
+--   사제 공격 판정             → 사제가 성광탄을 쏘고 적에 신성 폭발 (판정 순간 발사)   Battle.AttackJudge
 --     준원(바바리안) 적중       → 적 발밑에 묵직한 충격 먼지 추가
 --   궁수 공격·정밀사격 판정    → 화살 궤적 리본 (판정 순간 발사), 적중하면 적에 타격 임팩트
 --   마법사 공격·주문 캐스팅 적중 → 마법사 앞에 보라 마법 리본 + 대상 적에 불 마법 폭발   Battle.DamageApplied (적)
@@ -11,7 +12,7 @@
 --   적 처치                    → 쓰러진 적에 소멸 연출                   Battle.DamageApplied (적, isDead)
 --   사제 회복                  → 시전자 앞에 직업색 리본 + 회복받은 아군마다 힐   Battle.DamageApplied (아군, isHeal)
 --   사제 소프트 스킬           → 살아있는 아군 전원 힐(축복)             Battle.BuffChanged (새로 생긴 버프)
---   성기사 강화                → 대상 아군에 성기사 빛 버프              Battle.BuffChanged (paladin)
+--   성기사 강화                → 대상 아군에 성기사 강화 스킬 (+ 빛 기능 뒤에는 빛 버프 오라)   Battle.BuffChanged (paladin)
 --   6단계 빛: 적 눈부심         → 살아있는 적마다 눈부심 섬광             Battle.BuffChanged (enemy_blind)
 --   적 공격 판정               → 쳐내기 파동 / 회피 잔상+발밑 먼지 / 피격 타격 임팩트   Battle.DefenseJudge
 --     속성 공격(8단계)         → 전기 = 번개, 불 = 불 마법 폭발 (판정과 상관없이 공격 자체 연출)
@@ -23,11 +24,13 @@
 -- ============================================================================
 
 local VFX = require("jrpg_evo_vfx")
+local Evo = require("jrpg_evolution")
 
 local BattleVFX = {}
 
 BattleVFX.ArcherIds = { jonggon = true }   -- 화살 궤적
 BattleVFX.MageIds   = { seokwon = true }   -- 불 마법 폭발
+BattleVFX.PriestIds = { seunghyun = true } -- 성광탄
 BattleVFX.HeavyIds  = { junwon = true }    -- 강타 충격 먼지
 BattleVFX.CasterCooldown = 0.4             -- 한 번의 주문·광역 회복이 여러 번 이벤트를 내도 시전자 리본은 한 번만
 BattleVFX.ArrowHeight = 1.35
@@ -103,9 +106,14 @@ end
 
 Handlers["Battle.AttackJudge"] = function(p)
     local heroId = HeroId(p.slotIdx)
-    if not BattleVFX.ArcherIds[heroId] then return end
     local hero, enemy = HeroActor(p.slotIdx), EnemyActor(p.enemyIdx)
     if not hero then return end
+    -- 사제는 판정 순간 성광탄을 쏜다. 날아가서 대상에 신성 폭발 (MISS여도 쏜다)
+    if BattleVFX.PriestIds[heroId] then
+        VFX.PlayPriestAttack(hero, enemy)
+        return
+    end
+    if not BattleVFX.ArcherIds[heroId] then return end
     local dist = enemy and math.max(1.0, Dist2D(hero, enemy) - 0.6) or 6.5
     VFX.PlayArrowTrail(hero, heroId, { distance = dist, height = BattleVFX.ArrowHeight })
 end
@@ -152,6 +160,8 @@ Handlers["Battle.DamageApplied"] = function(p)
         if enemy then VFX.PlayFireMagic(enemy) end
         return
     end
+    -- 사제 공격은 판정 때 쏜 성광탄이 명중 폭발까지 맡는다
+    if BattleVFX.PriestIds[heroId] then return end
     if enemy then
         VFX.PlayHitImpact(enemy)
         if BattleVFX.HeavyIds[heroId] then VFX.PlayHeavyImpactDust(enemy) end
@@ -198,7 +208,10 @@ Handlers["Battle.BuffChanged"] = function(p)
                 end
             elseif b.id == "paladin" then
                 local hero = HeroActor(b.slotIdx)
-                if hero then VFX.PlayPaladinBuff(hero) end
+                if hero then
+                    VFX.PlayPaladinSkill(hero)
+                    if Evo.HasFor(hero, "Light") then VFX.PlayPaladinBuff(hero) end   -- 6단계 빛: 빛 버프 오라를 겹친다
+                end
             elseif b.id == "enemy_blind" then
                 for _, enemy in ipairs(AliveEnemies()) do VFX.PlayDazzleFlash(enemy) end
             end
