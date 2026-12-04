@@ -812,6 +812,7 @@ BeginPlayerChoice = function(showCutIn)
     end
     SetChildVisible(W.Battle, "CommandPanel", true)
     SetChildVisible(W.Battle, "TimingPanel", false)
+    UI.HideDiamondTiming()
     SetChildVisible(W.Battle, "QtePanel", false)
     SetChildVisible(W.Battle, "SwapPanel", false)
     UI.HideDodgeGrid()
@@ -1096,6 +1097,15 @@ end
 -- ============================================================================
 -- 아군 공격 실행 / QTE / 회복 (전투 중 부활 없음)
 -- ============================================================================
+-- 근접 기사(PartyData melee = true)만 기본 공격 때 적 앞으로 다가간다. 궁수·마법사·사제는 제자리에서 공격
+local function IsMeleeHero(hero)
+    if not hero then return false end
+    for _, tpl in ipairs(PartyData.ROSTER_TEMPLATE) do
+        if tpl.id == hero.id then return tpl.melee == true end
+    end
+    return false
+end
+
 local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpell)
     local active = GetActiveHero()
     local targetEnemy = GetSelectedEnemy()
@@ -1116,7 +1126,7 @@ local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpel
     Battle.pendingTargetEnemyIdx = targetEnemy.idx
     Battle.pendingGrade = gradeLabel
     Battle.pendingIsSkill = isSkill
-    Battle.pendingRanged = isRangedSpell or false
+    Battle.pendingRanged = isRangedSpell or not IsMeleeHero(active)
     active.acted = true
 
     SetChildVisible(W.Battle, "TimingPanel", false)
@@ -1263,6 +1273,14 @@ local function ConfirmPaladinBuffTarget(targetSlot)
     Battle.stateTimer = 0.90
 end
 
+-- 마름모 12시(p=0.0)에서 출발해 100% 등속으로 한 바퀴 돌아 왼쪽 위 빨간 변(p=0.76..0.99, 중앙 0.875=0ms)에
+-- 정확히 도달하도록 timingSpeed를 outerMs로부터 역산한다.
+local function DiamondTimingSpeed(outerMs)
+    local out = math.max(45.0, outerMs or 145.0)
+    local leadMs = out * (0.875 / 0.115)
+    return 450.0 / math.max(200.0, leadMs)
+end
+
 -- ============================================================================
 -- 명령 실행 (공용 AP 소비, 방어/포션 제거, 6장 직업별 기술)
 -- ============================================================================
@@ -1286,13 +1304,15 @@ function M.TriggerCommand(cmd)
         Battle.pendingAction = "ATTACK"
         Battle.subState = "TIMING_INPUT"
         Battle.timingPos = 0.05
-        Battle.timingSpeed = ((targetEnemy and targetEnemy.isBoss) and 1.35 or 1.15) * (hasSoftSkill and 0.86 or 1.0)
+        local goodMs = BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * (hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0))
+        Battle.timingSpeed = DiamondTimingSpeed(goodMs)
         S.InputLock = 0.16
         SetChildVisible(W.Battle, "CommandPanel", false)
-        SetChildVisible(W.Battle, "TimingPanel", true)
+        SetChildVisible(W.Battle, "TimingPanel", Run.debugJudgeWindow and true or false)
         SetTimingZoneVisual(false)
         -- 공격 모션 시작 (슬로모션은 View.AttackTimingStart -> FX.SetAttackTimingSlowMo가 담당)
-        PlayAction(GetSlotActor(Battle.activeSlot), "Attack", { Target = GetEnemyActor(targetEnemy) })
+        -- 근접 기사만 적 앞으로 다가간다. 궁수·마법사·사제는 제자리에서 공격 (돌진 거리 0)
+        PlayAction(GetSlotActor(Battle.activeSlot), "Attack", { Target = GetEnemyActor(targetEnemy), Distance = (not IsMeleeHero(active)) and 0 or nil })
         BattleCam.Shot("Attack")
         SetChildText(W.Battle, "TimingPrompt",
             string.format("⚡ [%s] 일반 공격 → %s! 황금 구간 [SPACE/클릭] (PERFECT 시 AP +1!)%s",
@@ -1447,7 +1467,8 @@ function M.TriggerCommand(cmd)
             Battle.pendingAction = "BERSERK_COMBO"
             Battle.subState = "TIMING_INPUT"
             Battle.timingPos = 0.05
-            Battle.timingSpeed = ((targetEnemy and targetEnemy.isBoss) and 1.35 or 1.15) * (hasSoftSkill and 0.86 or 1.0)
+            local goodMs = BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * (hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0))
+            Battle.timingSpeed = DiamondTimingSpeed(goodMs)
             S.InputLock = 0.16
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "TimingPanel", true)
@@ -1478,6 +1499,18 @@ end
 local function StartBerserkRhythm(firstHitDmg, grade)
     local bCfg = SKILL_CFG.berserkCombo or {}
     Battle.subState = "BERSERK_RHYTHM"
+    -- 광폭 연타 동안 적 코앞에 붙어서 연타하도록 돌격 위치 유지
+    local heroActor = GetSlotActor(Battle.activeSlot)
+    local targetEnemy = GetSelectedEnemy()
+    if heroActor and heroActor:IsValid() and targetEnemy then
+        local base = SLOT_POSITIONS[Battle.activeSlot]
+        local ePos = GetEnemyPos(targetEnemy)
+        local dx, dy = ePos.x - base.x, ePos.y - base.y
+        local dist = math.sqrt(dx * dx + dy * dy)
+        local dir = Dir2DToEnemy(base, targetEnemy)
+        local reach = math.max(2.4, dist - 1.65)
+        heroActor.Location = base + FVector(dir.x * reach, dir.y * reach, 0.0)
+    end
     Battle.rhythmClock = BattleClock.New()
     -- 첫 타의 히트스톱이 끝난 뒤부터 박자를 센다
     Battle.rhythmClock:Pause((grade == "PERFECT" and JUDGE_CFG.perfectHitstopMs)
@@ -1493,7 +1526,7 @@ local function StartBerserkRhythm(firstHitDmg, grade)
     Battle.rhythmHalfMs = BattleClock.ClampHalfWindowMs(baseHalf * (hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0))
     Battle.rhythmLastBeat = 0
     S.InputLock = 0.14
-    SetChildVisible(W.Battle, "TimingPanel", true)
+    SetChildVisible(W.Battle, "TimingPanel", Run.debugJudgeWindow and true or false)
     SetTimingZoneVisual(false)
     SetChildText(W.Battle, "TimingPrompt",
         string.format("🔥 광폭 연타 리듬! [1/%d타] 바늘이 중앙에 올 때 [SPACE / 클릭]!", Battle.rhythmMaxHits))
@@ -1505,21 +1538,25 @@ local function SoftSkillMult()
     return (Battle.softSkillTurns or 0) > 0 and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
 end
 
--- 바늘은 바를 한 번만 지나간다 (기획서 5.3). 끝에 닿으면 true
+-- 바늘은 12시에서 시계방향 한 바퀴만 돈다. 빨간 변 끝(+outerMs, 12시)을 지나면 true (타임아웃 MISS)
 local function AdvanceTimingNeedle(realDt)
     Battle.timingPos = math.min(0.98, Battle.timingPos + Battle.timingSpeed * realDt)
     local offsetMs = (Battle.timingPos - 0.5) / Battle.timingSpeed * 1000.0
     local edgeMs = 0.45 / Battle.timingSpeed * 1000.0
     local softMult = SoftSkillMult()
+    local outerMs
     if Battle.subState == "SNIPE_AIM" then
-        local halfMs = BattleClock.ClampHalfWindowMs((Battle.snipeTier.halfMs or 120.0) * softMult)
-        View.NeedleSnipe(offsetMs, halfMs, Battle.snipeTierIdx or 1, edgeMs)
+        outerMs = BattleClock.ClampHalfWindowMs((Battle.snipeTier.halfMs or 180.0) * softMult)
+        View.NeedleSnipe(offsetMs, outerMs, Battle.snipeTierIdx or 1, edgeMs, "SPACE",
+            string.format("정밀사격 x%.1f", Battle.snipeTier and Battle.snipeTier.mult or 2.0), Battle.activeSlot)
     else
+        outerMs = BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * softMult)
         View.NeedleTwoZones(offsetMs,
             BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackPerfectMs * softMult),
-            BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * softMult), edgeMs)
+            outerMs, edgeMs,
+            true, "SPACE", (Battle.pendingAction == "BERSERK_COMBO") and "광폭 연타 첫 타" or "공격 타이밍", Battle.activeSlot)
     end
-    return Battle.timingPos >= 0.98
+    return offsetMs > outerMs + 30.0 or Battle.timingPos >= 0.98
 end
 
 -- 음수 = 빠름, 양수 = 늦음
@@ -1613,7 +1650,7 @@ local function ConfirmSnipeAim(timedOut)
     local offsetMs = math.abs(signedMs)
 
     SetChildVisible(W.Battle, "TimingPanel", false)
-    View.SnipeEnd()
+    View.SnipeEnd(not timedOut)
     Run.totalTurns = Run.totalTurns + 1
 
     if (not timedOut) and offsetMs <= allowedHalfMs then
@@ -1644,10 +1681,15 @@ local function ConfirmSnipeAim(timedOut)
 end
 
 -- 광폭 연타가 끝나는 모든 경우 (완주, 적 처치, 박자 이탈, 박자 놓침)
-local function EndBerserkCombo(log, banner, bannerSec)
+local function EndBerserkCombo(log, banner, bannerSec, pressOutGrade)
     GetActiveHero().acted = true
     Run.totalTurns = Run.totalTurns + 1
     SetChildVisible(W.Battle, "TimingPanel", false)
+    if pressOutGrade then
+        UI.PlayDiamondKeyPressOut(pressOutGrade)
+    else
+        UI.HideDiamondTiming()
+    end
     View.RhythmEnd()
     Battle.log1 = log
     SetBattleBanner(banner, bannerSec)
@@ -1683,11 +1725,12 @@ local function ConfirmBerserkBeatInput()
             EndBerserkCombo(
                 string.format("🔥 [%s] 광폭 연타 완료!! 추가 %d타 · 총 %d DMG!",
                     active.name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg),
-                string.format("🔥 광폭 연타 완주! 총 %d DMG!", Battle.rhythmTotalDmg), 1.1)
+                string.format("🔥 광폭 연타 완주! 총 %d DMG!", Battle.rhythmTotalDmg), 1.1, "PERFECT")
             return
         end
 
         Battle.rhythmBeatIdx = Battle.rhythmBeatIdx + 1
+        UI.RelocateDiamondTiming(Battle.activeSlot)
         SetChildText(W.Battle, "TimingPrompt",
             string.format("🔥 광폭 연타 리듬! [%d/%d타] 0.4초 박자에 [SPACE / 클릭]!", Battle.rhythmBeatIdx, Battle.rhythmMaxHits))
         SetChildText(W.Battle, "TimingResult",
@@ -1698,7 +1741,7 @@ local function ConfirmBerserkBeatInput()
         EndBerserkCombo(
             string.format("🔥 [%s] 광폭 연타 종료 (추가 %d타 · 총 %d DMG, 박자 오차 %+dms)",
                 active.name, Battle.rhythmExtraHits, Battle.rhythmTotalDmg, math.floor(offsetMs + 0.5)),
-            string.format("🔥 광폭 연타 종료 (추가 %d타 · %d DMG)", Battle.rhythmExtraHits, Battle.rhythmTotalDmg), 1.0)
+            string.format("🔥 광폭 연타 종료 (추가 %d타 · %d DMG)", Battle.rhythmExtraHits, Battle.rhythmTotalDmg), 1.0, "MISS")
     end
 end
 
@@ -2408,7 +2451,8 @@ function M.Tick(dt, pressed)
         local nowMs = Battle.rhythmClock:NowMs()
         local beatMs = GetBerserkBeatTargetMs(Battle.rhythmBeatIdx)
         local signedMs = nowMs - beatMs
-        View.NeedleRhythm(signedMs, Battle.rhythmHalfMs)
+        View.NeedleRhythm(signedMs, Battle.rhythmHalfMs, "SPACE",
+            string.format("광폭 연타 %d/%d타", Battle.rhythmBeatIdx or 1, Battle.rhythmMaxHits or 5), Battle.activeSlot)
 
         -- 박자 깜빡임과 박자음. 첫 박자 준비 시간(leadInMs) 이후부터 시계로 센다
         local leadMs = Battle.rhythmLeadInMs or 750.0
@@ -2456,12 +2500,14 @@ function M.Tick(dt, pressed)
             SetChildText(W.Battle, "TimingResult",
                 string.format("차징 %.2fs → %s (손을 떼면 조준 시작!)", Battle.snipeHoldSec, curTier.label or ""))
         elseif Battle.snipeHolding and not holdDown then
-            -- 손을 뗌 -> 조준 바늘 시작!
+            -- 손을 뗌 -> 조준 바늘 시작! (12시에서 등속 1바퀴)
             Battle.subState = "SNIPE_AIM"
-            Battle.timingPos = 0.02
-            Battle.timingSpeed = sCfg.sweepSpeed or 0.72
-            S.InputLock = 0.16
+            Battle.timingPos = 0.05
             local tier = Battle.snipeTier or { halfMs = 180.0, mult = 2.0, label = "차징 없음 (x2.0)" }
+            local snipeHalf = BattleClock.ClampHalfWindowMs((tier.halfMs or 180.0) * SoftSkillMult())
+            Battle.timingSpeed = DiamondTimingSpeed(snipeHalf)
+            S.InputLock = 0.16
+            SetChildVisible(W.Battle, "TimingPanel", Run.debugJudgeWindow and true or false)
             SetChildText(W.Battle, "TimingPrompt",
                 string.format("🎯 정밀사격 조준! %s — 중앙에서 [SPACE / 클릭]!", tier.label or ""))
             SetChildText(W.Battle, "TimingResult",
@@ -2549,9 +2595,14 @@ function M.Tick(dt, pressed)
         local heroActor = GetSlotActor(Battle.activeSlot)
         if heroActor and heroActor:IsValid() and not Battle.pendingRanged then
             local progress = 1.0 - math.max(0, Battle.stateTimer / 0.85)
-            local lunge = 0.55 + math.sin(progress * math.pi) * 2.4
-            local dir = Dir2DToEnemy(SLOT_POSITIONS[Battle.activeSlot], targetEnemy)
-            heroActor.Location = SLOT_POSITIONS[Battle.activeSlot] + FVector(dir.x * lunge, dir.y * lunge, 0.0)
+            local base = SLOT_POSITIONS[Battle.activeSlot]
+            local ePos = GetEnemyPos(targetEnemy)
+            local dx, dy = ePos.x - base.x, ePos.y - base.y
+            local dist = math.sqrt(dx * dx + dy * dy)
+            local maxLunge = math.max(2.6, dist - 1.65)
+            local lunge = 0.55 + math.sin(progress * math.pi) * math.max(0.5, maxLunge - 0.55)
+            local dir = Dir2DToEnemy(base, targetEnemy)
+            heroActor.Location = base + FVector(dir.x * lunge, dir.y * lunge, 0.0)
         end
 
         if not Battle.actionApplied and Battle.stateTimer <= 0.48 then

@@ -137,6 +137,11 @@ end
 -- 적중 연출은 실제로 맞는 순간에 M.AttackImpact가 튼다. 여기서는 판정만 알려 준다.
 Handlers["Battle.AttackJudge"] = function(p)
     Present.OnAttackTimingEnd()
+    if p.offsetMs ~= nil then
+        UI.PlayDiamondKeyPressOut(p.grade)
+    else
+        UI.HideDiamondTiming()
+    end
     if p.grade == "MISS" then
         Present.OnAttackJudge("MISS")
     else
@@ -201,18 +206,38 @@ local function DrawNeedle(offsetMs, stops)
     UI.SetChildSlider(UI.W.Battle, "TimingSlider", 0.5 + (offsetMs < 0 and -x or x))
 end
 
--- 안쪽(노랑)과 바깥쪽(하늘) 두 구간: 공격의 PERFECT/GOOD, 적 턴의 쳐내기/회피
-function M.NeedleTwoZones(offsetMs, innerMs, outerMs, edgeMs)
-    DrawNeedle(offsetMs, { { innerMs, ZONE_PERFECT }, { outerMs, ZONE_GOOD }, { edgeMs, 0.45 } })
+-- 마름모 시계방향 링 매핑 (UI-10: 전 구간 100% 등속 이동)
+--   왼쪽 위 빨간 변(0.76..0.99, 폭 0.23)이 [-outerMs .. +outerMs]에 대응하도록 단일 등속 기울기(0.115 / outerMs)를 적용한다.
+--   -outerMs -> 0.76(왼쪽·빨간 구간 시작), 0ms -> 0.875(중앙 황금 PERFECT), +outerMs -> 0.99(위·끝)
+local function DrawDiamond(offsetMs, outerMs, edgeMs, keyLabel, subText, slotIdx)
+    local out = math.max(24.0, outerMs or 120.0)
+    local p = 0.875 + (offsetMs / out) * 0.115
+    if p < 0.0 then
+        -- 시작점이 0.0보다 이전이면 한 바퀴 모듈로 대신 0.0에 대기하지 않도록 완만히 진입
+        p = p % 1.0
+    elseif p > 0.995 then
+        p = 0.995
+    end
+    UI.RefreshDiamondTiming(true, p, keyLabel or "SPACE", subText or "", slotIdx)
 end
 
-function M.NeedleSnipe(offsetMs, halfMs, tierIdx, edgeMs)
+-- 안쪽(노랑)과 바깥쪽(하늘) 두 구간: 공격의 PERFECT/GOOD, 적 턴의 쳐내기/회피
+function M.NeedleTwoZones(offsetMs, innerMs, outerMs, edgeMs, showDiamond, keyLabel, subText, slotIdx)
+    DrawNeedle(offsetMs, { { innerMs, ZONE_PERFECT }, { outerMs, ZONE_GOOD }, { edgeMs, 0.45 } })
+    if showDiamond then
+        DrawDiamond(offsetMs, outerMs, edgeMs, keyLabel, subText, slotIdx)
+    end
+end
+
+function M.NeedleSnipe(offsetMs, halfMs, tierIdx, edgeMs, keyLabel, subText, slotIdx)
     DrawNeedle(offsetMs, { { halfMs, ZONE_CHARGE[tierIdx] or ZONE_CHARGE[1] }, { edgeMs, 0.45 } })
+    DrawDiamond(offsetMs, halfMs, edgeMs, keyLabel or "SPACE", subText or "정밀사격", slotIdx)
 end
 
 -- 광폭 연타: 하늘색 구간 전체가 성공 창이다
-function M.NeedleRhythm(offsetMs, halfMs)
+function M.NeedleRhythm(offsetMs, halfMs, keyLabel, subText, slotIdx)
     DrawNeedle(offsetMs, { { halfMs, ZONE_GOOD }, { halfMs * 0.45 / ZONE_GOOD, 0.45 } })
+    DrawDiamond(offsetMs, halfMs, halfMs * 3.4, keyLabel or "SPACE", subText or "광폭 연타", slotIdx)
 end
 
 -- 정밀사격: 차징부터 조준이 끝날 때까지. tierIdx는 SKILL_CONFIG.snipe.tiers의 번호(1~4)
@@ -220,10 +245,14 @@ function M.SnipeCharge(tierIdx, ratio, mult)
     for _, name in ipairs({ "TimingGreatZone", "TimingPerfectZone", "TimingGreatZoneWide", "TimingPerfectZoneWide" }) do
         UI.SetChildVisible(UI.W.Battle, name, false)   -- 정밀사격은 ChargeZone을 쓴다
     end
+    UI.HideDiamondTiming()
     UI.RefreshArcherCharge(true, tierIdx - 1, ratio, mult)
 end
 
-function M.SnipeEnd()
+function M.SnipeEnd(keepDiamond)
+    if not keepDiamond then
+        UI.HideDiamondTiming()
+    end
     UI.RefreshArcherCharge(false)
 end
 
@@ -237,6 +266,7 @@ end
 function M.CancelInput()
     Present.OnAttackTimingEnd()
     Present.OnRhythmEnd()
+    UI.HideDiamondTiming()
     UI.RefreshArcherCharge(false)
 end
 
