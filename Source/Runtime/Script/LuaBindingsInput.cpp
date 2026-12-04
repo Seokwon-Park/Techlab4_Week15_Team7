@@ -18,6 +18,12 @@
 
 namespace
 {
+	FGameViewportClient* GameViewportFromWorld(UWorld* World)
+	{
+		FWorldContext* Context = (GEngine && World) ? GEngine->GetWorldContextFromWorld(World) : nullptr;
+		return Context ? Context->GameViewport.get() : nullptr;
+	}
+
 	EKeyCode ToKeyCode(const std::string& Name)
 	{
 		if (Name.size() == 1 && std::isalnum(static_cast<unsigned char>(Name[0])))
@@ -382,6 +388,40 @@ namespace LuaBindingsDetail
 				Settings->RotationYaw.Frequency = 13.0f;
 
 				return PCM->StartCameraShake(ShakeClass, Scale) != nullptr;
+			});
+
+		// 화면 깨짐. 직전 프레임의 화면이 깨지므로 부른 직후에 장면을 바꿔도 된다.
+		// 충격 지점은 화면 비율 좌표(0~1), 시간은 실제 시간(초)이다.
+		Lua.set_function("StartScreenShatter",
+			[](sol::this_environment Env, sol::optional<float> ImpactX, sol::optional<float> ImpactY,
+				sol::optional<float> CrackTime, sol::optional<float> FallTime) -> bool
+			{
+				const float X = ImpactX.value_or(0.5f);
+				const float Y = ImpactY.value_or(0.5f);
+				const float Crack = CrackTime.value_or(0.4f);
+				const float Fall = FallTime.value_or(1.2f);
+				if (!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Crack) || !std::isfinite(Fall) ||
+					Crack < 0.0f || Fall <= 0.0f)
+					return false;
+
+				FGameViewportClient* Viewport = GameViewportFromWorld(WorldFromEnv(Env, "StartScreenShatter"));
+				if (!Viewport) return false;
+				Viewport->GetScreenShatter().Start(X, Y, Crack, Fall);
+				return true;
+			});
+
+		Lua.set_function("StopScreenShatter",
+			[](sol::this_environment Env)
+			{
+				if (FGameViewportClient* Viewport = GameViewportFromWorld(WorldFromEnv(Env, "StopScreenShatter")))
+					Viewport->GetScreenShatter().Stop();
+			});
+
+		Lua.set_function("IsScreenShattering",
+			[](sol::this_environment Env) -> bool
+			{
+				FGameViewportClient* Viewport = GameViewportFromWorld(WorldFromEnv(Env, "IsScreenShattering"));
+				return Viewport && Viewport->GetScreenShatter().IsActive();
 			});
 
 		Lua.set_function("StopAllCameraShakes",

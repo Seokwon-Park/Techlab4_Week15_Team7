@@ -45,7 +45,7 @@ local SharedAp, MaxAp = 1, 5
 local AllowVertical = true
 local ActiveSeq = nil
 local BannerTimer = 0.0
-
+ 
 -- 회피 이동 트윈 상태 (0.15s 이동 → 0.20s 복귀)
 local DodgeAnim = { active = false, dir = nil, elapsed = 0.0 }
 

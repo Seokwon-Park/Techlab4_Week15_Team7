@@ -34,9 +34,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 1.0,
-                                "G": 0.86,
-                                "B": 0.42,
+                                "R": 0.95,
+                                "G": 0.87,
+                                "B": 0.69,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -68,9 +68,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.88,
-                                "G": 0.93,
-                                "B": 1.0,
+                                "R": 0.96,
+                                "G": 0.94,
+                                "B": 0.9,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -102,9 +102,9 @@
                     "bAutoSize": false,
                     "BrushColor": {
                         "R": 0.04,
-                        "G": 0.07,
-                        "B": 0.14,
-                        "A": 0.84
+                        "G": 0.055,
+                        "B": 0.08,
+                        "A": 0.9
                     },
                     "Padding": {
                         "X": 16.0,
@@ -141,9 +141,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.98,
-                                "G": 0.95,
-                                "B": 0.82,
+                                "R": 0.96,
+                                "G": 0.94,
+                                "B": 0.9,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -175,9 +175,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.8,
-                                "G": 0.92,
-                                "B": 1.0,
+                                "R": 0.95,
+                                "G": 0.87,
+                                "B": 0.69,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -209,9 +209,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.74,
-                                "G": 0.66,
-                                "B": 0.98,
+                                "R": 0.85,
+                                "G": 0.73,
+                                "B": 0.47,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -243,9 +243,9 @@
                     "bAutoSize": false,
                     "BrushColor": {
                         "R": 0.04,
-                        "G": 0.07,
-                        "B": 0.14,
-                        "A": 0.84
+                        "G": 0.055,
+                        "B": 0.08,
+                        "A": 0.9
                     },
                     "Padding": {
                         "X": 16.0,
@@ -282,9 +282,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 1.0,
-                                "G": 0.92,
-                                "B": 0.45,
+                                "R": 0.95,
+                                "G": 0.87,
+                                "B": 0.69,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -315,10 +315,10 @@
                     "ZOrder": 4,
                     "bAutoSize": false,
                     "BrushColor": {
-                        "R": 0.08,
-                        "G": 0.12,
-                        "B": 0.24,
-                        "A": 0.92
+                        "R": 0.06,
+                        "G": 0.08,
+                        "B": 0.12,
+                        "A": 0.88
                     },
                     "Padding": {
                         "X": 16.0,
@@ -326,7 +326,7 @@
                         "Z": 16.0,
                         "W": 8.0
                     },
-                    "TexturePath": ""
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_BossBarFrame.png"
                 }
             },
             {
@@ -352,12 +352,12 @@
                     "ZOrder": 1,
                     "bAutoSize": false,
                     "ColorAndOpacity": {
-                        "R": 0.04,
-                        "G": 0.06,
-                        "B": 0.14,
-                        "A": 0.86
+                        "R": 1.0,
+                        "G": 1.0,
+                        "B": 1.0,
+                        "A": 0.96
                     },
-                    "TexturePath": ""
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardBg.png"
                 }
             },
             {
@@ -383,9 +383,9 @@
                     "ZOrder": 2,
                     "bAutoSize": false,
                     "ColorAndOpacity": {
-                        "R": 1.0,
-                        "G": 0.88,
-                        "B": 0.45,
+                        "R": 0.95,
+                        "G": 0.87,
+                        "B": 0.69,
                         "A": 1.0
                     },
                     "FontPath": "Engine/Fonts/Pretendard.json",
@@ -417,9 +417,9 @@
                     "ZOrder": 2,
                     "bAutoSize": false,
                     "ColorAndOpacity": {
-                        "R": 0.68,
-                        "G": 0.94,
-                        "B": 0.8,
+                        "R": 0.6,
+                        "G": 0.64,
+                        "B": 0.7,
                         "A": 1.0
                     },
                     "FontPath": "Engine/Fonts/Pretendard.json",
@@ -487,22 +487,22 @@
                     "ZOrder": 5,
                     "bAutoSize": false,
                     "NormalColor": {
-                        "R": 0.12,
-                        "G": 0.18,
-                        "B": 0.32,
-                        "A": 0.92
+                        "R": 0.08,
+                        "G": 0.1,
+                        "B": 0.15,
+                        "A": 0.9
                     },
                     "HoveredColor": {
-                        "R": 0.22,
-                        "G": 0.34,
-                        "B": 0.58,
-                        "A": 0.98
+                        "R": 0.24,
+                        "G": 0.2,
+                        "B": 0.14,
+                        "A": 0.96
                     },
                     "PressedColor": {
-                        "R": 0.85,
-                        "G": 0.62,
+                        "R": 0.32,
+                        "G": 0.27,
                         "B": 0.18,
-                        "A": 1.0
+                        "A": 0.98
                     }
                 }
             },
@@ -647,22 +647,22 @@
                     "ZOrder": 5,
                     "bAutoSize": false,
                     "NormalColor": {
-                        "R": 0.12,
-                        "G": 0.18,
-                        "B": 0.32,
-                        "A": 0.92
+                        "R": 0.08,
+                        "G": 0.1,
+                        "B": 0.15,
+                        "A": 0.9
                     },
                     "HoveredColor": {
-                        "R": 0.22,
-                        "G": 0.34,
-                        "B": 0.58,
-                        "A": 0.98
+                        "R": 0.24,
+                        "G": 0.2,
+                        "B": 0.14,
+                        "A": 0.96
                     },
                     "PressedColor": {
-                        "R": 0.85,
-                        "G": 0.62,
+                        "R": 0.32,
+                        "G": 0.27,
                         "B": 0.18,
-                        "A": 1.0
+                        "A": 0.98
                     }
                 }
             },
@@ -807,22 +807,22 @@
                     "ZOrder": 5,
                     "bAutoSize": false,
                     "NormalColor": {
-                        "R": 0.12,
-                        "G": 0.18,
-                        "B": 0.32,
-                        "A": 0.92
+                        "R": 0.08,
+                        "G": 0.1,
+                        "B": 0.15,
+                        "A": 0.9
                     },
                     "HoveredColor": {
-                        "R": 0.22,
-                        "G": 0.34,
-                        "B": 0.58,
-                        "A": 0.98
+                        "R": 0.24,
+                        "G": 0.2,
+                        "B": 0.14,
+                        "A": 0.96
                     },
                     "PressedColor": {
-                        "R": 0.85,
-                        "G": 0.62,
+                        "R": 0.32,
+                        "G": 0.27,
                         "B": 0.18,
-                        "A": 1.0
+                        "A": 0.98
                     }
                 }
             },
@@ -967,22 +967,22 @@
                     "ZOrder": 6,
                     "bAutoSize": false,
                     "NormalColor": {
-                        "R": 0.14,
-                        "G": 0.24,
-                        "B": 0.42,
-                        "A": 0.94
+                        "R": 0.11,
+                        "G": 0.14,
+                        "B": 0.2,
+                        "A": 0.92
                     },
                     "HoveredColor": {
                         "R": 0.24,
-                        "G": 0.4,
-                        "B": 0.68,
-                        "A": 0.98
+                        "G": 0.2,
+                        "B": 0.14,
+                        "A": 0.96
                     },
                     "PressedColor": {
-                        "R": 0.85,
-                        "G": 0.62,
+                        "R": 0.32,
+                        "G": 0.27,
                         "B": 0.18,
-                        "A": 1.0
+                        "A": 0.98
                     }
                 }
             },
@@ -1045,22 +1045,22 @@
                     "ZOrder": 5,
                     "bAutoSize": false,
                     "NormalColor": {
-                        "R": 0.1,
-                        "G": 0.14,
-                        "B": 0.24,
+                        "R": 0.08,
+                        "G": 0.1,
+                        "B": 0.15,
                         "A": 0.9
                     },
                     "HoveredColor": {
-                        "R": 0.2,
-                        "G": 0.28,
-                        "B": 0.46,
+                        "R": 0.24,
+                        "G": 0.2,
+                        "B": 0.14,
                         "A": 0.96
                     },
                     "PressedColor": {
-                        "R": 0.85,
-                        "G": 0.62,
+                        "R": 0.32,
+                        "G": 0.27,
                         "B": 0.18,
-                        "A": 1.0
+                        "A": 0.98
                     }
                 }
             },
@@ -1123,22 +1123,22 @@
                     "ZOrder": 5,
                     "bAutoSize": false,
                     "NormalColor": {
-                        "R": 0.32,
+                        "R": 0.08,
                         "G": 0.1,
-                        "B": 0.14,
+                        "B": 0.15,
                         "A": 0.9
                     },
                     "HoveredColor": {
-                        "R": 0.54,
-                        "G": 0.16,
-                        "B": 0.22,
-                        "A": 0.98
+                        "R": 0.24,
+                        "G": 0.2,
+                        "B": 0.14,
+                        "A": 0.96
                     },
                     "PressedColor": {
-                        "R": 0.85,
-                        "G": 0.62,
+                        "R": 0.32,
+                        "G": 0.27,
                         "B": 0.18,
-                        "A": 1.0
+                        "A": 0.98
                     }
                 }
             }

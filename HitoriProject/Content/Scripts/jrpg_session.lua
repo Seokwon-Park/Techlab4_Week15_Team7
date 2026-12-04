@@ -137,6 +137,7 @@ function M.ResetRunState()
         checkpointName = "정글 마을",
         checkpointPos = FVector(-18.0, 0.0, 1.2),
         defeated = {},
+        heroJoinNotified = {},
         lastBattleId = "tutorial",
         encounterCooldown = 0.0,
     }
@@ -207,13 +208,36 @@ function M.IsHeroJoined(hero)
     return M.GetEvoStage() >= req
 end
 
-function M.JoinHero(heroId)
+local function FireHeroJoined(heroId)
+    if not heroId then return end
+    Run.heroJoinNotified = Run.heroJoinNotified or {}
+    if Run.heroJoinNotified[heroId] then return end
+    Run.heroJoinNotified[heroId] = true
+    if M.EvoBridge.OnHeroJoined then
+        pcall(M.EvoBridge.OnHeroJoined, heroId)
+    end
+end
+
+local function CheckHeroJoinsForStage(stage)
+    if not Run.party then return end
     M.ForEachAllHeroes(function(m)
-        if m.id == heroId then m.joinedOverride = true end
+        local req = m.joinStage or 0
+        if req > 0 and stage >= req then
+            FireHeroJoined(m.id)
+        end
     end)
 end
 
--- B의 jrpg_evolution.lua 연동 브리지. jrpg_main이 채운다
+function M.JoinHero(heroId)
+    M.ForEachAllHeroes(function(m)
+        if m.id == heroId then
+            m.joinedOverride = true
+            FireHeroJoined(m.id)
+        end
+    end)
+end
+
+-- B의 jrpg_evolution.lua / D의 jrpg_present.lua 연동 브리지. jrpg_main이 채운다
 M.EvoBridge = {}
 
 function M.GetEvoStage()
@@ -224,11 +248,15 @@ function M.GetEvoStage()
     return Run.evoStage or 9
 end
 
-function M.SetEvoStage(stage)
+function M.SetEvoStage(stage, suppressJoinNotify)
+    local prev = M.GetEvoStage()
     local clamped = math.max(0, math.min(9, math.floor(stage or 0)))
     Run.evoStage = clamped
     if M.EvoBridge.ApplyStage then
         pcall(M.EvoBridge.ApplyStage, clamped)
+    end
+    if not suppressJoinNotify and clamped > prev then
+        CheckHeroJoinsForStage(clamped)
     end
     return clamped
 end

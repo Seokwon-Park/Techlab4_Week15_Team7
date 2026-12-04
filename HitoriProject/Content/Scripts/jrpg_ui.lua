@@ -43,6 +43,8 @@ M.FIELD_PARTY_RECTS = {
 
 local ActiveScreenWidget = nil
 local ActiveScreenZ = 15
+local HudHidden = false
+local CheckpointStatusText = nil
 local HelpAttached = false
 local PauseAttached = false
 local NoticeAttached = false
@@ -94,6 +96,8 @@ function M.DestroyWidgets()
     end
     for k in pairs(W) do W[k] = nil end
     ActiveScreenWidget = nil
+    HudHidden = false
+    CheckpointStatusText = nil
     HelpAttached = false
     PauseAttached = false
     NoticeAttached = false
@@ -209,13 +213,30 @@ function M.ShowOnlyScreen(widget, zOrder)
     ActiveScreenZ = zOrder or 15
     if widget and widget:IsValid() then
         widget:AddToViewport(ActiveScreenZ)
-        widget.Visible = true
+        widget.Visible = not HudHidden
     end
 end
 
 -- 지금 떠 있는 화면 위젯과 ZOrder (스토리 장면이 끝난 뒤 되돌릴 때 쓴다)
 function M.GetActiveScreen()
     return ActiveScreenWidget, ActiveScreenZ
+end
+
+-- 진화 연출 등 시네마틱 재생 중 활성 HUD(FieldHUD/Battle 등)를 숨기거나 복원한다.
+-- JRPG_Notice(진화 배너)는 별도 ZOrder(40) 오버레이이므로 숨김 대상에서 제외한다.
+function M.SetHudHidden(hidden)
+    HudHidden = (hidden == true)
+    if ActiveScreenWidget and ActiveScreenWidget:IsValid() then
+        ActiveScreenWidget.Visible = not HudHidden
+    end
+    if HudHidden then
+        SetChildVisible(W.FieldHUD, "ToastPanel", false)
+    end
+    return HudHidden
+end
+
+function M.IsHudHidden()
+    return HudHidden
 end
 
 function M.ShowToast(msg, duration)
@@ -413,6 +434,99 @@ local function AutoTick()
     if P then P.Tick() end
 end
 
+local function ResolveCheckpointText(evoStage)
+    if CheckpointStatusText and CheckpointStatusText ~= "" then
+        return CheckpointStatusText
+    end
+    if Run.checkpointName and Run.checkpointName ~= "" and Run.saveActivated then
+        return "체크포인트: " .. Run.checkpointName
+    end
+    if GetGameValue("Checkpoint.Valid", 0) > 0 then
+        return string.format("체크포인트: 진화 %d단계 저장됨", evoStage or 0)
+    end
+    return "체크포인트: 전투 직전 자동 저장"
+end
+
+-- textOrOpts: 문자열 | { saved = bool, name = string, stage = number } | nil(기본 자동 표시 복귀)
+function M.SetCheckpointStatus(textOrOpts)
+    if textOrOpts == nil then
+        CheckpointStatusText = nil
+    elseif type(textOrOpts) == "string" then
+        CheckpointStatusText = textOrOpts
+    elseif type(textOrOpts) == "table" then
+        if textOrOpts.text and textOrOpts.text ~= "" then
+            CheckpointStatusText = textOrOpts.text
+        elseif textOrOpts.name and textOrOpts.name ~= "" then
+            CheckpointStatusText = textOrOpts.saved
+                and ("체크포인트: " .. textOrOpts.name .. " 저장 완료")
+                or  ("체크포인트: " .. textOrOpts.name)
+        elseif textOrOpts.saved then
+            local st = math.floor(textOrOpts.stage or GetGameValue("Evo.Stage", 0))
+            CheckpointStatusText = string.format("체크포인트: 진화 %d단계 자동 저장", st)
+        else
+            CheckpointStatusText = "체크포인트: 전투 직전 자동 저장"
+        end
+    end
+    local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
+    SetChildText(W.FieldHUD, "CheckpointText", ResolveCheckpointText(evoStage))
+end
+
+local FIELD_PROMPT_DEFAULTS = {
+    interact = "[E] 상호작용",
+    warp     = "[E] 다음 스테이지로 이동",
+    vending  = "[E] 정글 음료 자판기 (파티 전원 회복)",
+    npc      = "[E] 대화하기",
+    chest    = "[E] 보물 상자 열기",
+    save     = "[E] 체크포인트 기록",
+}
+
+-- kind: "interact" | "warp" | "vending" | "npc" | "chest" | "save"
+-- labelOrOpts: 문자열 | { label = string, key = "E", detail = string } | nil
+function M.ShowFieldPrompt(kind, labelOrOpts)
+    local k = string.lower(tostring(kind or "interact"))
+    local text
+    if type(labelOrOpts) == "string" and labelOrOpts ~= "" then
+        text = labelOrOpts
+    elseif type(labelOrOpts) == "table" then
+        local key = labelOrOpts.key or "E"
+        local body = labelOrOpts.label or ""
+        local detail = labelOrOpts.detail
+        if body == "" then
+            text = FIELD_PROMPT_DEFAULTS[k] or FIELD_PROMPT_DEFAULTS.interact
+        elseif body:sub(1, 1) == "[" then
+            text = body
+        else
+            text = string.format("[%s] %s", key, body)
+        end
+        if detail and detail ~= "" then
+            text = text .. " (" .. detail .. ")"
+        end
+    else
+        text = FIELD_PROMPT_DEFAULTS[k] or FIELD_PROMPT_DEFAULTS.interact
+    end
+    SetChildText(W.FieldHUD, "InteractLabel", text)
+    SetChildVisible(W.FieldHUD, "BtnInteract", true)
+    return text
+end
+
+function M.HideFieldPrompt()
+    SetChildVisible(W.FieldHUD, "BtnInteract", false)
+end
+
+-- 숨겨진 길 발견 토스트 (C 스테이지 기믹 연동)
+function M.ShowHiddenPathToast(titleOrMsg, detail, duration)
+    local msg
+    if titleOrMsg and titleOrMsg ~= "" and detail and detail ~= "" then
+        msg = string.format("[숨겨진 길 발견] %s - %s", titleOrMsg, detail)
+    elseif titleOrMsg and titleOrMsg ~= "" then
+        msg = string.format("[숨겨진 길 발견] %s", titleOrMsg)
+    else
+        msg = "[숨겨진 길 발견] 새로운 비밀 통로가 열렸습니다!"
+    end
+    M.ShowToast(msg, duration or 4.2)
+    return msg
+end
+
 function M.RefreshFieldHUD(pos)
     AutoTick()
     local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
@@ -437,7 +551,7 @@ function M.RefreshFieldHUD(pos)
         string.format("TIME  %s   |   SCORE  %d", Util.FormatTime(Run.elapsedTime or 0), liveScore))
     SetChildText(W.FieldHUD, "EvoKillsText",
         string.format("진화 단계  %d / 9   |   처치  %d", evoStage, Run.enemiesDefeated or 0))
-    SetChildText(W.FieldHUD, "CheckpointText", "체크포인트: 전투 직전 자동 저장")
+    SetChildText(W.FieldHUD, "CheckpointText", ResolveCheckpointText(evoStage))
 
     local resNames = {}
     for _, rm in ipairs(Run.reserve) do table.insert(resNames, rm.name) end
@@ -593,12 +707,23 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildVisible(W.Battle, "TurnQueueTxt" .. qIdx, true)
         SetChildText(W.Battle, "TurnQueueTxt" .. qIdx, badgeTxt)
         SetChildVisible(W.Battle, "TurnQueueActive" .. qIdx, isCurrent)
+        if (CurrentUITier or 1) >= 1 then
+            SetChildTexture(W.Battle, "TurnQueueBg" .. qIdx,
+                isCurrent and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
+        end
+        local qAlpha = isCurrent and 1.0 or ((m.hp <= 0 or m.acted) and 0.52 or math.max(0.72, 0.92 - (qIdx - 1) * 0.04))
+        SetChildOpacity(W.Battle, "TurnQueueBg" .. qIdx, qAlpha)
     end
     if not TurnOrderExternal then
         SetChildVisible(W.Battle, "TurnQueueBg4", true)
         SetChildVisible(W.Battle, "TurnQueueTxt4", true)
         SetChildText(W.Battle, "TurnQueueTxt4", isEnemyTurn and "▶ 적 턴" or "적 대기")
         SetChildVisible(W.Battle, "TurnQueueActive4", isEnemyTurn)
+        if (CurrentUITier or 1) >= 1 then
+            SetChildTexture(W.Battle, "TurnQueueBg4",
+                isEnemyTurn and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
+        end
+        SetChildOpacity(W.Battle, "TurnQueueBg4", isEnemyTurn and 1.0 or 0.78)
         for extraIdx = 5, 6 do
             SetChildVisible(W.Battle, "TurnQueueBg" .. extraIdx, false)
             SetChildVisible(W.Battle, "TurnQueueActive" .. extraIdx, false)
@@ -627,10 +752,17 @@ function M.RefreshBattle(Battle, active, turnOrder)
     SetChildText(W.Battle, "LogLine1", Battle.log1 or "")
     SetChildText(W.Battle, "LogLine2", Battle.log2 or "")
 
-    -- 4. Bottom-Right Party Cards (HP 중심, 공용 AP는 SharedApPanel로 통합)
+    -- 4. Bottom-Left Party Cards (현재 턴 아군 강조 + 대기 아군 미세 디밍)
     for i = 1, 3 do
         local m = Run.party[i]
         local isCurrent = (not isIntro) and (not isEnemyTurn) and (i == Battle.activeSlot) and (m.hp > 0)
+        local cardAlpha = (m.hp <= 0) and 0.45 or ((isCurrent or isIntro) and 1.0 or 0.78)
+        SetChildOpacity(W.Battle, "PartyCardBg" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyName" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyStatus" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyHpText" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyHpBar" .. i, cardAlpha)
+
         SetChildText(W.Battle, "PartyName" .. i, m.name)
         local hc = M.GetHeroColor(m.id)
         SetChildColor(W.Battle, "PartyName" .. i, hc[1], hc[2], hc[3], 1.0)
@@ -638,7 +770,11 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildVisible(W.Battle, "PartyActiveBar" .. i, isCurrent)
 
         for _, hid in ipairs(PartyData.HERO_PORTRAIT_IDS) do
-            SetChildVisible(W.Battle, "Portrait" .. i .. "_" .. hid, m.id == hid)
+            local pName = "Portrait" .. i .. "_" .. hid
+            SetChildVisible(W.Battle, pName, m.id == hid)
+            if m.id == hid then
+                SetChildOpacity(W.Battle, pName, cardAlpha)
+            end
         end
 
         local statusStr
@@ -815,6 +951,12 @@ function M.RefreshTurnOrder(entries, activeIdx)
             SetChildColor(W.Battle, txt, c[1] * dim, c[2] * dim, c[3] * dim, 1.0)
             SetChildColor(W.Battle, act, c[1], c[2], c[3], 1.0)
             SetChildVisible(W.Battle, act, isActive)
+            if (CurrentUITier or 1) >= 1 then
+                SetChildTexture(W.Battle, bg,
+                    isActive and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
+            end
+            local pillAlpha = isActive and 1.0 or ((en.state == "dead" or en.state == "done") and 0.52 or math.max(0.72, 0.92 - (q - 1) * 0.04))
+            SetChildOpacity(W.Battle, bg, pillAlpha)
         else
             SetChildVisible(W.Battle, act, false)
         end
@@ -847,6 +989,49 @@ function M.ShowDodgeGrid(attackCells, is3D, promptText)
     end
     SetChildText(W.Battle, "DodgePromptText", promptText
         or (is3D and "회피 [A / D / W / S]   |   쳐내기 [E]" or "회피 [A / D]   |   쳐내기 [E]"))
+    SetChildColor(W.Battle, "DodgePromptText", 0.94, 0.94, 0.96, 1.0)
+end
+
+-- Battle.InputLocked / Battle.InputBlocked2D 이벤트 피드백 표시 (DodgePromptText)
+function M.ShowDodgePromptFeedback(msg, isWarning)
+    SetChildText(W.Battle, "DodgePromptText", msg or "")
+    if isWarning then
+        SetChildColor(W.Battle, "DodgePromptText", 1.00, 0.72, 0.28, 1.0)
+    else
+        SetChildColor(W.Battle, "DodgePromptText", 0.94, 0.94, 0.96, 1.0)
+    end
+end
+
+-- Battle.BuffChanged 이벤트용 버프 표시 갱신 (buffs: { { id, turns, slotIdx? }, ... })
+function M.RefreshBattleBuffs(buffs)
+    local tags = {}
+    for _, b in ipairs(buffs or {}) do
+        local turns = math.floor(b.turns or 0)
+        if turns > 0 then
+            local member = b.slotIdx and Run.party and Run.party[b.slotIdx] or nil
+            local name = member and member.name or nil
+            if b.id == "soft_skill" then
+                table.insert(tags, string.format("[소프트 스킬] 판정 창 완화 (%d라운드)", turns))
+            elseif b.id == "taunt" then
+                table.insert(tags, name
+                    and string.format("[도발] %s 집중 (%d라운드)", name, turns)
+                    or  string.format("[도발] 집중 (%d라운드)", turns))
+            elseif b.id == "paladin" then
+                table.insert(tags, name
+                    and string.format("[강화] %s 성기사 버프 (%d라운드)", name, turns)
+                    or  string.format("[강화] 성기사 버프 (%d라운드)", turns))
+            elseif b.id == "enemy_blind" then
+                table.insert(tags, string.format("[실명] 적 판정 창 완화 (%d라운드)", turns))
+            end
+        end
+    end
+    if #tags > 0 then
+        SetChildText(W.Battle, "BattleBuffText", table.concat(tags, "   |   "))
+        SetChildVisible(W.Battle, "BattleBuffText", true)
+    else
+        SetChildVisible(W.Battle, "BattleBuffText", false)
+    end
+    return #tags
 end
 
 function M.HideDodgeGrid()
@@ -1076,15 +1261,167 @@ end
 for q = 1, 6 do
     AddSkin("TurnQueueBg" .. q, "T_UI_TurnPillBg.png", { 1, 1, 1, 0.88 }, { 0.10, 0.11, 0.14, 0.92 })
 end
-for i = 1, 3 do
-    AddSkin("PartyCardBg" .. i,    "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
-    -- 카드 전체를 덮는 강조 이미지라 Tier 0 단색은 옅게 (글자가 묻히지 않게)
-    AddSkin("PartyActiveBar" .. i, "T_UI_PartyCardActive.png", { 1, 1, 1, 0.96 }, { 0.94, 0.78, 0.34, 0.22 })
-end
-AddSkin("CommandPanel", "T_UI_CommandBg.png", { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0.10, 0.94 })  -- UBorder
+    for i = 1, 3 do
+        AddSkin("PartyCardBg" .. i,    "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
+        -- 카드 전체를 덮는 강조 이미지라 Tier 0 단색은 옅게 (글자가 묻히지 않게)
+        AddSkin("PartyActiveBar" .. i, "T_UI_PartyCardActive.png", { 1, 1, 1, 0.96 }, { 0.94, 0.78, 0.34, 0.22 })
+        AddSkin("SwapCardBg" .. i,     "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
+        AddSkin("EnemySlot" .. i,      "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.92 }, { 0.08, 0.09, 0.12, 0.92 })
+        AddSkin("EnemySelected" .. i,  "T_UI_PartyCardActive.png", { 0.95, 0.87, 0.69, 1.00 }, { 0.94, 0.78, 0.34, 0.25 })
+    end
+    AddSkin("CommandPanel", "T_UI_CommandBg.png",   { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0.10, 0.94 })  -- UBorder
+    AddSkin("QteKeyBg",     "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
 
 -- Tier 2에서만 보이는 장식 (모두 Visibility 3 표시 전용이라 Opacity로 제어)
 local TIER2_DECOR = { "TopLeftCrest" }
+
+-- 비전투 화면(FieldHUD, Dialogue, Title, Pause) 티어별 스타일 테이블
+-- 각 항목: { widgetKey, childName, tex = { t0, t1, t2 }, col = { [0]=..., [1]=..., [2]=... } }
+-- tex 생략 시 색상만 전환한다 (UBorder/UImage/UButton/UTextBlock 공통 SetColor 지원).
+local NON_BATTLE_SKINS = {
+    -- JRPG_FieldHUD.widget
+    { w = "FieldHUD", name = "ZonePanel",         tex = { "", "", "" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.92 }, [1] = { 0.06, 0.11, 0.18, 0.90 }, [2] = { 0.04, 0.055, 0.08, 0.90 } } },
+    { w = "FieldHUD", name = "StatsPanel",        tex = { "", "", "" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.92 }, [1] = { 0.06, 0.11, 0.18, 0.90 }, [2] = { 0.04, 0.055, 0.08, 0.90 } } },
+    { w = "FieldHUD", name = "ToastPanel",        tex = { "", TEX_DIR .. "T_UI_BossBarFrame.png", TEX_DIR .. "T_UI_BossBarFrame.png" },
+      col = { [0] = { 0.10, 0.10, 0.11, 0.94 }, [1] = { 0.78, 0.90, 1.00, 0.92 }, [2] = { 1.00, 1.00, 1.00, 0.94 } } },
+    { w = "FieldHUD", name = "FieldPartyBg",      tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.07, 0.07, 0.08, 0.92 }, [1] = { 0.78, 0.90, 1.00, 0.90 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "FieldHUD", name = "ZoneTitle",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+    { w = "FieldHUD", name = "FieldPartyHeader",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.62, 0.92, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+    { w = "FieldHUD", name = "ToastText",
+      col = { [0] = { 0.90, 0.90, 0.92, 1.00 }, [1] = { 0.70, 0.95, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+    { w = "FieldHUD", name = "BtnFieldChar1",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.94 }, [1] = { 0.10, 0.16, 0.24, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "FieldHUD", name = "BtnFieldChar2",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.94 }, [1] = { 0.10, 0.16, 0.24, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "FieldHUD", name = "BtnFieldChar3",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.94 }, [1] = { 0.10, 0.16, 0.24, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "FieldHUD", name = "BtnInteract",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.94 }, [1] = { 0.12, 0.24, 0.34, 0.94 }, [2] = { 0.11, 0.14, 0.20, 0.92 } } },
+    { w = "FieldHUD", name = "BtnHelp",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.16, 0.24, 0.90 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "FieldHUD", name = "BtnBossWarp",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.92 }, [1] = { 0.16, 0.18, 0.24, 0.90 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+
+    -- JRPG_Dialogue.widget
+    { w = "Dialogue", name = "CinemaTopBar",      tex = { "", "", "" },
+      col = { [0] = { 0.06, 0.06, 0.07, 0.92 }, [1] = { 0.04, 0.08, 0.13, 0.88 }, [2] = { 0.04, 0.055, 0.08, 0.84 } } },
+    { w = "Dialogue", name = "DialogueBox",       tex = { "", TEX_DIR .. "T_UI_OverlayScrim.png", TEX_DIR .. "T_UI_OverlayScrim.png" },
+      col = { [0] = { 0.07, 0.07, 0.08, 0.94 }, [1] = { 0.82, 0.92, 1.00, 0.92 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Dialogue", name = "NamePlate",         tex = { "", "", "" },
+      col = { [0] = { 0.12, 0.12, 0.13, 0.96 }, [1] = { 0.09, 0.16, 0.24, 0.94 }, [2] = { 0.04, 0.055, 0.08, 0.90 } } },
+    { w = "Dialogue", name = "DialogueTopLine",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Dialogue", name = "SceneBanner",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+    { w = "Dialogue", name = "SpeakerName",
+      col = { [0] = { 0.92, 0.92, 0.94, 1.00 }, [1] = { 0.62, 0.92, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+    { w = "Dialogue", name = "NextPrompt",
+      col = { [0] = { 0.82, 0.82, 0.84, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Dialogue", name = "BtnSkip",
+      col = { [0] = { 0.16, 0.16, 0.18, 0.92 }, [1] = { 0.12, 0.18, 0.26, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+
+    -- JRPG_Title.widget
+    { w = "Title",    name = "TitlePanelBg",      tex = { "", TEX_DIR .. "T_UI_CommandBg.png", TEX_DIR .. "T_UI_CommandBg.png" },
+      col = { [0] = { 0.07, 0.07, 0.08, 0.92 }, [1] = { 0.82, 0.92, 1.00, 0.92 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Title",    name = "TitleBadgeBg",      tex = { "", "", "" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.88 }, [1] = { 0.06, 0.12, 0.20, 0.86 }, [2] = { 0.04, 0.055, 0.08, 0.90 } } },
+    { w = "Title",    name = "TitleGoldBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Title",    name = "TitleKicker",
+      col = { [0] = { 0.84, 0.84, 0.86, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Title",    name = "TitleSub",
+      col = { [0] = { 0.78, 0.78, 0.80, 1.00 }, [1] = { 0.68, 0.92, 1.00, 1.00 }, [2] = { 0.60, 0.64, 0.70, 1.00 } } },
+    { w = "Title",    name = "TitleBestScore",
+      col = { [0] = { 0.84, 0.84, 0.86, 1.00 }, [1] = { 0.62, 0.92, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+    { w = "Title",    name = "BtnNewGame",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.94 }, [1] = { 0.12, 0.24, 0.36, 0.94 }, [2] = { 0.11, 0.14, 0.20, 0.92 } } },
+    { w = "Title",    name = "BtnContinue",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "Title",    name = "BtnHowToPlay",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "Title",    name = "BtnCredits",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "Title",    name = "BtnQuit",
+      col = { [0] = { 0.16, 0.16, 0.18, 0.90 }, [1] = { 0.10, 0.16, 0.24, 0.90 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+
+    -- JRPG_Pause.widget
+    { w = "Pause",    name = "PauseCard",         tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.96 }, [1] = { 0.80, 0.90, 1.00, 0.95 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Pause",    name = "PauseTopBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Pause",    name = "PauseTitle",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.60, 0.92, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+    { w = "Pause",    name = "BtnResume",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.94 }, [1] = { 0.12, 0.24, 0.34, 0.94 }, [2] = { 0.11, 0.14, 0.20, 0.92 } } },
+    { w = "Pause",    name = "BtnPauseTitle",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "Pause",    name = "BtnPauseQuit",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.16, 0.24, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+
+    -- JRPG_Boot.widget
+    { w = "Boot",     name = "TopAccent",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Boot",     name = "BottomAccent",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Boot",     name = "EngineLogo",        tex = { "", TEX_DIR .. "T_UI_RankCrest.png", TEX_DIR .. "T_UI_RankCrest.png" },
+      col = { [0] = { 0.24, 0.24, 0.26, 0.90 }, [1] = { 0.72, 0.88, 1.00, 0.92 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+
+    -- JRPG_Result.widget
+    { w = "Result",   name = "ResultCard",        tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.96 }, [1] = { 0.80, 0.90, 1.00, 0.94 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Result",   name = "ResultGoldTop",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Result",   name = "RankBox",           tex = { "", TEX_DIR .. "T_UI_RankCrest.png", TEX_DIR .. "T_UI_RankCrest.png" },
+      col = { [0] = { 0.12, 0.12, 0.14, 0.94 }, [1] = { 0.76, 0.90, 1.00, 0.94 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+
+    -- JRPG_GameOver.widget
+    { w = "GameOver", name = "GameOverCard",      tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.96 }, [1] = { 0.80, 0.90, 1.00, 0.94 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "GameOver", name = "GameOverBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+
+    -- JRPG_Help.widget
+    { w = "Help",     name = "HelpCard",          tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.96 }, [1] = { 0.80, 0.90, 1.00, 0.94 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Help",     name = "HelpGoldBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+
+    -- JRPG_Credits.widget
+    { w = "Credits",  name = "CreditsCard",       tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.96 }, [1] = { 0.80, 0.90, 1.00, 0.94 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Credits",  name = "CreditsBarTop",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Credits",  name = "CreditsBarBot",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+
+    -- JRPG_Notice.widget
+    { w = "Notice",   name = "TutorialTopBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Notice",   name = "NoticeBannerPanel", tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.96 }, [1] = { 0.80, 0.90, 1.00, 0.94 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Notice",   name = "NoticeTopBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+}
+
+local function ApplyNonBattleSkins(tier)
+    for _, s in ipairs(NON_BATTLE_SKINS) do
+        local root = W[s.w]
+        if root and root:IsValid() then
+            if s.tex then
+                SetChildTexture(root, s.name, s.tex[tier + 1] or "")
+            end
+            local c = s.col and s.col[tier]
+            if c then
+                SetChildColor(root, s.name, c[1], c[2], c[3], c[4])
+            end
+        end
+    end
+end
 
 function M.StageToUITier(stage)
     stage = math.floor(stage or 0)
@@ -1145,6 +1482,7 @@ function M.ApplyUIEvolution(stage, force)
     CurrentUITier = tier
     ApplyFonts(tier)
     ApplyBattleSkin(tier)
+    ApplyNonBattleSkins(tier)
     return tier
 end
 
