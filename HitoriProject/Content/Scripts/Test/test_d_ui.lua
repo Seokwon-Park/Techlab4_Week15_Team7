@@ -308,6 +308,55 @@ local function RunSuite()
         Expect(Opacity(W.Battle, "DamageNum_Ally2") == 0, "피해 숫자가 남아 있음")
     end)
 
+    -- 6) 스토리 (jrpg_text.lua의 STORY 표에 글만 넣으면 나오는지)
+    Status("6단계: 스토리 자동 재생")
+    local Text = require("jrpg_text")
+    local prevState = S.State
+    Text.STORY.battle_dtest = {
+        { banner = "DTEST  |  스토리 1/2", speaker = "황성민 (회피 탱커)", line1 = "전투 시작 전 스토리 장면입니다.", line2 = "Space로 넘깁니다." },
+        { banner = "DTEST  |  스토리 2/2", speaker = "고준원 (바바리안)", line1 = "끝나면 전투 화면으로 돌아갑니다.", line2 = "" },
+    }
+    Text.STORY.evolve_3 = {
+        { banner = "DTEST  |  진화 스토리", speaker = "김종곤 (활 딜러)", line1 = "진화 3단계 직후 자동으로 나오는 장면입니다.", line2 = "" },
+    }
+    S.Run.storySeen, S.Run.storyQueue = nil, nil   -- 앞 단계의 진화로 쌓인 대기열 비우기
+    S.State, S.InputLock, S.HelpOpen = "BATTLE", 0, false
+    UI.ShowOnlyScreen(W.Battle, 15)
+    Check("battle_<id>: OnBattleStart(storyKey)로 재생", function()
+        Present.OnBattleStart({ isBoss = true, storyKey = "dtest" })
+        Present.UpdateStory()
+        Expect(S.State == "NPC_DIALOGUE", "상태=" .. tostring(S.State))
+        Expect(UI.GetActiveScreen() == W.Dialogue, "대화창이 안 뜸")
+    end)
+    wait(2.0)
+    Check("대사 2장 넘기면 전투로 복귀", function()
+        UI.AdvanceDialogue()
+        Expect(S.State == "NPC_DIALOGUE", "1장만에 끝남")
+        UI.AdvanceDialogue()
+        Expect(S.State == "BATTLE", "상태=" .. tostring(S.State))
+        Expect(UI.GetActiveScreen() == W.Battle, "전투 화면으로 안 돌아옴")
+    end)
+    Check("같은 장면은 한 판에 한 번", function()
+        Expect(Present.PlayStory("battle_dtest") == false, "두 번 재생됨")
+        local called = false
+        Expect(Present.PlayStory("no_such_key", function() called = true end) == false, "없는 키가 재생됨")
+        Expect(called, "없는 키에서 onFinish가 안 불림")
+    end)
+    Check("evolve_<n>: Evo.SetStage만으로 자동 재생", function()
+        Evo.SetStage(2)
+        Evo.SetStage(3)
+        S.InputLock = 0
+        Present.UpdateStory()
+        Expect(S.State == "NPC_DIALOGUE", "진화 스토리가 안 나옴 (상태=" .. tostring(S.State) .. ")")
+    end)
+    wait(2.0)
+    Check("진화 스토리 끝나고 복귀", function()
+        UI.AdvanceDialogue()
+        Expect(S.State == "BATTLE", "상태=" .. tostring(S.State))
+    end)
+    Text.STORY.battle_dtest, Text.STORY.evolve_3 = nil, nil
+    S.State = prevState
+
     Log(string.format("===== 끝: PASS %d / FAIL %d =====", Pass, Fail))
     -- 결과를 화면에 고정 표시 (실패가 있으면 앞의 2건을 함께)
     UI.ShowTutorial(string.format("[DTEST] 완료  PASS %d / FAIL %d", Pass, Fail), 0)

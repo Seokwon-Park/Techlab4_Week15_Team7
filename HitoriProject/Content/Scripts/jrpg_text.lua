@@ -255,8 +255,36 @@ local NPC_MEMBER2_DIALOGUE = {
     },
 }
 
+-- ============================================================================
+-- 스토리 장면 (여기에 글만 쓰면 게임에 나온다)
+-- ============================================================================
+-- 키 이름이 "언제 나오는지"를 정한다. 키가 없으면 그 시점엔 아무것도 안 나온다.
+-- 같은 장면은 한 판에 한 번만 나온다. 대사 중엔 전투/필드가 멈추고, 끝나면 하던 곳으로 돌아간다.
+--
+--   evolve_<n>          진화 n단계가 된 직후 (n = 1~9)              자동
+--   battle_<적 id>      그 적과 전투가 시작될 때 (예: battle_boss_1)  A가 Present.OnBattleStart({ storyKey = 적 id })
+--   join_<동료 id>      동료가 합류한 직후 (seunghyun | jeonghwan)   A·C가 Present.OnHeroJoined(id)
+--   stage_<스테이지 id> 그 스테이지 필드에 들어갈 때 (예: stage_2)    C가 Present.OnFieldEnter(스테이지 id)
+--   그 밖의 아무 키      코드에서 Present.PlayStory("키")로 직접 부를 때
+--
+-- 장면 한 칸 = 대화창 한 장.  banner(상단 제목) · speaker(이름) · line1 · line2
+-- 이모지와 ★ ■ → 같은 기호는 글꼴에 없어 자동으로 빠지거나 바뀐다.
+local STORY = {
+    evolve_5 = { MID_DIALOGUE[1] },
+    evolve_7 = { MID_DIALOGUE[2] },
+
+    -- 예시 (주석을 풀고 고쳐 쓰면 된다)
+    -- battle_boss_2 = {
+    --     { banner = "STAGE 2  |  텍스처의 수문장", speaker = "고준원 (바바리안)",
+    --       line1 = "저 녀석만 텍스처를 입고 있어. 이번엔 3D로 덤벼 온다!",
+    --       line2 = "회피 칸이 다섯 개로 늘었으니 W / S도 잊지 마." },
+    -- },
+}
+
 return {
     TEAM_CREDITS = TEAM_CREDITS,
+    MID_DIALOGUE = MID_DIALOGUE,
+    STORY = STORY,
     INTRO_DIALOGUE = INTRO_DIALOGUE,
     MID_DIALOGUE = MID_DIALOGUE,
     ENDING_DIALOGUE = ENDING_DIALOGUE,
