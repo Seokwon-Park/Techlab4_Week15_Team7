@@ -13,16 +13,16 @@ local M = {}
 
 M.DEFAULT_CONFIG = {
     dodgeHalfMs       = 175.0,   -- 회피 판정 창 (±175ms)
-    parryHalfMs       = 105.0,   -- 쳐내기 판정 창 (±105ms, 연타 쳐내기 체감 보정)
+    parryHalfMs       = 105.0,   -- 쳐내기 판정 창 (±105ms)
     attackPerfectMs   = 65.0,    -- 공격 Perfect ±65ms
     attackGoodMs      = 145.0,   -- 공격 Good ±145ms
     inputLockMs       = 260.0,   -- 판정 창 밖 오입력 시 잠금
     minWarnLeadMs     = 500.0,   -- 빨간 칸 예고 최소 0.5초
-    dodgeTimestopMs   = 55.0,    -- 회피 성공 시 짧은 타임스톱 연출
-    parryTimestopMs   = 85.0,    -- 쳐내기 성공 시 타임스톱 연출 (연타 쳐내기 쾌적화)
+    dodgeTimestopMs   = 140.0,   -- jrpg_fx.lua 동기화: DODGE 0.14s
+    parryTimestopMs   = 220.0,   -- jrpg_fx.lua 동기화: PARRY 0.22s
     postSequenceMs    = 320.0,   -- 마지막 타격 종료 후 시퀀스 마무리 대기
 
-    -- AGENTS.md 5장 미결정 항목 (확정 전까지 설정값으로 분리)
+    -- COMBAT-08 확정 규칙 (jrpg_data_party.lua JUDGE_CONFIG와 동일)
     clampWindowToHalfInterval  = true,
     confirmDamageAtWindowClose = true,
     parryAoeApPerInput         = true,

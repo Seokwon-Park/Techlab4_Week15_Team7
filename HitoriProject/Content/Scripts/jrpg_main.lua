@@ -38,6 +38,7 @@ S.EvoBridge.HasFeature = function(key) return Evo.Has(EVO_FEATURE[key]) end
 
 -- 전투용 적 액터는 여러 전투가 돌려쓰므로, 새 목록을 걸기 전에 지난 전투의 예외를 지운다
 local ExceptionActors = {}
+S.EvoBridge.OnHeroJoined = Present.OnHeroJoined
 S.EvoBridge.SetBossExceptions = function(list)
     for _, actor in ipairs(ExceptionActors) do Evo.ClearAlwaysOn(actor) end
     ExceptionActors = {}
