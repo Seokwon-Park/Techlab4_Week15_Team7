@@ -35,6 +35,17 @@ S.EvoBridge.GetStage   = Evo.GetStage
 S.EvoBridge.ApplyStage = Evo.SetStage
 S.EvoBridge.HasFeature = function(key) return Evo.Has(EVO_FEATURE[key]) end
 
+-- 보스를 이기면 그 보스의 기능까지 진화한다. 이미 얻은 기능이면 그대로 둔다 (같은 보스를 다시 이긴 경우)
+local function UnlockEvo(key)
+    for stage, feature in ipairs(Evo.Features) do
+        if feature.Id == EVO_FEATURE[key] then
+            if stage > S.GetEvoStage() then S.SetEvoStage(stage) end
+            return
+        end
+    end
+    print("[JRPG] 모르는 unlockFeature: " .. tostring(key))
+end
+
 -- 타이밍 바와 입력 잠금이 실제 시간으로 흐르므로 공격 슬로모를 켤 수 있다
 Present.EnableTimingSlowMo = true
 
@@ -231,6 +242,7 @@ Field.Flow.StartBattle = Battle.Start
 Battle.Flow.EnterField = EnterField
 Battle.Flow.EnterEndingCutscene = EnterEndingCutscene
 Battle.Flow.EnterGameOver = EnterGameOver
+Battle.Flow.UnlockEvo = UnlockEvo
 
 -- ============================================================================
 -- 버튼 연결
