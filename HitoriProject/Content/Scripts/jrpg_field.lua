@@ -1,0 +1,253 @@
+-- 필드 탐험 (소유: C): 이동 중 HUD, NPC와 오브젝트 상호작용, 적 조우, 필드 파티 교체
+
+local S    = require("jrpg_session")
+local Util = require("jrpg_util")
+local UI   = require("jrpg_ui")
+local Text = require("jrpg_text")
+
+local M = {}
+
+-- 다른 모듈로 넘어가는 함수. jrpg_main.lua가 채운다.
+--   StartBattle(enemyId)
+M.Flow = {}
+
+local Actors, Run, W, SOUNDS = S.Actors, S.Run, UI.W, Util.SOUNDS
+local SafePlaySound = Util.SafePlaySound
+local SafePlayVFX = Util.SafePlayVFX
+local Dist2D = Util.Dist2D
+local SetChildText = UI.SetChildText
+local SetChildVisible = UI.SetChildVisible
+local ShowOnlyScreen = UI.ShowOnlyScreen
+local ShowToast = UI.ShowToast
+local ForEachAllHeroes = S.ForEachAllHeroes
+local ApplyFieldLeaderVisual = S.ApplyFieldLeaderVisual
+
+local CurrentInteractTarget = nil
+
+function M.Enter(showWelcomeToast)
+    S.State = "FIELD"
+    S.InputLock = 0.20
+    ShowOnlyScreen(W.FieldHUD, 10)
+    SetMouseCursorVisible(true)
+    if Actors.Player and Actors.Player:IsValid() then
+        S.LockedPlayerPos = Actors.Player.Location
+        SetViewTargetWithBlend(Actors.Player, 0.55, "EaseInOut", 2.0)
+    end
+    ApplyFieldLeaderVisual()
+    if showWelcomeToast then
+        ShowToast("마을 교관 NPC에게 [E]로 튜토리얼 전투 시작! ([Q] 대기 파티원 교체)", 4.8)
+    end
+end
+
+-- Field: Select active slot (1..3)
+function M.SelectSlot(idx)
+    if S.State ~= "FIELD" or S.HelpOpen then return end
+    local m = Run.party[idx]
+    if not m then return end
+    if Run.leaderIndex == idx then
+        -- Clicking an already selected slot swaps it with Reserve #1 right away!
+        local outgoing = Run.party[idx]
+        local incoming = Run.reserve[1]
+        if incoming then
+            Run.party[idx] = incoming
+            for r = 1, #Run.reserve - 1 do
+                Run.reserve[r] = Run.reserve[r + 1]
+            end
+            Run.reserve[#Run.reserve] = outgoing
+            ApplyFieldLeaderVisual()
+            SafePlaySound(SOUNDS.chime, 0.65, 1.3)
+            if Actors.Player and Actors.Player:IsValid() then
+                SafePlayVFX(Actors.FieldVFX, Actors.Player.Location + FVector(0, 0, 0.5), 1.5)
+            end
+            ShowToast(string.format("🔄 파티원 교체! [%s] → 대기  /  [%s] 출전 합류!", outgoing.display, incoming.display), 3.4)
+        end
+        return
+    end
+    Run.leaderIndex = idx
+    ApplyFieldLeaderVisual()
+    SafePlaySound(SOUNDS.step, 0.45, 1.2)
+    ShowToast(string.format("슬롯 %d 선택: %s  ([Q] 또는 다시 클릭하면 대기 파티원과 교체!)", idx, m.display), 2.8)
+end
+
+-- Field: [Q] Swap currently selected slot with Reserve #1 (rotating 3-person bench!)
+local function SwapFieldSlotWithReserve()
+    if S.State ~= "FIELD" or S.HelpOpen then return end
+    local idx = Run.leaderIndex or 1
+    local outgoing = Run.party[idx]
+    local incoming = Run.reserve[1]
+    if not outgoing or not incoming then return end
+    Run.party[idx] = incoming
+    for r = 1, #Run.reserve - 1 do
+        Run.reserve[r] = Run.reserve[r + 1]
+    end
+    Run.reserve[#Run.reserve] = outgoing
+    ApplyFieldLeaderVisual()
+    SafePlaySound(SOUNDS.chime, 0.65, 1.3)
+    if Actors.Player and Actors.Player:IsValid() then
+        SafePlayVFX(Actors.FieldVFX, Actors.Player.Location + FVector(0, 0, 0.5), 1.5)
+    end
+    ShowToast(string.format("🔄 파티원 교체! [%s] → 대기  /  [%s] 출전 합류!", outgoing.display, incoming.display), 3.4)
+end
+
+function M.WarpToBoss()
+    if S.State ~= "FIELD" then return end
+    if not Actors.Player or not Actors.Player:IsValid() then return end
+    Run.level = math.max(Run.level, 3)
+    ForEachAllHeroes(function(m)
+        m.maxHp = m.maxHp + 35
+        m.hp = m.maxHp
+        m.maxMp = m.maxMp + 15
+        m.mp = m.maxMp
+        m.atk = m.atk + 9
+    end)
+    Run.potions = math.max(Run.potions, 4)
+    Run.saveActivated = true
+    Run.checkpointName = "보스방 앞 세이브 크리스탈"
+    Run.checkpointPos = S.BossGateCheckpointPos
+
+    Actors.Player:StopPathFollowing()
+    Actors.Player.Location = FVector(16.2, 0.0, 1.2)
+    S.LockedPlayerPos = Actors.Player.Location
+    SafePlaySound(SOUNDS.chime, 0.6, 1.3)
+    SafePlayVFX(Actors.FieldVFX, FVector(16.2, 0.0, 1.5), 1.6)
+    StartCameraFade(0.7, 0.0, 0.4, 0.4, 0.1, 0.6, false)
+    ShowToast("[시연 워프] 5인 로스터 전원 Lv.3 보스전 세팅 완료! 동쪽 제단으로 진입하세요!", 4.2)
+end
+
+local function ExecuteFieldInteraction(target)
+    if not target or S.State ~= "FIELD" then return end
+
+    if target.kind == "INSTRUCTOR" then
+        S.State = "NPC_DIALOGUE"
+        local lines = Text.GetInstructorDialogue(Run.tutorialDone)
+        UI.StartDialogue(lines, false, function()
+            M.Flow.StartBattle("tutorial")
+        end)
+
+    elseif target.kind == "MEMBER1" then
+        S.State = "NPC_DIALOGUE"
+        UI.StartDialogue(Text.NPC_MEMBER1_DIALOGUE, false, function() M.Enter(false) end)
+
+    elseif target.kind == "MEMBER2" then
+        S.State = "NPC_DIALOGUE"
+        UI.StartDialogue(Text.NPC_MEMBER2_DIALOGUE, false, function() M.Enter(false) end)
+
+    elseif target.kind == "CHEST" then
+        if Run.chestOpened then
+            ShowToast("이미 열어본 보물 상자입니다.", 2.2)
+            return
+        end
+        Run.chestOpened = true
+        Run.gold = Run.gold + 150
+        Run.potions = Run.potions + 2
+        ForEachAllHeroes(function(m) m.atk = m.atk + 5 end)
+        if Actors.Prop_ChestBeacon and Actors.Prop_ChestBeacon:IsValid() then
+            Actors.Prop_ChestBeacon.Location = FVector(4.5, 6.5, -20.0)
+        end
+        SafePlayVFX(Actors.FieldVFX, FVector(4.5, 6.5, 1.5), 1.8)
+        SafePlaySound(SOUNDS.chime, 0.7, 1.4)
+        ShowToast("보물 상자 획득! 출전+대기 5인 전원 ATK +5, 포션 +2, +150 Gold!", 4.2)
+
+    elseif target.kind == "HEAL" then
+        ForEachAllHeroes(function(m) m.hp = m.maxHp; m.mp = m.maxMp end)
+        SafePlayVFX(Actors.FieldVFX, FVector(8.5, -6.5, 1.6), 2.0)
+        SafePlaySound(SOUNDS.chime, 0.7, 1.2)
+        ShowToast("회복의 샘의 축복! 5인 원정대 전원 HP·MP 100% 완전 회복!", 3.5)
+
+    elseif target.kind == "SAVE" then
+        Run.saveActivated = true
+        ForEachAllHeroes(function(m) m.hp = m.maxHp; m.mp = m.maxMp end)
+        Run.checkpointName = "보스방 앞 세이브 크리스탈"
+        Run.checkpointPos = S.BossGateCheckpointPos
+        SafePlayVFX(Actors.FieldVFX, FVector(15.8, -4.0, 1.8), 2.1)
+        SafePlaySound(SOUNDS.chime, 0.75, 1.05)
+        ShowToast("세이브 포인트 기록 완료! 5인 전원 완전 회복! 동쪽 '마왕의 제단'으로!", 4.0)
+    end
+end
+
+-- 지금 [E]로 상호작용할 수 있는 대상을 실행한다
+function M.InteractCurrent()
+    if CurrentInteractTarget then ExecuteFieldInteraction(CurrentInteractTarget) end
+end
+
+function M.Tick(dt, pressed)
+    local player = Actors.Player
+    if not player or not player:IsValid() then return end
+
+    Run.elapsedTime = Run.elapsedTime + dt
+    if Run.encounterCooldown > 0 then
+        Run.encounterCooldown = Run.encounterCooldown - dt
+    end
+
+    if S.InputLock <= 0 then
+        if pressed["1"] then M.SelectSlot(1)
+        elseif pressed["2"] then M.SelectSlot(2)
+        elseif pressed["3"] then M.SelectSlot(3)
+        elseif pressed["Q"] then SwapFieldSlotWithReserve()
+        elseif pressed["MouseClick"] then
+            local nx, ny = Util.GetNormalizedMouse()
+            local slot = Util.HitTestNormRects(UI.FIELD_PARTY_RECTS, nx, ny)
+            if slot then M.SelectSlot(slot) end
+        end
+    end
+
+    local pos = player.Location
+    S.LockedPlayerPos = pos
+
+    UI.RefreshFieldHUD(pos)
+    UI.TickToast(dt)
+
+    local candidates = {
+        { kind = "INSTRUCTOR", actor = Actors.NPC_Instructor, radius = 3.2, label = "[E] 교관과 대화 (튜토리얼 전투)" },
+        { kind = "MEMBER1",    actor = Actors.NPC_Member1,    radius = 3.0, label = "[E] 리나(대기 암살자)와 대화하기" },
+        { kind = "MEMBER2",    actor = Actors.NPC_Member2,    radius = 3.0, label = "[E] 브람(대기 버서커)과 대화하기" },
+        { kind = "CHEST",      actor = Actors.Prop_Chest,     radius = 3.0, label = Run.chestOpened and "[E] 빈 보물 상자" or "[E] 황금 보물 상자 열기" },
+        { kind = "HEAL",       actor = Actors.Prop_HealFountain, radius = 3.2, label = "[E] 회복의 샘 마시기 (5인 전원 100%)" },
+        { kind = "SAVE",       actor = Actors.Prop_SaveCrystal,  radius = 3.2, label = "[E] 세이브 크리스탈 기록 (보스전 대비)" },
+    }
+
+    local bestTarget, bestDist = nil, 999
+    for _, c in ipairs(candidates) do
+        if c.actor and c.actor:IsValid() then
+            local d = Dist2D(pos, c.actor.Location)
+            if d <= c.radius and d < bestDist then
+                bestDist = d
+                bestTarget = c
+            end
+        end
+    end
+
+    CurrentInteractTarget = bestTarget
+    if bestTarget then
+        SetChildText(W.FieldHUD, "InteractLabel", bestTarget.label)
+        SetChildVisible(W.FieldHUD, "BtnInteract", true)
+        if S.InputLock <= 0 and pressed["E"] then
+            ExecuteFieldInteraction(bestTarget)
+            return
+        end
+    else
+        SetChildVisible(W.FieldHUD, "BtnInteract", false)
+    end
+
+    if Run.encounterCooldown <= 0 then
+        local encounters = {
+            { id = "goblin", actor = Actors.Enemy_Goblin, radius = 2.8 },
+            { id = "knight", actor = Actors.Enemy_Knight, radius = 2.8 },
+            { id = "boss",   actor = Actors.Enemy_Boss,   radius = 5.2 },
+        }
+        for _, enc in ipairs(encounters) do
+            if not Run.defeated[enc.id] and enc.actor and enc.actor:IsValid() then
+                if Dist2D(pos, enc.actor.Location) <= enc.radius then
+                    M.Flow.StartBattle(enc.id)
+                    return
+                end
+            end
+        end
+    end
+
+    if S.InputLock <= 0 and pressed["F9"] then
+        M.WarpToBoss()
+    end
+end
+
+return M
