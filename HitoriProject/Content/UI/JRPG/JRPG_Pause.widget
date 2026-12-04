@@ -31,10 +31,10 @@
                     "ZOrder": 0,
                     "bAutoSize": false,
                     "ColorAndOpacity": {
-                        "R": 0.02,
-                        "G": 0.03,
-                        "B": 0.05,
-                        "A": 0.72
+                        "R": 0.04,
+                        "G": 0.055,
+                        "B": 0.08,
+                        "A": 0.78
                     },
                     "TexturePath": ""
                 }
@@ -54,10 +54,10 @@
                                 "W": 0.0
                             },
                             "Offsets": {
-                                "X": 0.0,
-                                "Y": 0.0,
-                                "Z": 0.0,
-                                "W": 6.0
+                                "X": 0,
+                                "Y": 0,
+                                "Z": 0,
+                                "W": 3
                             },
                             "RenderOpacity": 1.0,
                             "Visibility": 3,
@@ -65,9 +65,9 @@
                             "ZOrder": 1,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.92,
-                                "G": 0.78,
-                                "B": 0.42,
+                                "R": 0.85,
+                                "G": 0.73,
+                                "B": 0.47,
                                 "A": 1.0
                             },
                             "TexturePath": ""
@@ -96,9 +96,9 @@
                             "ZOrder": 2,
                             "bAutoSize": false,
                             "ColorAndOpacity": {
-                                "R": 0.96,
-                                "G": 0.88,
-                                "B": 0.62,
+                                "R": 0.95,
+                                "G": 0.87,
+                                "B": 0.69,
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
@@ -166,22 +166,22 @@
                             "ZOrder": 3,
                             "bAutoSize": false,
                             "NormalColor": {
-                                "R": 0.14,
-                                "G": 0.19,
-                                "B": 0.27,
-                                "A": 0.94
+                                "R": 0.11,
+                                "G": 0.14,
+                                "B": 0.2,
+                                "A": 0.92
                             },
                             "HoveredColor": {
                                 "R": 0.24,
-                                "G": 0.31,
-                                "B": 0.42,
-                                "A": 0.98
+                                "G": 0.2,
+                                "B": 0.14,
+                                "A": 0.96
                             },
                             "PressedColor": {
-                                "R": 0.85,
-                                "G": 0.62,
-                                "B": 0.20,
-                                "A": 1.0
+                                "R": 0.32,
+                                "G": 0.27,
+                                "B": 0.18,
+                                "A": 0.98
                             }
                         }
                     },
@@ -244,22 +244,22 @@
                             "ZOrder": 3,
                             "bAutoSize": false,
                             "NormalColor": {
-                                "R": 0.12,
-                                "G": 0.15,
-                                "B": 0.21,
-                                "A": 0.92
+                                "R": 0.08,
+                                "G": 0.1,
+                                "B": 0.15,
+                                "A": 0.9
                             },
                             "HoveredColor": {
-                                "R": 0.22,
-                                "G": 0.27,
-                                "B": 0.36,
+                                "R": 0.24,
+                                "G": 0.2,
+                                "B": 0.14,
                                 "A": 0.96
                             },
                             "PressedColor": {
-                                "R": 0.85,
-                                "G": 0.62,
-                                "B": 0.20,
-                                "A": 1.0
+                                "R": 0.32,
+                                "G": 0.27,
+                                "B": 0.18,
+                                "A": 0.98
                             }
                         }
                     },
@@ -322,22 +322,22 @@
                             "ZOrder": 3,
                             "bAutoSize": false,
                             "NormalColor": {
-                                "R": 0.14,
-                                "G": 0.13,
-                                "B": 0.17,
-                                "A": 0.92
+                                "R": 0.08,
+                                "G": 0.1,
+                                "B": 0.15,
+                                "A": 0.9
                             },
                             "HoveredColor": {
-                                "R": 0.25,
-                                "G": 0.21,
-                                "B": 0.27,
+                                "R": 0.24,
+                                "G": 0.2,
+                                "B": 0.14,
                                 "A": 0.96
                             },
                             "PressedColor": {
-                                "R": 0.85,
-                                "G": 0.62,
-                                "B": 0.20,
-                                "A": 1.0
+                                "R": 0.32,
+                                "G": 0.27,
+                                "B": 0.18,
+                                "A": 0.98
                             }
                         }
                     }
@@ -363,10 +363,10 @@
                     "ZOrder": 1,
                     "bAutoSize": false,
                     "BrushColor": {
-                        "R": 0.05,
-                        "G": 0.07,
-                        "B": 0.11,
-                        "A": 0.95
+                        "R": 1.0,
+                        "G": 1.0,
+                        "B": 1.0,
+                        "A": 0.96
                     },
                     "Padding": {
                         "X": 16.0,
@@ -374,7 +374,7 @@
                         "Z": 16.0,
                         "W": 16.0
                     },
-                    "TexturePath": ""
+                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_PartyCardBg.png"
                 }
             }
         ],
