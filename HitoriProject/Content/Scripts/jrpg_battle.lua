@@ -593,6 +593,21 @@ local function SyncEnemyActorsVisual()
     end
 end
 
+-- 보스 예외 (기획서 3.2): 보스는 플레이어가 아직 얻지 못한 기능을 자기 액터에만 켠 채로 싸운다
+local function ApplyBossExceptions()
+    if not S.EvoBridge.SetBossExceptions then return end
+    local list = {}
+    for _, e in ipairs(Battle.enemies) do
+        if e.bossException then
+            table.insert(list, { actor = e.actor, feature = e.bossException })
+            if e.bossException == "particle" then   -- 적의 이펙트는 따로 있는 액터가 띄운다
+                table.insert(list, { actor = Actors.BattleVFX_Enemy, feature = "particle" })
+            end
+        end
+    end
+    S.EvoBridge.SetBossExceptions(list)
+end
+
 local function SyncSummonActorVisual()
     local sActor = Actors.BattleSummon
     if not sActor or not sActor:IsValid() then return end
@@ -2106,6 +2121,7 @@ function M.Start(enemyId)
     }
 
     BuildRoundTurnQueue()
+    ApplyBossExceptions()
     SyncEnemyActorsVisual()
     SyncSummonActorVisual()
 
