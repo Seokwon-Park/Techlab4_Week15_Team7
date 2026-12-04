@@ -11,6 +11,7 @@ local Util   = require("jrpg_util")
 local UI     = require("jrpg_ui")
 local Field  = require("jrpg_field")
 local Battle = require("jrpg_battle")
+local BattleView = require("jrpg_battle_present")
 local Text   = require("jrpg_text")
 local Present = require("jrpg_present")
 local FX     = require("jrpg_fx")
@@ -161,6 +162,7 @@ end
 EnterIntroCutscene = function()
     ResetRunState()
     S.SetEvoStage(0)   -- 새 게임은 진화 0단계부터. ResetRunState는 씬이 열릴 때마다 불려서 거기서 하면 안 된다
+    BattleView.ResetTutorials()
     S.State = "INTRO_CUTSCENE"
     StartCameraFade(0.8, 0.0, 0.5, 0.0, 0.0, 0.0, false)
     UI.StartDialogue(Text.INTRO_DIALOGUE, true, function()

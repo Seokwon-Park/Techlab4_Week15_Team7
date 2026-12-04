@@ -126,7 +126,7 @@ s2_boss = {
     stage      = 2,
     isBoss     = true,
     enemies    = { "s2_boss_3d" },  -- 1~3마리
-    tutorialId = "tut_s2_boss_3d",
+    tutorialId = "dodge_3d",        -- jrpg_text.lua의 TUTORIAL_LINES 키
     introMsg   = "2D 세상에서 혼자 입체로 회전하는 적이 나타났다!",
 }
 ```
@@ -134,7 +134,10 @@ s2_boss = {
 - `ENCOUNTER_DB`도 `ENEMY_DB`처럼 `jrpg_data_enemy.lua`가 반환하는 테이블에 넣는다
 - `Battle.Start(id)`는 `ENCOUNTER_DB`에서 먼저 찾고, 없으면 `ENEMY_DB`의 적 하나로 시작한다
 - `ENEMY_DB`에 없는 적 ID는 로그를 남기고 건너뛴다
-- `tutorialId`는 아직 전투 코드가 읽지 않는다
+- `tutorialId`: 전투가 시작될 때 `TUTORIAL_LINES[tutorialId]` 한 줄을 띄운다. 조우 이름이 아니라 기믹 이름(`"dodge_3d"`, `"audio_cue"`, `"shadow_cue"`, `"element"` 등)을 쓴다
+  - 한 번 띄우면 `Tutorial.Seen.<tutorialId>` 게임 값을 1로 저장하고 다시 띄우지 않는다. 같은 ID를 여러 조우에 넣어도 처음 한 번만 나온다
+  - 새 게임을 시작하면 `jrpg_main`이 이 값을 지운다. 체크포인트를 되돌릴 때는 이 값을 되돌리지 않아야 재도전에서 다시 나오지 않는다
+  - `TUTORIAL_LINES`에 없는 ID는 로그만 남긴다
 
 ---
 
@@ -144,7 +147,7 @@ s2_boss = {
 
 | 이벤트명 | 발생 시점 | Payload | 관련 위젯 |
 |---|---|---|---|
-| `Battle.Started` | 전투 진입 | `{ encounterId, isBoss, enemyCount }` | `JRPG_Battle` |
+| `Battle.Started` | 전투 진입 | `{ encounterId, isBoss, enemyCount, tutorialId }` | `JRPG_Battle` |
 | `Battle.TurnStarted` | 턴 시작 | `{ side, slotIdx, actorId, turnQueue, round }` | `TurnOrderPanel`, `TurnQueueBg1..6` |
 | `Battle.ApChanged` | 공용 AP 변동 | `{ ap, maxAp, delta, reason }` | `SharedApPanel`, `SharedApPip1..5_On` |
 | `Battle.TargetChanged` | 대상 적 변경 (쓰러져서 자동으로 바뀔 때 포함) | `{ enemyIdx }` | `EnemySelected1..3` |
