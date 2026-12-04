@@ -1,4 +1,4 @@
--- 적 데이터 (소유: C). jrpg_game.lua가 require로 불러온다.
+-- 적 데이터 (소유: C). jrpg_battle.lua가 쓴다.
 
 local ENEMY_DB = {
     tutorial = {
