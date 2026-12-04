@@ -49,3 +49,25 @@ Within a stage, Lua session state suffices; across stage level loads, persist vi
 ## 4. Non-Goals (Section 20)
 
 Explicitly out of scope: items, inventory, shops, equipment, level-ups, file save/load, branching dialogue, multiple endings, cars/vehicles, fleeing, ambush/preemptive strikes, in-battle resurrection, settings menu (volume/rebind).
+
+## 5. Story Trigger Keys & Ending Graduation Sequence
+
+All story beats live in `HitoriProject/Content/Scripts/jrpg_text.lua` (`STORY` table, `ENDING_GRADUATION_BEATS`) and play once per run via `jrpg_present.lua` (`Present.PlayStory` / `Present.QueueStory`, skippable with `Tab`).
+
+| Key Pattern | Trigger Point | Caller |
+|---|---|---|
+| `evolve_1`..`evolve_9` | Immediately after Evolution Stage `1..9` unlock | Automatic (`Evo.OnChanged` in `jrpg_present.lua`) |
+| `stage_1`..`stage_9`, `stage_final` | Entering Stage `1..9` or Final Boss field | Role C (`Present.OnFieldEnter(stageId)`) |
+| `battle_s1_boss`..`battle_s9_boss`, `battle_final_boss` | Boss encounter start | Role A / C (`Present.OnBattleStart({ isBoss = true, storyKey = encounterId })`) |
+| `join_seunghyun`, `join_jeonghwan` | Coach ally join event | Role A / C (`Present.OnHeroJoined(heroId)`) |
+| `ending_graduation` | Graduation ceremony speech after Final Boss (`수료 심사`) defeat | Role A / B / D (`Present.PlayStory("ending_graduation", ...)`) |
+
+### Ending Graduation Ceremony Sequence (`ENDING_GRADUATION_BEATS`)
+
+Target flow coordinated across Roles B (camera/reveal), C (Final Boss arena staging), and D (`STORY-02` final wiring):
+
+1. `panorama` (`4.0s`): Wide pan across the completed Stage 9 / Final arena showcasing terrain, lighting, shadows, and particles.
+2. `ceremony_victory` (`ENDING_DIALOGUE`): Medium group shot of all 6 heroes (4 Team 7 members + 2 coaches) celebrating Final Boss defeat.
+3. `ceremony_speech` (`ending_graduation`): Close-up on the 2 coaches delivering graduation remarks, pulling back to a full-party celebration shot.
+4. `staff_roll` (`STAFF_ROLL_PAGES`): Slow orbit over the completed world behind sequential `JRPG_Credits.widget` pages.
+5. `final_result`: Transition to `JRPG_Result.widget` displaying run score breakdown and rank (`S`/`A`/`B`/`C`).
