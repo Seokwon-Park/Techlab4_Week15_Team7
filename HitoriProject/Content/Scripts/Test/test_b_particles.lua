@@ -130,6 +130,12 @@ local function Trigger(index)
             VFX.StopFieldFire(target)
             VFX.StopFieldWind(Hero)
         end
+    elseif index == 21 then
+        print("[VFX Test] K: PaladinSkill (성기사 강화 스킬)")
+        VFX.PlayPaladinSkill(Hero, { force = true })
+    elseif index == 22 then
+        print("[VFX Test] J: PriestAttack (사제 기본 공격 성광탄 -> 명중 폭발)")
+        VFX.PlayPriestAttack(Hero, target, { force = true })
     end
 end
 
@@ -163,6 +169,7 @@ function BeginPlay()
     print("[Test_B_Particles] 키 조작:")
     print("  1: 불속성 마법 | 2: 쳐내기 파동 | 3: 회피 스피드라인 | 4: 진화 | H: 신성 힐 | T: 도발(빠직)")
     print("  E: 전기 번개 | Q: 물리 타격 | D: 가벼운 먼지 | F: 충격 먼지 | L: 눈부심 | P: 성기사 버프 | X: 적 처치 | B: 필드 불/바람")
+    print("  K: 성기사 강화 스킬 | J: 사제 기본 공격(성광탄+명중)")
     print("  5: 바바리안 | 6: 탱커 | 7: 활 | 8: 마법사 | 9: 사제 | 0: 성기사 (멀티컬러 리본)")
     print("  Space: 전체 자동 쇼케이스 | R: 위치 초기화")
     print("============================================================")
@@ -194,6 +201,8 @@ function Tick(dt)
     if KeyJustPressed("p") then Trigger(18) end
     if KeyJustPressed("x") then Trigger(19) end
     if KeyJustPressed("b") then Trigger(20) end
+    if KeyJustPressed("k") then Trigger(21) end
+    if KeyJustPressed("j") then Trigger(22) end
     if KeyJustPressed("space") then RunShowcase() end
     if KeyJustPressed("r") and Hero and Hero:IsValid() then
         Hero.Location = HeroOrigin
