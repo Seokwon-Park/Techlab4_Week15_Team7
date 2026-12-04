@@ -12,7 +12,7 @@
 --     (둘 다 안 불리는 화면에서도 돌리고 싶으면 Present.Tick(dt)를 부르면 된다. 같은 프레임 중복 호출은 무시)
 --
 -- 전투 (A: jrpg_battle.lua)
---   Present.OnBattleStart({ isBoss = true })                  전투 시작: 오버레이 초기화, 보스/잡몹 UI, BGM
+--   Present.OnBattleStart({ isBoss = true, storyKey = 적 id }) 전투 시작: 오버레이 초기화, 보스/잡몹 UI, BGM, battle_<id> 스토리
 --   Present.OnBattleEnd(victory)                               전투 종료: 연출 해제, 필드 BGM
 --   Present.OnEnemiesChanged(enemies, selectedIdx)             잡몹 슬롯 갱신 { {name, hp, maxHp, intent}, ... }
 --   Present.OnTurnOrderChanged(entries, activeIdx)             턴 순서 6칸 { {name, heroId | isEnemy, state, spd}, ... }
@@ -32,10 +32,17 @@
 --   (활 차징·마법사 시퀀스는 매 프레임 값이 바뀌므로 UI.RefreshArcherCharge / UI.RefreshMageSequence를 직접 부른다)
 --
 -- 진행 (A·C)
---   Present.OnFieldEnter()                                     필드 BGM
+--   Present.OnFieldEnter(stageId)                              필드 BGM + stage_<id> 스토리 (stageId 생략 가능)
 --   Present.OnHeroJoined(heroId)                               동료 합류 배너 ("seunghyun" | "jeonghwan")
 --   Present.OnEnding()                                         엔딩 BGM
 --   Present.ShowTutorialOnce(key)                              Text.TUTORIAL_LINES 키를 이번 판에 한 번만 표시
+--
+-- 스토리 (글은 jrpg_text.lua의 STORY 표에만 쓴다. 키 규칙은 그 파일 설명 참고)
+--   자동: evolve_<n> (진화 직후), battle_<id> (OnBattleStart의 storyKey), join_<id> (OnHeroJoined),
+--         stage_<id> (OnFieldEnter(stageId))
+--   직접: Present.PlayStory(key, onFinish)   지금 바로 재생 (없거나 이미 봤으면 onFinish만 바로 부른다)
+--         Present.QueueStory(key)            필드·전투 화면으로 돌아왔을 때 재생
+--   대사 중엔 S.State가 "NPC_DIALOGUE"라 전투·필드 Tick이 멈추고, 끝나면 원래 상태·화면으로 돌아간다.
 --
 -- 설정
 --   Present.EnableTimingSlowMo = false   공격 타이밍 슬로모. 엔진 히트스톱이 월드 시간(액터 Tick의 dt)을 늦추므로
@@ -46,6 +53,7 @@ local S    = require("jrpg_session")
 local UI   = require("jrpg_ui")
 local FX   = require("jrpg_fx")
 local Evo  = require("jrpg_evolution")
+local Text = require("jrpg_text")
 
 local P = {}
 
@@ -57,6 +65,8 @@ local LastTickTime = -1.0
 local RhythmFlash = 0.0
 local RhythmActive = false
 local RhythmCount, RhythmMax = 0, 5
+-- 재생 대기 중인 스토리 키는 Run.storyQueue에 둔다 (A의 ResetRunState가 판마다 비운다)
+local StoryPlaying = false
 
 -- ---------------------------------------------------------------- 내부 도우미
 local function NormalizeGrade(grade)
@@ -80,6 +90,7 @@ function P.AttachEvolution()
         if newStage > (oldStage or 0) then
             UI.ShowEvolutionNotice(newStage, 4.0)
             FX.PlaySfx("evolve")
+            P.QueueStory("evolve_" .. tostring(newStage))
         end
     end)
 end
@@ -104,6 +115,8 @@ function P.Tick(dt)
         RhythmFlash = math.max(0.0, RhythmFlash - realDt * 4.0)
         UI.RefreshBarbarianRhythm(true, RhythmCount, RhythmMax, RhythmFlash)
     end
+
+    P.UpdateStory()
 end
 
 -- ---------------------------------------------------------------- 튜토리얼
@@ -115,6 +128,93 @@ function P.ShowTutorialOnce(key, duration)
     return true
 end
 
+-- ---------------------------------------------------------------- 스토리
+local function StoryLines(key)
+    local story = Text.STORY
+    local lines = story and key and story[key]
+    if type(lines) ~= "table" or #lines == 0 then return nil end
+    return lines
+end
+
+local function StorySeen(key)
+    Run.storySeen = Run.storySeen or {}
+    return Run.storySeen[key] == true
+end
+
+-- 이 키의 장면이 있고 아직 안 봤으면 true
+function P.HasStory(key)
+    return StoryLines(key) ~= nil and not StorySeen(key)
+end
+
+-- 대사 전 상태·화면을 기억했다가 끝나면 그대로 돌려 놓는다
+local function RestoreAfterStory(prevState, prevScreen, prevZ, onFinish)
+    StoryPlaying = false
+    if prevState == "FIELD" then
+        local ok, Field = pcall(require, "jrpg_field")
+        if ok and Field and Field.Enter then
+            Field.Enter(false)
+        else
+            S.State = prevState
+            UI.ShowOnlyScreen(prevScreen, prevZ)
+        end
+    else
+        S.State = prevState
+        UI.ShowOnlyScreen(prevScreen, prevZ)
+        if prevState == "BATTLE" and S.Actors.BattleCamera and S.Actors.BattleCamera:IsValid() then
+            SetViewTargetWithBlend(S.Actors.BattleCamera, 0.45, "EaseInOut", 2.0)
+        end
+    end
+    S.InputLock = math.max(S.InputLock or 0, 0.25)   -- 대사를 넘긴 키가 공격·이동으로 새지 않게
+    if onFinish then onFinish() end
+end
+
+function P.PlayStory(key, onFinish)
+    local lines = StoryLines(key)
+    if not lines or StorySeen(key) or StoryPlaying then
+        if onFinish then onFinish() end
+        return false
+    end
+    Run.storySeen[key] = true
+    StoryPlaying = true
+    local prevState = S.State
+    local prevScreen, prevZ = UI.GetActiveScreen()
+    FX.SetAttackTimingSlowMo(false)
+    UI.HideTutorial()
+    S.State = "NPC_DIALOGUE"   -- jrpg_main이 이 상태에서 Space/Enter를 대사 넘기기로 보낸다
+    UI.StartDialogue(lines, false, function()
+        RestoreAfterStory(prevState, prevScreen, prevZ, onFinish)
+    end)
+    return true
+end
+
+local function StoryQueue()
+    Run.storyQueue = Run.storyQueue or {}
+    return Run.storyQueue
+end
+
+function P.QueueStory(key)
+    if not P.HasStory(key) then return false end
+    local queue = StoryQueue()
+    for _, k in ipairs(queue) do
+        if k == key then return true end
+    end
+    table.insert(queue, key)
+    return true
+end
+
+-- 필드·전투 화면에서 입력을 받을 수 있을 때 대기 중인 장면을 하나 꺼내 재생 (Tick이 부른다)
+function P.UpdateStory()
+    local queue = StoryQueue()
+    if StoryPlaying or #queue == 0 then return end
+    if S.State ~= "FIELD" and S.State ~= "BATTLE" then return end
+    if S.HelpOpen or (S.InputLock or 0) > 0 then return end
+    P.PlayStory(table.remove(queue, 1))
+end
+
+function P.ClearStoryQueue()
+    Run.storyQueue = {}
+end
+
 -- ---------------------------------------------------------------- 전투 흐름
 function P.OnBattleStart(info)
     info = info or {}
@@ -122,6 +222,7 @@ function P.OnBattleStart(info)
     UI.SetEnemyMode(info.isBoss ~= false)
     RhythmActive, RhythmFlash = false, 0.0
     FX.PlayBgm(info.isBoss and "boss" or "battle")
+    if info.storyKey then P.QueueStory("battle_" .. tostring(info.storyKey)) end
 end
 
 function P.OnBattleEnd(victory)
@@ -211,12 +312,14 @@ function P.OnRhythmEnd()
 end
 
 -- ---------------------------------------------------------------- 진행
-function P.OnFieldEnter()
+function P.OnFieldEnter(stageId)
     FX.PlayBgm("field")
+    if stageId then P.QueueStory("stage_" .. tostring(stageId)) end
 end
 
 function P.OnHeroJoined(heroId)
     if UI.ShowJoinNotice(heroId, 4.0) then FX.PlaySfx("evolve", { pitch = 1.3 }) end
+    if heroId then P.QueueStory("join_" .. tostring(heroId)) end
 end
 
 function P.OnEnding()

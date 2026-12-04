@@ -42,6 +42,7 @@ M.FIELD_PARTY_RECTS = {
 }
 
 local ActiveScreenWidget = nil
+local ActiveScreenZ = 15
 local HelpAttached = false
 local PauseAttached = false
 local NoticeAttached = false
@@ -205,10 +206,16 @@ function M.ShowOnlyScreen(widget, zOrder)
         ActiveScreenWidget:RemoveFromViewport()
     end
     ActiveScreenWidget = widget
+    ActiveScreenZ = zOrder or 15
     if widget and widget:IsValid() then
-        widget:AddToViewport(zOrder or 15)
+        widget:AddToViewport(ActiveScreenZ)
         widget.Visible = true
     end
+end
+
+-- 지금 떠 있는 화면 위젯과 ZOrder (스토리 장면이 끝난 뒤 되돌릴 때 쓴다)
+function M.GetActiveScreen()
+    return ActiveScreenWidget, ActiveScreenZ
 end
 
 function M.ShowToast(msg, duration)
