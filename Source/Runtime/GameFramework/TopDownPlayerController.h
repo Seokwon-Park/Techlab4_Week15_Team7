@@ -22,6 +22,9 @@ public:
 	UPROPERTY(EditAnywhere)
 	FString CameraRotateActionPath = "Content/Input/IA_CameraRotate.inputaction";
 
+	// 우클릭 지점 이동을 켜고 끈다. JRPG는 Lua SetClickMoveEnabled(false)로 끈다 (EVO-02)
+	bool bClickMoveEnabled = true;
+
 protected:
 	void SetupInputComponent() override;
 
