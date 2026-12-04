@@ -33,36 +33,32 @@ local JUDGE_CFG = PartyData.JUDGE_CONFIG or {}
 -- ============================================================================
 -- 사운드
 -- ============================================================================
--- 임시 음원 (무료 라이선스 음원으로 교체 예정. 경로만 바꾸면 된다)
-local SND = {
-    hit   = "Content/Sounds/Hit.wav",
-    heavy = "Content/Sounds/AE86_BackfirePop.wav",
-    stepL = "Content/Sounds/Footstep_StoneL.flac",
-    stepR = "Content/Sounds/Footstep_StoneR.flac",
-}
+-- 오리지널 합성 SFX 전용 경로 (Docs/design/Audio.md 3.1절 기준, 키별 1:1 분리)
+local SFX_DIR = "Content/Sounds/SFX/"
 
 -- key -> { 경로, 볼륨, 피치 }
 FX.SFX = {
-    ui_click      = { SND.stepL, 0.35, 1.35 },
-    ui_focus      = { SND.stepL, 0.25, 1.60 },
-    ui_back       = { SND.stepR, 0.35, 0.90 },
-    turn_change   = { SND.stepR, 0.40, 1.20 },
-    hit           = { SND.hit,   0.70, 1.00 },
-    hit_heavy     = { SND.heavy, 0.80, 1.10 },
-    dodge         = { SND.stepL, 0.50, 1.80 },
-    parry         = { SND.heavy, 0.75, 1.50 },
-    judge_perfect = { SND.stepR, 0.60, 1.50 },
-    judge_good    = { SND.stepR, 0.45, 1.20 },
-    judge_miss    = { SND.stepL, 0.40, 0.70 },
-    attack_cue      = { SND.stepR, 0.70, 0.80 },  -- 적 공격 예고음 (사운드 큐)
-    rhythm_beat     = { SND.hit,   0.50, 1.40 },  -- 바바리안 리듬 박자
-    evolve          = { SND.heavy, 0.70, 0.80 },
-    input_locked    = { SND.stepL, 0.45, 0.62 },  -- 오입력 잠금 경고음
-    input_blocked2d = { SND.stepL, 0.42, 0.55 },  -- 2D 단계 W/S 차단 경고음
-    buff_apply      = { SND.stepR, 0.55, 1.45 },  -- 버프 적용음
-    buff_expire     = { SND.stepR, 0.35, 0.85 },  -- 버프 만료음
-    heal            = { SND.stepR, 0.55, 1.65 },  -- 회복음
-    hidden_path     = { SND.stepR, 0.60, 1.55 },  -- 숨겨진 길 발견음
+    ui_click        = { SFX_DIR .. "SFX_UI_Click.wav",       0.40, 1.00 },
+    ui_focus        = { SFX_DIR .. "SFX_UI_Focus.wav",       0.30, 1.00 },
+    ui_back         = { SFX_DIR .. "SFX_UI_Back.wav",        0.40, 1.00 },
+    turn_change     = { SFX_DIR .. "SFX_TurnChange.wav",     0.45, 1.00 },
+    hit             = { SFX_DIR .. "SFX_Hit.wav",            0.70, 1.00 },
+    hit_heavy       = { SFX_DIR .. "SFX_HitHeavy.wav",       0.80, 1.00 },
+    dodge           = { SFX_DIR .. "SFX_Dodge.wav",          0.55, 1.00 },
+    parry           = { SFX_DIR .. "SFX_Parry.wav",          0.75, 1.00 },
+    judge_perfect   = { SFX_DIR .. "SFX_JudgePerfect.wav",   0.60, 1.00 },
+    judge_good      = { SFX_DIR .. "SFX_JudgeGood.wav",      0.50, 1.00 },
+    judge_miss      = { SFX_DIR .. "SFX_JudgeMiss.wav",      0.45, 1.00 },
+    attack_cue      = { SFX_DIR .. "SFX_AttackCue.wav",      0.70, 1.00 },  -- 적 공격 예고음 (사운드 큐)
+    rhythm_beat     = { SFX_DIR .. "SFX_RhythmBeat.wav",     0.55, 1.00 },  -- 바바리안 리듬 박자
+    evolve          = { SFX_DIR .. "SFX_Evolve.wav",         0.75, 1.00 },
+    input_locked    = { SFX_DIR .. "SFX_InputLocked.wav",    0.50, 1.00 },  -- 오입력 잠금 경고음
+    input_blocked2d = { SFX_DIR .. "SFX_InputBlocked2D.wav", 0.45, 1.00 },  -- 2D 단계 W/S 차단 경고음
+    buff_apply      = { SFX_DIR .. "SFX_BuffApply.wav",      0.55, 1.00 },  -- 버프 적용음
+    buff_expire     = { SFX_DIR .. "SFX_BuffExpire.wav",     0.40, 1.00 },  -- 버프 만료음
+    heal            = { SFX_DIR .. "SFX_Heal.wav",           0.60, 1.00 },  -- 회복음
+    hidden_path     = { SFX_DIR .. "SFX_HiddenPath.wav",     0.65, 1.00 },  -- 숨겨진 길 발견음
+    battle_shatter  = { SFX_DIR .. "SFX_BattleShatter.wav",  0.78, 1.00 },  -- 전투 진입 화면 유리 깨짐 (0.35s 균열 -> 파쇄)
 
     -- 보스 3(공명의 수호자) 전용 예외 사운드: 일반 SFX와 파일 경로를 완전 분리하여
     -- 스테이지 1~3 무음 구간에서 SetSoundAllowed 경로 누수를 원천 차단한다 (Docs/design/Audio.md).

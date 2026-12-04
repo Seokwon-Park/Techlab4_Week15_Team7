@@ -26,28 +26,31 @@
 
 ### 3.1 Standard SFX (Muted when `Evo.Stage < 3`)
 
-| Key | Category | Default Vol / Pitch | Current Placeholder Path | Target Asset Path (`AUDIO-01`) | Primary Caller |
-|---|---|---|---|---|---|
-| `ui_click` | UI | `0.35 / 1.35` | `Footstep_StoneL.flac` | `Content/Sounds/SFX/SFX_UI_Click.wav` | `jrpg_ui.lua` / `jrpg_main.lua` |
-| `ui_focus` | UI | `0.25 / 1.60` | `Footstep_StoneL.flac` | `Content/Sounds/SFX/SFX_UI_Focus.wav` | `jrpg_ui.lua` / `jrpg_main.lua` |
-| `ui_back` | UI | `0.35 / 0.90` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_UI_Back.wav` | `jrpg_ui.lua` / `jrpg_main.lua` |
-| `turn_change` | Battle Flow | `0.40 / 1.20` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_TurnChange.wav` | `Present.OnTurnOrderChanged` |
-| `hit` | Combat | `0.70 / 1.00` | `Hit.wav` | `Content/Sounds/SFX/SFX_Hit.wav` | `FX.OnAttackJudge` (`GOOD`) / `Present.OnDefenseJudge` (`HIT`) |
-| `hit_heavy` | Combat | `0.80 / 1.10` | `AE86_BackfirePop.wav` | `Content/Sounds/SFX/SFX_HitHeavy.wav` | `FX.OnAttackJudge` (`PERFECT`) |
-| `dodge` | Defense | `0.50 / 1.80` | `Footstep_StoneL.flac` | `Content/Sounds/SFX/SFX_Dodge.wav` | `FX.OnDefenseJudge` (`DODGE`) |
-| `parry` | Defense | `0.75 / 1.50` | `AE86_BackfirePop.wav` | `Content/Sounds/SFX/SFX_Parry.wav` | `FX.OnDefenseJudge` (`PARRY`) |
-| `judge_perfect` | Judgment | `0.60 / 1.50` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_JudgePerfect.wav` | `FX.OnAttackJudge` (`PERFECT`) |
-| `judge_good` | Judgment | `0.45 / 1.20` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_JudgeGood.wav` | `FX.OnAttackJudge` (`GOOD`) |
-| `judge_miss` | Judgment | `0.40 / 0.70` | `Footstep_StoneL.flac` | `Content/Sounds/SFX/SFX_JudgeMiss.wav` | `FX.OnAttackJudge` (`MISS`) |
-| `attack_cue` | Telegraph | `0.70 / 0.80` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_AttackCue.wav` | `Present.OnEnemyAttackWarning` |
-| `rhythm_beat` | Skill | `0.50 / 1.40` | `Hit.wav` | `Content/Sounds/SFX/SFX_RhythmBeat.wav` | `Present.OnRhythmBeat` (pitch scales per beat) |
-| `evolve` | Evolution | `0.70 / 0.80` | `AE86_BackfirePop.wav` | `Content/Sounds/SFX/SFX_Evolve.wav` | `Present.AttachEvolution` / `OnHeroJoined` |
-| `input_locked` | Feedback | `0.45 / 0.62` | `Footstep_StoneL.flac` | `Content/Sounds/SFX/SFX_InputLocked.wav` | `Present.OnInputLocked` |
-| `input_blocked2d` | Feedback | `0.42 / 0.55` | `Footstep_StoneL.flac` | `Content/Sounds/SFX/SFX_InputBlocked2D.wav` | `Present.OnInputBlocked2D` |
-| `buff_apply` | Buff/Heal | `0.55 / 1.45` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_BuffApply.wav` | `Present.OnBuffChanged` |
-| `buff_expire` | Buff/Heal | `0.35 / 0.85` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_BuffExpire.wav` | `Present.OnBuffChanged` |
-| `heal` | Buff/Heal | `0.55 / 1.65` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_Heal.wav` | `Present.OnDamage` (`isHeal = true`) |
-| `hidden_path` | Field | `0.60 / 1.55` | `Footstep_StoneR.flac` | `Content/Sounds/SFX/SFX_HiddenPath.wav` | `Present.OnHiddenPathFound` |
+All 20 standard SFX cues are wired to dedicated original synthesized WAVs under `Content/Sounds/SFX/` (`AUDIO-03`), leaving only the 4 BGM tracks and prototype file cleanup for `AUDIO-01`.
+
+| Key | Category | Default Vol / Pitch | Active Dedicated Asset Path | Primary Caller |
+|---|---|---|---|---|
+| `ui_click` | UI | `0.40 / 1.00` | `Content/Sounds/SFX/SFX_UI_Click.wav` | `jrpg_ui.lua` / `jrpg_main.lua` |
+| `ui_focus` | UI | `0.30 / 1.00` | `Content/Sounds/SFX/SFX_UI_Focus.wav` | `jrpg_ui.lua` / `jrpg_main.lua` |
+| `ui_back` | UI | `0.40 / 1.00` | `Content/Sounds/SFX/SFX_UI_Back.wav` | `jrpg_ui.lua` / `jrpg_main.lua` |
+| `turn_change` | Battle Flow | `0.45 / 1.00` | `Content/Sounds/SFX/SFX_TurnChange.wav` | `Present.OnTurnOrderChanged` |
+| `hit` | Combat | `0.70 / 1.00` | `Content/Sounds/SFX/SFX_Hit.wav` | `FX.OnAttackJudge` (`GOOD`) / `Present.OnDefenseJudge` (`HIT`) |
+| `hit_heavy` | Combat | `0.80 / 1.00` | `Content/Sounds/SFX/SFX_HitHeavy.wav` | `FX.OnAttackJudge` (`PERFECT`) |
+| `dodge` | Defense | `0.55 / 1.00` | `Content/Sounds/SFX/SFX_Dodge.wav` | `FX.OnDefenseJudge` (`DODGE`) |
+| `parry` | Defense | `0.75 / 1.00` | `Content/Sounds/SFX/SFX_Parry.wav` | `FX.OnDefenseJudge` (`PARRY`) |
+| `judge_perfect` | Judgment | `0.60 / 1.00` | `Content/Sounds/SFX/SFX_JudgePerfect.wav` | `FX.OnAttackJudge` (`PERFECT`) |
+| `judge_good` | Judgment | `0.50 / 1.00` | `Content/Sounds/SFX/SFX_JudgeGood.wav` | `FX.OnAttackJudge` (`GOOD`) |
+| `judge_miss` | Judgment | `0.45 / 1.00` | `Content/Sounds/SFX/SFX_JudgeMiss.wav` | `FX.OnAttackJudge` (`MISS`) |
+| `attack_cue` | Telegraph | `0.70 / 1.00` | `Content/Sounds/SFX/SFX_AttackCue.wav` | `Present.OnEnemyAttackWarning` |
+| `rhythm_beat` | Skill | `0.55 / 1.00` | `Content/Sounds/SFX/SFX_RhythmBeat.wav` | `Present.OnRhythmBeat` (pitch scales per beat) |
+| `evolve` | Evolution | `0.75 / 1.00` | `Content/Sounds/SFX/SFX_Evolve.wav` | `Present.AttachEvolution` / `OnHeroJoined` |
+| `input_locked` | Feedback | `0.50 / 1.00` | `Content/Sounds/SFX/SFX_InputLocked.wav` | `Present.OnInputLocked` |
+| `input_blocked2d` | Feedback | `0.45 / 1.00` | `Content/Sounds/SFX/SFX_InputBlocked2D.wav` | `Present.OnInputBlocked2D` |
+| `buff_apply` | Buff/Heal | `0.55 / 1.00` | `Content/Sounds/SFX/SFX_BuffApply.wav` | `Present.OnBuffChanged` |
+| `buff_expire` | Buff/Heal | `0.40 / 1.00` | `Content/Sounds/SFX/SFX_BuffExpire.wav` | `Present.OnBuffChanged` |
+| `heal` | Buff/Heal | `0.60 / 1.00` | `Content/Sounds/SFX/SFX_Heal.wav` | `Present.OnDamage` (`isHeal = true`) |
+| `hidden_path` | Field | `0.65 / 1.00` | `Content/Sounds/SFX/SFX_HiddenPath.wav` | `Present.OnHiddenPathFound` |
+| `battle_shatter` | Transition | `0.78 / 1.00` | `Content/Sounds/SFX/SFX_BattleShatter.wav` | `Present.OnBattleStart` (synced to `0.35s` crack -> shatter) |
 
 ### 3.2 Boss 3 Exception SFX (`boss3Only = true`, Dedicated Paths Only)
 
