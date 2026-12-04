@@ -1,4 +1,4 @@
--- 직업 데이터 (소유: A). jrpg_game.lua가 Import로 불러온다.
+-- 직업 데이터 (소유: A). jrpg_game.lua가 require로 불러온다.
 
 -- 앞의 3명은 출전, 뒤의 3명은 대기로 시작한다.
 local ROSTER_TEMPLATE = {
