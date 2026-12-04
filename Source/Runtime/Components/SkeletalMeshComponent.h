@@ -83,6 +83,14 @@ public:
 	void ResetPose();
 	void RefreshBoneTransformsNow();
 
+	// [GameJam3 B] 진화 "애니메이션 이전" 단계: 애니 평가를 멈추고 바인드 포즈(T포즈)로 고정한다.
+	// 상태 머신·변수는 그대로 남아 있어서 풀면 멈춘 자리부터 이어진다
+	void SetAnimationPaused(bool bPaused);
+	bool IsAnimationPaused() const { return bAnimationPaused; }
+private:
+	bool bAnimationPaused = false;
+public:
+
 	// 스켈레탈 메쉬 뷰어 관련 함수
 	bool RestartClothPreview();
 	void StopClothPreview();

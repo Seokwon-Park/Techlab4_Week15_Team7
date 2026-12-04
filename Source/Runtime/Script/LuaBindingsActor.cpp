@@ -5,8 +5,12 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/ParticleSubUVComponent.h"
+#include "Components/ParticleSystemComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/MeshComponent.h"
+#include "Render/MaterialInstanceDynamic.h"
+#include "Render/Texture2D.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -52,6 +56,24 @@ namespace
 	{
 		if (auto* Primitive = Cast<UPrimitiveComponent>(&Deref(Ref))) return *Primitive;
 		throw sol::error("Component is not a primitive component.");
+	}
+
+	UMeshComponent& MeshOf(const FLuaComponentRef& Ref)
+	{
+		if (auto* Mesh = Cast<UMeshComponent>(&Deref(Ref))) return *Mesh;
+		throw sol::error("Component is not a mesh component.");
+	}
+
+	// 슬롯을 이 컴포넌트 전용 MID로 (이미 MID면 그대로)
+	UMaterialInstanceDynamic& DynamicMaterialOf(const FLuaComponentRef& Ref, int32 Slot)
+	{
+		UMeshComponent& Mesh = MeshOf(Ref);
+		if (Slot < 0 || Slot >= Mesh.GetNumMaterials())
+			throw sol::error("Material slot out of range: " + std::to_string(Slot));
+		UMaterialInstanceDynamic* Instance = Mesh.CreateDynamicMaterialInstance(Slot);
+		if (!Instance)
+			throw sol::error("Could not create a dynamic material instance.");
+		return *Instance;
 	}
 
 	UParticleSubUVComponent& ParticleComponent(const FLuaActorRef& Ref)
@@ -168,6 +190,25 @@ namespace LuaBindingsDetail
 						}
 				return false;
 			},
+			// 이 액터의 컴포넌트를 이름으로 찾는다 (전역 GetComponentByName은 스크립트 주인 액터만 본다)
+			"GetComponent", [](const FLuaActorRef& Ref, const FString& Name) -> sol::optional<FLuaComponentRef>
+			{
+				for (UActorComponent* Component : Deref(Ref).GetComponents())
+					if (Component && Component->GetName() == Name)
+						return FLuaComponentRef::Make(Component);
+				return sol::nullopt;
+			},
+			// 컴포넌트 이름 목록 (씬에 적힌 이름)
+			"GetComponentNames", [](const FLuaActorRef& Ref, sol::this_state State)
+			{
+				sol::state_view Lua(State);
+				sol::table Result = Lua.create_table();
+				int32 Index = 1;
+				for (UActorComponent* Component : Deref(Ref).GetComponents())
+					if (Component)
+						Result[Index++] = Component->GetName();
+				return Result;
+			},
 			"GetOverlappingActors", [](const FLuaActorRef& Ref, sol::this_state State)
 			{
 				TArray<AActor*> Actors;
@@ -208,6 +249,16 @@ namespace LuaBindingsDetail
 					if (USceneComponent* RootComp = Deref(Ref).GetRootComponent())
 					{
 						RootComp->SetWorldRotation(R, false);
+					}
+				}),
+			// 액터 전체 크기 (루트 컴포넌트의 월드 스케일). 동작 트윈(숙이기 납작하게 등)용
+			"Scale", sol::property(
+				[](const FLuaActorRef& Ref) { return Deref(Ref).GetActorScale3D(); },
+				[](const FLuaActorRef& Ref, const FVector& S)
+				{
+					if (USceneComponent* RootComp = Deref(Ref).GetRootComponent())
+					{
+						RootComp->SetWorldScale3D(S);
 					}
 				}),
 			// Velocity는 MovementComponent가 있는 경우에만 제공
@@ -333,6 +384,28 @@ namespace LuaBindingsDetail
 					}
 				}
 				return sol::nullopt;
+			});
+		// 현재 레벨의 모든 액터 (진화 대응 오브젝트를 찾을 때 한 번씩 쓴다. 매 프레임 부르지 말 것)
+		// 텍스처 평균색 { r, g, b, a } (0~1). 계산 못 한 텍스처(BC 압축 DDS 등)나 없는 경로면 nil
+		Lua.set_function("GetTextureAverageColor", [](const FString& Path, sol::this_state State) -> sol::object
+			{
+				sol::state_view Lua(State);
+				UTexture2D* Texture = UAssetManager::Get().LoadTexture(Path);
+				if (!Texture || !Texture->bHasAverageColor)
+					return sol::make_object(Lua, sol::lua_nil);
+				const FVector4& C = Texture->AverageColor;
+				return sol::make_object(Lua, Lua.create_table_with(1, C.X, 2, C.Y, 3, C.Z, 4, C.W));
+			});
+		Lua.set_function("GetAllActors", [](sol::this_environment Env, sol::this_state State)
+			{
+				UWorld* World = WorldFromEnv(Env, "GetAllActors");
+				sol::state_view Lua(State);
+				sol::table Result = Lua.create_table();
+				int32 Index = 1;
+				for (AActor* Actor : World->GetCurrentLevel()->GetActors())
+					if (Actor)
+						Result[Index++] = FLuaActorRef::Make(Actor);
+				return Result;
 			});
 		Lua.set_function("GetComponentByName", [](sol::this_environment Env, const std::string& Name) -> sol::optional<FLuaComponentRef>
 			{
@@ -479,12 +552,132 @@ namespace LuaBindingsDetail
 						throw sol::error("Component is not a scene component.");
 					}
 				}),
+			// 보이기. 자식 컴포넌트까지 같이 바꾼다 (진화 대응 오브젝트의 버전 전환용)
+			"Visible", sol::property(
+				[](const FLuaComponentRef& Ref) { return Deref(Ref).IsVisible(); },
+				[](const FLuaComponentRef& Ref, bool bVisible)
+				{
+					if (auto* SceneComp = Cast<USceneComponent>(&Deref(Ref)))
+						SceneComp->SetVisibility(bVisible, true);
+					else
+						throw sol::error("Component is not a scene component.");
+				}),
+			// 충돌 방식: "None" / "QueryOnly" / "PhysicsOnly" / "QueryAndPhysics". 끄기 전 값을 Lua가 기억했다가 되돌린다
+			"CollisionMode", sol::property(
+				[](const FLuaComponentRef& Ref) -> std::string
+				{
+					switch (PrimitiveOf(Ref).BodyInstance.CollisionEnabled)
+					{
+					case ECollisionEnabled::NoCollision: return "None";
+					case ECollisionEnabled::QueryOnly: return "QueryOnly";
+					case ECollisionEnabled::PhysicsOnly: return "PhysicsOnly";
+					default: return "QueryAndPhysics";
+					}
+				},
+				[](const FLuaComponentRef& Ref, const std::string& Mode)
+				{
+					ECollisionEnabled Value;
+					if (Mode == "None") Value = ECollisionEnabled::NoCollision;
+					else if (Mode == "QueryOnly") Value = ECollisionEnabled::QueryOnly;
+					else if (Mode == "PhysicsOnly") Value = ECollisionEnabled::PhysicsOnly;
+					else if (Mode == "QueryAndPhysics") Value = ECollisionEnabled::QueryAndPhysics;
+					else throw sol::error("CollisionMode must be None, QueryOnly, PhysicsOnly or QueryAndPhysics.");
+					UPrimitiveComponent& Primitive = PrimitiveOf(Ref);
+					Primitive.BodyInstance.CollisionEnabled = Value;
+					Primitive.UpdateCollisionSettings();
+				}),
+			"IsPrimitive", [](const FLuaComponentRef& Ref) { return Cast<UPrimitiveComponent>(&Deref(Ref)) != nullptr; },
+			// 그림자 드리우기 (진화 그림자 토글). 바꾸면 그림자 캐시도 무효화된다
+			"CastShadow", sol::property(
+				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bCastShadow; },
+				[](const FLuaComponentRef& Ref, bool bCast) { PrimitiveOf(Ref).SetCastShadow(bCast); }),
+
+			// ── 머티리얼 (메시 컴포넌트만. 슬롯 번호는 0부터) ──
+			// 값을 바꾸는 함수는 그 슬롯을 이 컴포넌트 전용 머티리얼 인스턴스(MID)로 바꾼 뒤 쓴다. 에셋은 바뀌지 않는다.
+			// 파라미터 이름: Scalar Metallic/Roughness/EmissiveIntensity…, Vector BaseColor…, Texture BaseColorTexture/NormalTexture…
+			"GetNumMaterials", [](const FLuaComponentRef& Ref)
+			{
+				auto* Mesh = Cast<UMeshComponent>(&Deref(Ref));
+				return Mesh ? Mesh->GetNumMaterials() : 0;
+			},
+			"GetMaterialTexture", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name) -> sol::optional<FString>
+			{
+				UTexture2D* Texture = nullptr;
+				UMaterialInterface* Material = MeshOf(Ref).GetMaterial(Slot);
+				if (!Material || !Material->GetTextureParameterValue(Name, Texture) || !Texture)
+					return sol::nullopt;
+				return Texture->GetPath();
+			},
+			// Path: 텍스처 경로 또는 "WhiteTexture" / "FlatNormalTexture"
+			"SetMaterialTexture", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name, const FString& Path)
+			{
+				UTexture2D* Texture = UAssetManager::Get().LoadTexture(Path);
+				if (!Texture)
+					throw sol::error("SetMaterialTexture: texture not found: " + Path);
+				DynamicMaterialOf(Ref, Slot).SetTextureParameterValue(Name, Texture);
+			},
+			"GetMaterialVector", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name)
+			{
+				FVector4 Value(1, 1, 1, 1);
+				if (UMaterialInterface* Material = MeshOf(Ref).GetMaterial(Slot))
+					Material->GetVectorParameterValue(Name, Value);
+				return std::make_tuple(Value.X, Value.Y, Value.Z, Value.W);
+			},
+			"SetMaterialVector", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name, float R, float G, float B, sol::optional<float> A)
+			{
+				DynamicMaterialOf(Ref, Slot).SetVectorParameterValue(Name, FVector4(R, G, B, A.value_or(1.0f)));
+			},
+			"GetMaterialScalar", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name)
+			{
+				float Value = 0.0f;
+				if (UMaterialInterface* Material = MeshOf(Ref).GetMaterial(Slot))
+					Material->GetScalarParameterValue(Name, Value);
+				return Value;
+			},
+			"SetMaterialScalar", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name, float Value)
+			{
+				DynamicMaterialOf(Ref, Slot).SetScalarParameterValue(Name, Value);
+			},
+			// true = Unlit, false = 빛 받음, nil = 원래 머티리얼 설정대로
+			"SetMaterialUnlit", [](const FLuaComponentRef& Ref, int32 Slot, sol::optional<bool> bUnlit)
+			{
+				UMaterialInstanceDynamic& Instance = DynamicMaterialOf(Ref, Slot);
+				FMaterialInstanceBasePropertyOverrides Overrides = Instance.GetBasePropertyOverrides();
+				Overrides.bOverride_ShadingModel = bUnlit.has_value();
+				Overrides.ShadingModel = bUnlit.value_or(false) ? EMaterialShadingModel::Unlit : EMaterialShadingModel::DefaultLit;
+				Instance.SetBasePropertyOverrides(Overrides);
+			},
+			"IsMaterialUnlit", [](const FLuaComponentRef& Ref, int32 Slot)
+			{
+				UMaterialInterface* Material = MeshOf(Ref).GetMaterial(Slot);
+				return Material && Material->IsUnlit();
+			},
+
 			"SimulatePhysics", sol::property(
 				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bSimulatePhysics; },
 				[](const FLuaComponentRef& Ref, bool bSimulate) { PrimitiveOf(Ref).SetSimulatePhysics(bSimulate); }),
 			// 바디를 지금 Transform과 SimulatePhysics 값으로 새로 만든다. 속도도 0이 된다
 			"RecreatePhysicsState", [](const FLuaComponentRef& Ref) { Deref(Ref).RecreatePhysicsState(); },
 			// 본을 바인드 포즈로 되돌린다. 스켈레탈 메시가 아니면 아무것도 하지 않는다
+			// 애니 멈춤 + 바인드 포즈 고정 (진화 T포즈 단계). 스켈레탈 메시가 아니면 false / 무시
+			"AnimationPaused", sol::property(
+				[](const FLuaComponentRef& Ref)
+				{
+					auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref));
+					return Skeletal && Skeletal->IsAnimationPaused();
+				},
+				[](const FLuaComponentRef& Ref, bool bPaused)
+				{
+					if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))
+						Skeletal->SetAnimationPaused(bPaused);
+				}),
+			"IsSkeletal", [](const FLuaComponentRef& Ref) { return Cast<USkeletalMeshComponent>(&Deref(Ref)) != nullptr; },
+			// 파티클 컴포넌트인가 (SubUV 빌보드 파티클 또는 파티클 시스템). 진화 파티클 토글이 숨길 대상
+			"IsParticle", [](const FLuaComponentRef& Ref)
+			{
+				UActorComponent& Comp = Deref(Ref);
+				return Cast<UParticleSubUVComponent>(&Comp) != nullptr || Cast<UParticleSystemComponent>(&Comp) != nullptr;
+			},
 			"ResetPose", [](const FLuaComponentRef& Ref)
 			{
 				if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))
