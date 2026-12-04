@@ -1,9 +1,9 @@
 ---
 id: EVO-02
 title: 2D and 3D Battle Camera Modes and Post-3D First-Battle Transition
-status: Waiting
+status: In Progress
 assignee: 김종곤
-branch:
+branch: feature/evo-02
 area: EVO
 depends_on: []
 created: 2026-12-04
