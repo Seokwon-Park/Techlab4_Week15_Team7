@@ -1,9 +1,9 @@
 ---
 id: AUDIO-02
 title: Audio Spec Sheet, Boss 3 Exception Key Separation and Scene BGM Actor Guide
-status: Waiting
+status: In Progress
 assignee: 황성민
-branch:
+branch: feature/audio-02
 area: AUDIO
 depends_on: []
 created: 2026-12-04
