@@ -93,10 +93,26 @@ function M.BindButton(root, btnName, fn)
     if btn then btn:BindClick(fn) end
 end
 
+-- 폰트 아틀라스에 없는 글자는 화면에 그려지지 않는다. Galmuri11(Tier 0·1)과 Pretendard(Tier 2) 양쪽에
+-- 없는 글자를 비슷한 글자로 바꾸거나 지운다. 모든 화면 텍스트가 SetChildText를 거치므로 여기 한 곳에서 처리한다.
+local GLYPH_FIX = {
+    ["·"] = "-", ["—"] = "-", ["▶"] = ">", ["★"] = "*", ["■"] = "-",
+    ["↑"] = "+", ["→"] = "->", ["×"] = "x",
+}
+local function SanitizeGlyphs(s)
+    if type(s) ~= "string" then s = tostring(s or "") end
+    for from, to in pairs(GLYPH_FIX) do s = s:gsub(from, to) end
+    s = s:gsub("[\240-\244][\128-\191][\128-\191][\128-\191]", "")  -- U+10000 이상 (이모지)
+    s = s:gsub("\239\184\143", "")                                -- U+FE0F (이모지 변형 선택자)
+    s = s:gsub("\226[\152-\158][\128-\191]", "")                  -- U+2600~27BF (기호·딩뱃 ✨⚡⚠ 등)
+    return s
+end
+M.SanitizeGlyphs = SanitizeGlyphs
+
 local function SetChildText(root, name, txt)
     if not root or not root:IsValid() then return end
     local w = root:Find(name)
-    if w then w:SetText(txt) end
+    if w then w:SetText(SanitizeGlyphs(txt)) end
 end
 
 local function SetChildVisible(root, name, visible)
@@ -121,6 +137,12 @@ local function SetChildColor(root, name, r, g, b, a)
     if not root or not root:IsValid() then return end
     local w = root:Find(name)
     if w then w:SetColor(r, g, b, a or 1.0) end
+end
+
+local function SetChildBackground(root, name, r, g, b, a)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w then w:SetBackgroundColor(r, g, b, a or 1.0) end
 end
 
 local function SetChildTexture(root, name, path)
@@ -706,6 +728,7 @@ function M.RefreshMultiEnemies(enemies, selectedIdx)
             SetChildPercent(W.Battle, "EnemyHpBar" .. i, hp / maxHp)
             local ec = M.ENEMY_COLOR
             SetChildColor(W.Battle, "EnemyHpBar" .. i, ec[1], ec[2], ec[3], 1.0)
+            SetChildBackground(W.Battle, "EnemyHpBar" .. i, 0.12, 0.12, 0.16, 1.0)   -- 기본 배경이 붉은 계열이라 중립색으로
             SetChildText(W.Battle, "EnemyHpText" .. i, string.format("%d / %d", hp, maxHp))
             SetChildText(W.Battle, "EnemyIntentText" .. i, dead and "" or (e.intent or "대기 중"))
             SetChildShown(W.Battle, "EnemySelected" .. i, (i == selectedIdx) and not dead)
@@ -730,6 +753,7 @@ end
 function M.RefreshTurnOrder(entries, activeIdx)
     TurnOrderExternal = true
     entries = entries or {}
+    SetChildVisible(W.Battle, "TurnOrderPanel", true)
     for q = 1, 6 do
         local en = entries[q]
         local bg, act, txt = "TurnQueueBg" .. q, "TurnQueueActive" .. q, "TurnQueueTxt" .. q
@@ -871,6 +895,7 @@ local CHARGE_MULT      = { [0] = 2.0, 3.0, 4.0, 5.0 }
 function M.RefreshArcherCharge(active, stageIdx, chargeRatio, mult)
     SetChildShown(W.Battle, "ChargeStageText", active)
     SetChildShown(W.Battle, "ChargeBar", active)
+    SetChildShown(W.Battle, "TimingPrompt", not active)   -- 같은 자리에 겹치므로 차징 중에는 숨긴다
     local stage = math.max(0, math.min(3, math.floor(stageIdx or 0)))
     for z = 0, 3 do
         SetChildShown(W.Battle, "ChargeZone_" .. z, active and z == stage)
@@ -888,7 +913,7 @@ function M.RefreshMageSequence(keys, currentIdx, remainSec, totalSec)
     local parts = {}
     for i, k in ipairs(keys) do
         if i < currentIdx then
-            parts[i] = "·"
+            parts[i] = "-"
         elseif i == currentIdx then
             parts[i] = "[" .. k .. "]"
         else
@@ -1009,7 +1034,7 @@ local function AddSkin(name, tex, orig, flat)
     table.insert(BATTLE_SKIN, { name = name, tex = TEX_DIR .. tex, orig = orig, flat = flat })
 end
 AddSkin("BossBarFrame",    "T_UI_BossBarFrame.png", { 1, 1, 1, 0.96 }, { 0.08, 0.08, 0.10, 0.90 })
-AddSkin("SharedApDiamond", "T_UI_ApDiamond.png",    { 1, 1, 1, 1.00 }, { 0.90, 0.90, 0.92, 1.00 })
+AddSkin("SharedApDiamond", "T_UI_ApDiamond.png",    { 1, 1, 1, 1.00 }, { 0.24, 0.26, 0.32, 1.00 })  -- 흰 숫자가 보이게 어둡게
 for p = 1, 5 do
     AddSkin("SharedApPip" .. p .. "_Off", "T_UI_ApPipOff.png", { 1, 1, 1, 0.85 }, { 0.25, 0.26, 0.30, 0.90 })
     AddSkin("SharedApPip" .. p .. "_On",  "T_UI_ApPipOn.png",  { 1, 1, 1, 1.00 }, { 0.95, 0.95, 0.95, 1.00 })
@@ -1019,7 +1044,8 @@ for q = 1, 6 do
 end
 for i = 1, 3 do
     AddSkin("PartyCardBg" .. i,    "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
-    AddSkin("PartyActiveBar" .. i, "T_UI_PartyCardActive.png", { 1, 1, 1, 0.96 }, { 0.94, 0.78, 0.34, 0.90 })
+    -- 카드 전체를 덮는 강조 이미지라 Tier 0 단색은 옅게 (글자가 묻히지 않게)
+    AddSkin("PartyActiveBar" .. i, "T_UI_PartyCardActive.png", { 1, 1, 1, 0.96 }, { 0.94, 0.78, 0.34, 0.22 })
 end
 AddSkin("CommandPanel", "T_UI_CommandBg.png", { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0.10, 0.94 })  -- UBorder
 
