@@ -1,9 +1,9 @@
 ---
 id: COMBAT-05
 title: Evolution Combat Telegraph Gimmicks, Tutorial Hook and Boss Unlock Wiring
-status: Waiting
+status: In Progress
 assignee: 박석원
-branch:
+branch: feature/combat-05
 area: COMBAT
 depends_on: []
 created: 2026-12-04
