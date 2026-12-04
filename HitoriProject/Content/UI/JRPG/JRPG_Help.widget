@@ -104,7 +104,7 @@
                             "FontPath": "Engine/Fonts/CookieRun.json",
                             "FontSize": 44.0,
                             "Justification": 1,
-                            "Text": "HOW TO PLAY  ·  3인 파티 조작 안내"
+                            "Text": "HOW TO PLAY  -  조작 안내"
                         }
                     },
                     {
@@ -138,7 +138,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 27.0,
                             "Justification": 0,
-                            "Text": "■ 필드 탐험 & 3인 파티 리더 교체"
+                            "Text": "- 필드 탐험 & 파티 교체"
                         }
                     },
                     {
@@ -172,7 +172,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 23.0,
                             "Justification": 0,
-                            "Text": "   이동: W / A / S / D  또는  바닥 좌클릭 이동  |  카메라 회전: 휠버튼 드래그  |  상호작용: E"
+                            "Text": "   이동: W / A / S / D  |  카메라(3D 이후): 마우스 이동  |  상호작용: F"
                         }
                     },
                     {
@@ -206,7 +206,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 23.0,
                             "Justification": 0,
-                            "Text": "   파티 편성: 출전 3인 + 대기 2인(리나·브람)! 필드에서 카드 클릭 또는 [Q]로 대기 멤버와 교체"
+                            "Text": "   파티 편성: [1 / 2 / 3] 슬롯 선택 후 [Q]로 대기 멤버와 교체 (전투에 그대로 반영)"
                         }
                     },
                     {
@@ -240,7 +240,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 27.0,
                             "Justification": 0,
-                            "Text": "■ 3인 턴제 전투 · 대기 파티원 교체 투입 · 타이밍 액션 커맨드"
+                            "Text": "- 턴제 전투 - 타이밍 공격 - 회피 격자 & 쳐내기"
                         }
                     },
                     {
@@ -274,7 +274,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 23.0,
                             "Justification": 0,
-                            "Text": "   명령: [1] 공격  [2] 고유 스킬  [3] 방어  [4] 포션  [5 / Q] 대기 파티원(리나·브람) 교체 투입!"
+                            "Text": "   내 턴: [1] 공격  [2] 고유 기술  [3] 사제 두 번째 기술  [5 / Q] 교체  |  공격 타이밍: SPACE"
                         }
                     },
                     {
@@ -308,7 +308,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 23.0,
                             "Justification": 0,
-                            "Text": "   타이밍 입력: 공격/스킬 시 움직이는 게이지가 중앙 황금 구간에 올 때 SPACE / ENTER / 클릭! (x1.5)"
+                            "Text": "   적 턴: [A / D] 좌우 회피  [W / S] 점프-숙이기(3D 이후)  [E] 쳐내기 (반격 + AP +1)"
                         }
                     },
                     {
@@ -342,7 +342,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 27.0,
                             "Justification": 0,
-                            "Text": "■ 전체 5인 로스터 (출전 3인 + 대기 2인) & 시연용 단축키"
+                            "Text": "- 6인 로스터 & 시스템 단축키"
                         }
                     },
                     {
@@ -376,7 +376,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 22.0,
                             "Justification": 0,
-                            "Text": "   아론(전사) · 세라(마법사) · 카이(성기사/전체힐)  |  대기: 리나(암살자/치명타) · 브람(버서커/강타+방어)"
+                            "Text": "   고준원(바바리안) - 황성민(탱커) - 김종곤(활) - 박석원(마법사) - 백승현(사제) - 임정환(성기사)"
                         }
                     },
                     {
@@ -410,7 +410,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 23.0,
                             "Justification": 0,
-                            "Text": "   시연 단축키:  [F1 / H] 조작법   |   [Tab] 컷씬 스킵   |   [F9] 보스방 직행   |   [ESC] 종료"
+                            "Text": "   단축키:  [ESC] 일시정지   |   [Tab] 대화-연출 넘기기   |   [F1 / H] 도움말   |   [F9] 디버그 워프"
                         }
                     },
                     {
