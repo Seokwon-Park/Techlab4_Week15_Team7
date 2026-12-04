@@ -6,10 +6,10 @@
 --   기본 공격·광폭 연타 적중   → 직업색 검기 리본 (근접·사제) + 적에 타격 임팩트  Battle.DamageApplied (적)
 --     준원(바바리안) 적중       → 적 발밑에 묵직한 충격 먼지 추가
 --   궁수 공격·정밀사격 판정    → 화살 궤적 리본 (판정 순간 발사), 적중하면 적에 타격 임팩트
---   마법사 공격·주문 캐스팅 적중 → 대상 적에 불 마법 폭발                Battle.DamageApplied (적)
+--   마법사 공격·주문 캐스팅 적중 → 마법사 앞에 보라 마법 리본 + 대상 적에 불 마법 폭발   Battle.DamageApplied (적)
 --   쳐내기 반격 적중           → 적에 타격 임팩트                         Battle.DamageApplied (적, isCounter)
 --   적 처치                    → 쓰러진 적에 소멸 연출                   Battle.DamageApplied (적, isDead)
---   사제 회복                  → 회복받은 아군마다 힐                     Battle.DamageApplied (아군, isHeal)
+--   사제 회복                  → 시전자 앞에 직업색 리본 + 회복받은 아군마다 힐   Battle.DamageApplied (아군, isHeal)
 --   사제 소프트 스킬           → 살아있는 아군 전원 힐(축복)             Battle.BuffChanged (새로 생긴 버프)
 --   성기사 강화                → 대상 아군에 성기사 빛 버프              Battle.BuffChanged (paladin)
 --   6단계 빛: 적 눈부심         → 살아있는 적마다 눈부심 섬광             Battle.BuffChanged (enemy_blind)
@@ -29,6 +29,7 @@ local BattleVFX = {}
 BattleVFX.ArcherIds = { jonggon = true }   -- 화살 궤적
 BattleVFX.MageIds   = { seokwon = true }   -- 불 마법 폭발
 BattleVFX.HeavyIds  = { junwon = true }    -- 강타 충격 먼지
+BattleVFX.CasterCooldown = 0.4             -- 한 번의 주문·광역 회복이 여러 번 이벤트를 내도 시전자 리본은 한 번만
 BattleVFX.ArrowHeight = 1.35
 
 local Session
@@ -78,6 +79,18 @@ end
 -- ── 이벤트별 연출 ──
 local Handlers = {}
 
+local Clock = 0
+local CasterAt = {}   -- 자리 → 마지막으로 시전자 리본을 튼 시각
+
+-- 시전자(마법사·사제) 앞에 직업색 리본을 한 번 튼다 (광역 회복·광역 주문은 대상마다 이벤트가 와서 막아 둔다)
+local function PlayCaster(slot)
+    if not slot or (CasterAt[slot] and Clock - CasterAt[slot] < BattleVFX.CasterCooldown) then return end
+    local hero, heroId = HeroActor(slot), HeroId(slot)
+    if not (hero and heroId) then return end
+    CasterAt[slot] = Clock
+    VFX.PlayWeaponSlash(hero, heroId)
+end
+
 -- 궁수는 판정 순간 화살이 날아간다 (MISS여도 쏜다)
 local function AliveEnemies()
     local B = State()
@@ -117,6 +130,8 @@ Handlers["Battle.DamageApplied"] = function(p)
         if p.isHeal and (p.amount or 0) > 0 then
             local hero = HeroActor(p.slotIdx)
             if hero then VFX.PlayHeal(hero) end
+            local B = State()
+            PlayCaster(B and B.activeSlot)
         end
         return
     end
@@ -133,6 +148,7 @@ Handlers["Battle.DamageApplied"] = function(p)
     local heroId = HeroId(slot)
     if not heroId then return end
     if BattleVFX.MageIds[heroId] then
+        PlayCaster(slot)
         if enemy then VFX.PlayFireMagic(enemy) end
         return
     end
@@ -202,7 +218,8 @@ end
 
 -- jrpg_battle은 게임 디렉터(jrpg_main)가 불러온다. 먼저 require하지 않고, 불러온 뒤에 한 번만 구독한다
 local Subscribed = false
-function BattleVFX.Tick()
+function BattleVFX.Tick(dt)
+    Clock = Clock + (dt or 0)
     if Subscribed then return end
     local B = package.loaded["jrpg_battle"]
     if type(B) ~= "table" or type(B.Subscribe) ~= "function" then return end
