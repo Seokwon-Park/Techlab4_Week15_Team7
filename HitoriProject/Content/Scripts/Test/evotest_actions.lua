@@ -3,6 +3,8 @@
 --   7 중앙 복귀  8 쓰러짐  9 일어남
 --   도형(ActShape)과 마네킹(ActMannequin)에 같이 건다.
 --   진화 5단계(Animation) 미만이면 둘 다 트윈, 이상이면 마네킹만 애니메이션.
+--   0 효과음(Hit, 오디오 단계부터 들림)  P 예외 효과음(발소리, 무음 단계에서도 들림 = 보스 3 예외 확인)
+--   BGM(Dejavu)은 시작부터 재생된다. 오디오 단계 전에는 안 들린다.
 local Action = require("jrpg_action")
 
 local Targets = {}
@@ -24,6 +26,9 @@ function BeginPlay()
     require("jrpg_evolution").SetAlwaysOn("TexBoss", "Texture")
     -- 3D 토글 확인: 2D 단계 탑뷰가 테스트 물체들 가운데를 보게 (폭 16m)
     require("jrpg_evo_view").SetFocus(FVector(2.3, -4, 5), nil, 16)
+    -- 오디오 토글 확인: BGM 재생 + 발소리는 예외로 통과
+    require("jrpg_evo_audio").AllowSound("Content/Sounds/Footstep_StoneL.flac")
+    obj:PlayAudio()
     for _, name in ipairs({ "ActShape", "ActMannequin" }) do
         local a = GetActorByName(name)
         if a then table.insert(Targets, a) else print("[ActionTest] missing actor " .. name) end
@@ -32,6 +37,8 @@ function BeginPlay()
 end
 
 function Tick(dt)
+    if Pressed("0") then PlaySound2D("Content/Sounds/Hit.wav", 0.8) print("[ActionTest] sound Hit (gate " .. GetAudioGate() .. ")") end
+    if Pressed("P") then PlaySound2D("Content/Sounds/Footstep_StoneL.flac", 1.0) print("[ActionTest] sound Footstep (allowed)") end
     for _, k in ipairs(Keys) do
         if Pressed(k[1]) then
             for _, a in ipairs(Targets) do
