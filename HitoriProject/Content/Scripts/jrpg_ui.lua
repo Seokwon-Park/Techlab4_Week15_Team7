@@ -6,26 +6,31 @@ local Util      = require("jrpg_util")
 local PartyData = require("jrpg_data_party")
 local Text      = require("jrpg_text")
 
-local M = { W = {} }             -- W: 이름 -> 위젯 (Boot, Title, Dialogue, FieldHUD, Battle, ...)
+local M = { W = {} }             -- W: 이름 -> 위젯 (Boot, Title, Dialogue, FieldHUD, Battle, Pause, Notice, ...)
 local W, Actors, Run = M.W, S.Actors, S.Run
 local SOUNDS = Util.SOUNDS
 
--- 마우스 판정 영역 (화면 비율). 위젯에서 버튼을 옮기면 같이 고친다.
+-- 마우스 판정 영역 (화면 비율). JRPG_Title.widget / JRPG_FieldHUD.widget 좌표와 동기화 유지.
+-- 기존 jrpg_main.lua의 idx 1~4(NewGame / Help / Credits / Quit) 매핑 호환 유지.
 M.TITLE_BTN_RECTS = {
-    { idx = 1, x0 = 0.11, y0 = 0.410, x1 = 0.44, y1 = 0.485 },
-    { idx = 2, x0 = 0.11, y0 = 0.505, x1 = 0.44, y1 = 0.575 },
-    { idx = 3, x0 = 0.11, y0 = 0.595, x1 = 0.44, y1 = 0.665 },
-    { idx = 4, x0 = 0.11, y0 = 0.685, x1 = 0.44, y1 = 0.755 },
+    { idx = 1, x0 = 0.11, y0 = 0.390, x1 = 0.44, y1 = 0.458 }, -- BtnNewGame
+    { idx = 2, x0 = 0.11, y0 = 0.550, x1 = 0.44, y1 = 0.618 }, -- BtnHowToPlay
+    { idx = 3, x0 = 0.11, y0 = 0.630, x1 = 0.44, y1 = 0.698 }, -- BtnCredits
+    { idx = 4, x0 = 0.11, y0 = 0.710, x1 = 0.44, y1 = 0.778 }, -- BtnQuit
 }
 
+M.TITLE_CONTINUE_RECT = { x0 = 0.11, y0 = 0.470, x1 = 0.44, y1 = 0.538 } -- BtnContinue
+
 M.FIELD_PARTY_RECTS = {
-    { idx = 1, x0 = 0.028, y0 = 0.785, x1 = 0.196, y1 = 0.970 },
-    { idx = 2, x0 = 0.203, y0 = 0.785, x1 = 0.371, y1 = 0.970 },
-    { idx = 3, x0 = 0.378, y0 = 0.785, x1 = 0.546, y1 = 0.970 },
+    { idx = 1, x0 = 0.028, y0 = 0.815, x1 = 0.196, y1 = 0.968 },
+    { idx = 2, x0 = 0.203, y0 = 0.815, x1 = 0.371, y1 = 0.968 },
+    { idx = 3, x0 = 0.378, y0 = 0.815, x1 = 0.546, y1 = 0.968 },
 }
 
 local ActiveScreenWidget = nil
 local HelpAttached = false
+local PauseAttached = false
+local NoticeAttached = false
 local ToastTimer = 0.0
 
 local ActiveDialogue = nil
@@ -46,6 +51,8 @@ function M.CreateWidgets()
     W.Credits  = CreateWidget("Content/UI/JRPG/JRPG_Credits.widget")
     W.Result   = CreateWidget("Content/UI/JRPG/JRPG_Result.widget")
     W.GameOver = CreateWidget("Content/UI/JRPG/JRPG_GameOver.widget")
+    W.Pause    = CreateWidget("Content/UI/JRPG/JRPG_Pause.widget")
+    W.Notice   = CreateWidget("Content/UI/JRPG/JRPG_Notice.widget")
 end
 
 function M.DestroyWidgets()
@@ -57,6 +64,8 @@ function M.DestroyWidgets()
     for k in pairs(W) do W[k] = nil end
     ActiveScreenWidget = nil
     HelpAttached = false
+    PauseAttached = false
+    NoticeAttached = false
 end
 
 function M.BindButton(root, btnName, fn)
@@ -83,9 +92,37 @@ local function SetChildSlider(root, name, val)
     if w then w:SetValue(math.max(0.0, math.min(1.0, val))) end
 end
 
-M.SetChildText = SetChildText
+local function SetChildPercent(root, name, val)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w then w:SetPercent(math.max(0.0, math.min(1.0, val))) end
+end
+
+local function SetChildColor(root, name, r, g, b, a)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w then w:SetColor(r, g, b, a or 1.0) end
+end
+
+local function SetChildTexture(root, name, path)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w then w:SetTexture(path or "") end
+end
+
+local function SetChildFont(root, name, path)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w then w:SetFont(path) end
+end
+
+M.SetChildText    = SetChildText
 M.SetChildVisible = SetChildVisible
-M.SetChildSlider = SetChildSlider
+M.SetChildSlider  = SetChildSlider
+M.SetChildPercent = SetChildPercent
+M.SetChildColor   = SetChildColor
+M.SetChildTexture = SetChildTexture
+M.SetChildFont    = SetChildFont
 
 function M.ShowOnlyScreen(widget, zOrder)
     if ActiveScreenWidget and ActiveScreenWidget:IsValid() and ActiveScreenWidget ~= widget then
@@ -130,6 +167,29 @@ function M.ToggleHelp(forceState)
     Util.SafePlaySound(SOUNDS.step, 0.35, S.HelpOpen and 1.25 or 0.9)
 end
 
+function M.TogglePause(forceState)
+    local nextOpen = (forceState ~= nil) and forceState or (not PauseAttached)
+    if W.Pause and W.Pause:IsValid() then
+        if nextOpen and not PauseAttached then
+            W.Pause:AddToViewport(45)
+            W.Pause.Visible = true
+            PauseAttached = true
+        elseif not nextOpen and PauseAttached then
+            W.Pause:RemoveFromViewport()
+            PauseAttached = false
+        end
+    end
+    return PauseAttached
+end
+
+function M.EnsureNoticeAttached()
+    if W.Notice and W.Notice:IsValid() and not NoticeAttached then
+        W.Notice:AddToViewport(40)
+        W.Notice.Visible = true
+        NoticeAttached = true
+    end
+end
+
 -- ============================================================================
 -- 타이틀, 결과, 크레딧
 -- ============================================================================
@@ -138,18 +198,26 @@ function M.RefreshTitleMenu(cursor)
         { "LblNewGame",   "새 게임 시작  (New Game)" },
         { "LblHowToPlay", "조작 방법  (How to Play · F1)" },
         { "LblCredits",   "제작진  (Credits)" },
-        { "LblQuit",      "부트 화면 / 종료 안내  (ESC 종료)" },
+        { "LblQuit",      "게임 종료  (Quit)" },
     }
     for i, item in ipairs(labels) do
         local prefix = (i == cursor) and "▶  " or "   "
         SetChildText(W.Title, item[1], prefix .. item[2])
     end
 
-    local best = math.floor(GetGameValue("JRPG_BestScore", 0))
-    if best > 0 then
-        SetChildText(W.Title, "TitleBestScore", string.format("최고 원정 스코어:  %d pts", best))
+    local hasCheckpoint = GetGameValue("Checkpoint.Valid", 0) > 0
+    SetChildVisible(W.Title, "BtnContinue", hasCheckpoint)
+    if hasCheckpoint then
+        SetChildText(W.Title, "LblContinue", "   이어하기  (Continue)")
+        local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
+        SetChildText(W.Title, "TitleBestScore", string.format("저장된 체크포인트: 진화 단계 %d / 9", evoStage))
     else
-        SetChildText(W.Title, "TitleBestScore", "최고 원정 스코어:  기록 없음 (첫 도전을 시작하세요!)")
+        local best = math.floor(GetGameValue("JRPG_BestScore", 0))
+        if best > 0 then
+            SetChildText(W.Title, "TitleBestScore", string.format("최고 기록:  %d pts", best))
+        else
+            SetChildText(W.Title, "TitleBestScore", "현재 체크포인트: 없음")
+        end
     end
 end
 
@@ -164,25 +232,31 @@ function M.RefreshCreditsPage(pageIndex, returnState)
     local isLast = (pageIndex >= #Text.STAFF_ROLL_PAGES)
     local btnTxt = isLast
         and ((returnState == "RESULT_RANK") and "최종 결과 & 랭크 보기  [Space / Enter / 클릭]" or "타이틀로 돌아가기  [Space / Enter / 클릭]")
-        or  "다음 크레딧 페이지  [Space / Enter / 클릭]  |  [Tab] 건너뛰기"
+        or  "다음 페이지  [Space / Enter / 클릭]  |  [Tab] 건너뛰기"
     SetChildText(W.Credits, "LblCreditsNext", btnTxt)
 end
 
 function M.RefreshResult(s)
+    local parryCount = Run.parryCount or 0
+    local dodgeCount = Run.dodgeCount or 0
+    local dmgTaken = Run.totalDamageTaken or 0
+    local perfectHits = Run.perfectHits or 0
+    local rankScore = (s and s.total) or math.max(0, parryCount * 3 + dodgeCount - math.floor(dmgTaken / 10))
+
     SetChildText(W.Result, "StatTime",
-        string.format("클리어 타임:  %s   (+%d pts)", Util.FormatTime(Run.elapsedTime), s.timeScore))
-    SetChildText(W.Result, "StatTurns",
-        string.format("총 전투 행동 수:  %d회   (+%d pts)", Run.totalTurns, s.turnScore))
+        string.format("클리어 시간:  %s", Util.FormatTime(Run.elapsedTime or 0)))
+    SetChildText(W.Result, "StatParry",
+        string.format("쳐내기 성공:  %d회", parryCount))
+    SetChildText(W.Result, "StatDodge",
+        string.format("회피 성공:  %d회", dodgeCount))
     SetChildText(W.Result, "StatDamage",
-        string.format("받은 누적 데미지:  %d DMG   (-%d pts)", Run.totalDamageTaken, s.dmgPenalty))
+        string.format("받은 피해:  %d DMG", dmgTaken))
     SetChildText(W.Result, "StatPerfect",
-        string.format("타이밍 PERFECT:  %d회   (+%d pts)", Run.perfectHits, s.perfectBonus))
-    SetChildText(W.Result, "StatGold",
-        string.format("획득 골드:  %d G   (+%d pts)", Run.gold, s.goldBonus))
+        string.format("공격 PERFECT:  %d회", perfectHits))
     SetChildText(W.Result, "TotalScore",
-        string.format("FINAL SCORE :  %d pts", s.total))
-    SetChildText(W.Result, "RankLetter", s.rank)
-    SetChildText(W.Result, "RankTitle", s.rankTitle)
+        string.format("RANK SCORE :  %d pts", rankScore))
+    SetChildText(W.Result, "RankLetter", (s and s.rank) or "B")
+    SetChildText(W.Result, "RankTitle", (s and s.rankTitle) or "크래프톤 정글 7팀")
 end
 
 -- ============================================================================
@@ -195,7 +269,7 @@ local function ShowCurrentDialogueBeat()
         return
     end
     SetChildText(W.Dialogue, "SceneBanner", beat.banner or "DIALOGUE")
-    SetChildText(W.Dialogue, "SpeakerName", beat.speaker or "원정대")
+    SetChildText(W.Dialogue, "SpeakerName", beat.speaker or "7팀")
     SetChildText(W.Dialogue, "DialogueLine1", beat.line1 or "")
     SetChildText(W.Dialogue, "DialogueLine2", beat.line2 or "")
     local more = DialogueIndex < #ActiveDialogue
@@ -251,44 +325,43 @@ end
 -- 필드 HUD
 -- ============================================================================
 function M.RefreshFieldHUD(pos)
-    local zoneName = "정글 마을 · 제4원정대 전초기지"
-    if pos.x >= 17.5 then
-        zoneName = "마왕의 제단 · 최종 보스 구역"
-    elseif pos.x >= -5.5 then
-        zoneName = "안개의 초원 & 던전 회랑"
+    local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
+    local zoneName = Run.zoneName or string.format("스테이지 %d · 엔진 진화 구역", math.min(9, evoStage + 1))
+    if not Run.zoneName and pos then
+        if pos.x >= 17.5 then
+            zoneName = string.format("스테이지 %d · 보스 구역", math.min(9, evoStage + 1))
+        elseif pos.x >= -5.5 then
+            zoneName = string.format("스테이지 %d · 전투 구역", math.min(9, evoStage + 1))
+        end
     end
 
-    local objective = "목표: 동쪽 '마왕의 제단'으로 진입해 최종 보스를 격파하세요!"
-    if not Run.tutorialDone then
-        objective = "목표: 마을 교관 NPC와 대화해 튜토리얼 전투 완료 ([Q]로 대기 파티원 교체 가능)"
-    elseif not Run.chestOpened then
-        objective = "목표: 필드 적 격파 & 북쪽 보물 상자/남쪽 회복의 샘 탐색 후 보스방으로!"
-    elseif not Run.saveActivated then
-        objective = "목표: 보스방 앞 보라색 세이브 크리스탈 기록 후 마왕의 제단 진입!"
+    local objective = Run.objectiveText or "목표: 엔진 속 적을 물리치고 보스에게서 다음 기능을 획득하세요."
+    if not Run.objectiveText and not Run.tutorialDone then
+        objective = "목표: 첫 전투에서 공격 타이밍[SPACE]과 회피[A/D]·쳐내기[E]를 익히세요."
     end
 
-    local liveScore = S.ComputeScoreBreakdown().total
+    local liveScore = S.ComputeScoreBreakdown and S.ComputeScoreBreakdown().total or 0
     SetChildText(W.FieldHUD, "ZoneTitle", zoneName)
     SetChildText(W.FieldHUD, "ObjectiveText", objective)
     SetChildText(W.FieldHUD, "TimerText",
-        string.format("TIME  %s   |   예상 SCORE  %d", Util.FormatTime(Run.elapsedTime), liveScore))
-    SetChildText(W.FieldHUD, "GoldKillsText",
-        string.format("GOLD %d G  |  포션 x%d  |  처치 %d/3", Run.gold, Run.potions, Run.enemiesDefeated))
-    SetChildText(W.FieldHUD, "CheckpointText", "체크포인트: " .. Run.checkpointName)
+        string.format("TIME  %s   |   SCORE  %d", Util.FormatTime(Run.elapsedTime or 0), liveScore))
+    SetChildText(W.FieldHUD, "EvoKillsText",
+        string.format("진화 단계  %d / 9   |   처치  %d", evoStage, Run.enemiesDefeated or 0))
+    SetChildText(W.FieldHUD, "CheckpointText", "체크포인트: 전투 직전 자동 저장")
 
     local resNames = {}
     for _, rm in ipairs(Run.reserve) do table.insert(resNames, rm.name) end
+    local reserveStr = (#resNames > 0) and table.concat(resNames, ", ") or "없음"
     SetChildText(W.FieldHUD, "FieldPartyHeader",
-        string.format("출전 3인 (Lv.%d)  |  대기 %d인: %s",
-            Run.level, #Run.reserve, table.concat(resNames, ", ")))
+        string.format("출전 파티 (3인)  |  대기 %d인: %s", #Run.reserve, reserveStr))
     for i = 1, 3 do
         local m = Run.party[i]
-        local prefix = (i == Run.leaderIndex) and "▶ " or string.format("[%d] ", i)
-        SetChildText(W.FieldHUD, "FieldCharTitle" .. i, prefix .. m.display)
-        SetChildText(W.FieldHUD, "FieldHpText" .. i, string.format("HP %d/%d", m.hp, m.maxHp))
-        SetChildSlider(W.FieldHUD, "FieldHpBar" .. i, m.hp / math.max(1, m.maxHp))
-        SetChildText(W.FieldHUD, "FieldMpText" .. i, string.format("MP %d/%d", m.mp, m.maxMp))
-        SetChildSlider(W.FieldHUD, "FieldMpBar" .. i, m.mp / math.max(1, m.maxMp))
+        if m then
+            local prefix = (i == Run.leaderIndex) and "▶ " or string.format("[%d] ", i)
+            SetChildText(W.FieldHUD, "FieldCharTitle" .. i, prefix .. m.display)
+            SetChildText(W.FieldHUD, "FieldHpText" .. i, string.format("HP %d/%d", m.hp, m.maxHp))
+            SetChildSlider(W.FieldHUD, "FieldHpBar" .. i, m.hp / math.max(1, m.maxHp))
+        end
     end
 end
 
@@ -302,26 +375,41 @@ function M.SetTimingZoneVisual(useWide)
     SetChildVisible(W.Battle, "TimingPerfectZoneWide", useWide)
 end
 
+function M.RefreshSharedAP(ap, maxAp)
+    local cap = maxAp or 5
+    local cur = math.max(0, math.min(cap, math.floor(ap or 0)))
+    SetChildText(W.Battle, "SharedApNum", tostring(cur))
+    SetChildText(W.Battle, "SharedApMaxText", string.format("/ %d", cap))
+    for p = 1, 5 do
+        SetChildVisible(W.Battle, string.format("SharedApPip%d_Off", p), p <= cap)
+        SetChildVisible(W.Battle, string.format("SharedApPip%d_On", p), p <= cur)
+    end
+end
+
 function M.RefreshSwapPanel(active)
     if not active then return end
-    SetChildText(W.Battle, "SwapTitle", "파티원 교체 — 새로 투입할 대기 멤버 선택 (1~3 / 클릭)")
+    SetChildText(W.Battle, "SwapTitle", "파티원 교체 - 대기 멤버 선택 (1~3 / 클릭)")
     SetChildText(W.Battle, "SwapSubTitle",
-        string.format("현재 출전 [%s] 퇴장 모션  ↔  신규 멤버 돌진 투입 (즉시 행동 가능!)", active.display))
+        string.format("현재 출전 [%s] 교체 (턴 소모, 교대 멤버는 다음 라운드부터 행동)", active.display))
 
     for r = 1, 3 do
         local res = Run.reserve[r]
+        local hasRes = (res ~= nil)
+        SetChildVisible(W.Battle, "SwapCardBg" .. r, hasRes)
+        SetChildVisible(W.Battle, "BtnSwapReserve" .. r, hasRes)
+        SetChildVisible(W.Battle, "SwapResSkill" .. r, hasRes)
+        SetChildVisible(W.Battle, "SwapResHpText" .. r, hasRes)
+        SetChildVisible(W.Battle, "SwapResHpBar" .. r, hasRes)
         if res then
-            local stateTag = (res.hp <= 0) and " (불능)" or " 투입!"
+            local stateTag = (res.hp <= 0) and " (불능)" or " (대기)"
             SetChildText(W.Battle, "SwapResName" .. r, string.format("[%d] %s%s", r, res.display, stateTag))
             local skillSummary = res.skill2Name
                 and string.format("%s / %s", res.skillName, res.skill2Name)
-                or  string.format("%s (%s)", res.skillName, res.skillDesc)
+                or  string.format("%s (%s)", res.skillName, res.skillDesc or "")
             SetChildText(W.Battle, "SwapResSkill" .. r, skillSummary)
             SetChildText(W.Battle, "SwapResHpText" .. r,
                 string.format("HP %d/%d | ATK %d | SPD %d", res.hp, res.maxHp, S.GetHeroEffectiveAtk(res), S.GetHeroEffectiveSpd(res)))
             SetChildSlider(W.Battle, "SwapResHpBar" .. r, res.hp / math.max(1, res.maxHp))
-            SetChildText(W.Battle, "SwapResMpText" .. r, string.format("MP %d / %d", res.mp, res.maxMp))
-            SetChildSlider(W.Battle, "SwapResMpBar" .. r, res.mp / math.max(1, res.maxMp))
         end
     end
 end
@@ -337,22 +425,37 @@ function M.RefreshBattle(Battle, active, turnOrder)
     local showCombatHud = not isIntro
     SetChildVisible(W.Battle, "TurnOrderPanel", showCombatHud)
     SetChildVisible(W.Battle, "BattleLogPanel", showCombatHud)
+    SetChildVisible(W.Battle, "SharedApPanel", showCombatHud)
     SetChildVisible(W.Battle, "EnemyHpText", showCombatHud)
     SetChildVisible(W.Battle, "EnemyIntentText", showCombatHud)
 
-    -- Active Party Buff / Taunt / Summon Status Strip
+    -- 파티 공용 AP 갱신 (Battle.ap 우선, 프로토타입 전환기에는 활성 영웅 MP로 안전 환산)
+    local currentAp = Battle.ap
+    if currentAp == nil then
+        if active and active.hp > 0 then
+            local cost = math.max(1, active.skillCost or 15)
+            currentAp = math.min(5, math.max(0, math.floor((active.mp or 0) / cost)))
+        else
+            currentAp = 1
+        end
+    end
+    M.RefreshSharedAP(currentAp, Battle.maxAp or 5)
+
+    -- Active Party Buff / Taunt Status Strip (폰트 미지원 이모지 제거)
     local buffTags = {}
     if Battle.softSkillTurns and Battle.softSkillTurns > 0 then
-        table.insert(buffTags, string.format("✨ 소프트 스킬 (타이밍 완화 · %d턴)", Battle.softSkillTurns))
+        table.insert(buffTags, string.format("[소프트 스킬] 판정 창 완화 (%d라운드)", Battle.softSkillTurns))
     end
     if Battle.tauntTurns and Battle.tauntTurns > 0 and Battle.tauntSlot then
         local tm = Run.party[Battle.tauntSlot]
         if tm and tm.hp > 0 then
-            table.insert(buffTags, string.format("🛡 %s 도발 집중 (%d턴)", tm.name, Battle.tauntTurns))
+            table.insert(buffTags, string.format("[도발] %s 집중 (%d라운드)", tm.name, Battle.tauntTurns))
         end
     end
-    if Battle.summonTurns and Battle.summonTurns > 0 then
-        table.insert(buffTags, string.format("👻 수호령 소환 Lv.%d (%d턴 · 협동 추격)", Battle.summonPower or 1, Battle.summonTurns))
+    if Battle.paladinBuffTurns and Battle.paladinBuffTurns > 0 then
+        table.insert(buffTags, string.format("[강화] 성기사 버프 (%d라운드)", Battle.paladinBuffTurns))
+    elseif Battle.summonTurns and Battle.summonTurns > 0 then
+        table.insert(buffTags, string.format("[강화] %d라운드", Battle.summonTurns))
     end
     if showCombatHud and #buffTags > 0 then
         SetChildText(W.Battle, "BattleBuffText", table.concat(buffTags, "   |   "))
@@ -361,12 +464,12 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildVisible(W.Battle, "BattleBuffText", false)
     end
 
-    -- 1. Top-Left Speed-Sorted Turn Order Strip
+    -- 1. Top-Left Speed-Sorted Turn Order Strip (최대 6슬롯 대응, 기본 4슬롯 표시)
     local reserveList = {}
     for _, rm in ipairs(Run.reserve) do table.insert(reserveList, rm.name) end
     if isEnemyTurn then
         SetChildText(W.Battle, "ActiveTurnTitle", "ENEMY TURN · " .. e.name)
-        SetChildText(W.Battle, "TurnSwapHint", "적의 행동 차례 · 회피 타이밍 준비!")
+        SetChildText(W.Battle, "TurnSwapHint", "적 행동 차례 - 회피[A/D/W/S] · 쳐내기[E]")
     elseif active then
         local remain = 0
         for i = 1, 3 do
@@ -374,7 +477,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
         end
         SetChildText(W.Battle, "ActiveTurnTitle",
             string.format("CURRENT TURN · %s (%d)", active.name, remain))
-        SetChildText(W.Battle, "TurnSwapHint", "[5/Q] 교체: " .. table.concat(reserveList, "·"))
+        SetChildText(W.Battle, "TurnSwapHint", "[5/Q] 교체: " .. table.concat(reserveList, " · "))
     end
 
     for qIdx, slotIdx in ipairs(turnOrder) do
@@ -383,21 +486,30 @@ function M.RefreshBattle(Battle, active, turnOrder)
         local spdNow = S.GetHeroEffectiveSpd(m)
         local badgeTxt
         if m.hp <= 0 then
-            badgeTxt = "✖ " .. m.name
+            badgeTxt = "[불능] " .. m.name
         elseif isCurrent then
             badgeTxt = string.format("▶ %s (SPD %d)", m.name, spdNow)
         elseif m.acted then
-            badgeTxt = "✔ " .. m.name
+            badgeTxt = "[완료] " .. m.name
         else
             badgeTxt = string.format("%d. %s (SPD %d)", qIdx, m.name, spdNow)
         end
+        SetChildVisible(W.Battle, "TurnQueueBg" .. qIdx, true)
+        SetChildVisible(W.Battle, "TurnQueueTxt" .. qIdx, true)
         SetChildText(W.Battle, "TurnQueueTxt" .. qIdx, badgeTxt)
         SetChildVisible(W.Battle, "TurnQueueActive" .. qIdx, isCurrent)
     end
+    SetChildVisible(W.Battle, "TurnQueueBg4", true)
+    SetChildVisible(W.Battle, "TurnQueueTxt4", true)
     SetChildText(W.Battle, "TurnQueueTxt4", isEnemyTurn and "▶ 적 턴" or "적 대기")
     SetChildVisible(W.Battle, "TurnQueueActive4", isEnemyTurn)
+    for extraIdx = 5, 6 do
+        SetChildVisible(W.Battle, "TurnQueueBg" .. extraIdx, false)
+        SetChildVisible(W.Battle, "TurnQueueActive" .. extraIdx, false)
+        SetChildVisible(W.Battle, "TurnQueueTxt" .. extraIdx, false)
+    end
 
-    -- 2. Top-Center Sleek Crimson Enemy / Boss HP Bar & Name
+    -- 2. Top-Center Enemy / Boss HP Bar & Name
     local phaseTag = ""
     if e.isBoss and Battle.bossPhase == 2 then
         phaseTag = " · 광폭화"
@@ -408,17 +520,17 @@ function M.RefreshBattle(Battle, active, turnOrder)
 
     local intentText = string.format("ROUND %d  ·  전투 태세", Battle.round)
     if Battle.enemyCharged then
-        intentText = "⚠ 전체 강공격 예고 · 회피/방어 준비!"
+        intentText = "[경고] 전체 강공격 예고 - 쳐내기[E] 준비!"
     elseif e.isBoss and Battle.bossPhase == 2 then
         intentText = string.format("ROUND %d  ·  PHASE 2", Battle.round)
     end
     SetChildText(W.Battle, "EnemyIntentText", intentText)
 
-    -- 3. Bottom-Left Subtle Log Whisper
+    -- 3. Bottom-Left Log Whisper
     SetChildText(W.Battle, "LogLine1", Battle.log1 or "")
     SetChildText(W.Battle, "LogLine2", Battle.log2 or "")
 
-    -- 4. Bottom-Right Expedition 33 Party Cards (Silhouettes, Crimson HP, Blue AP Diamond & Pips)
+    -- 4. Bottom-Right Party Cards (HP 중심, 공용 AP는 SharedApPanel로 통합)
     for i = 1, 3 do
         local m = Run.party[i]
         local isCurrent = (not isIntro) and (not isEnemyTurn) and (i == Battle.activeSlot) and (m.hp > 0)
@@ -435,32 +547,24 @@ function M.RefreshBattle(Battle, active, turnOrder)
         elseif isIntro then
             statusStr = m.job
         elseif m.passive == "BERSERK" and m.hp < m.maxHp then
-            local furyPct = math.floor((1.0 - m.hp / math.max(1, m.maxHp)) * 85 + 0.5)
-            statusStr = string.format("광기 +%d%%", furyPct)
+            local hpRatio = m.hp / math.max(1, m.maxHp)
+            local bonusPct = (hpRatio <= 0.25) and 40 or ((hpRatio <= 0.50) and 20 or 0)
+            statusStr = (bonusPct > 0) and string.format("벼랑 끝 +%d%%", bonusPct) or m.job
         elseif Battle.tauntTurns and Battle.tauntTurns > 0 and Battle.tauntSlot == i then
             statusStr = "도발 집중"
         elseif isCurrent then
             statusStr = "현재 턴"
         elseif m.acted then
-            statusStr = m.guarding and "방어 중" or "행동 완료"
+            statusStr = "행동 완료"
         else
             statusStr = m.job
         end
         SetChildText(W.Battle, "PartyStatus" .. i, statusStr)
         SetChildText(W.Battle, "PartyHpText" .. i, string.format("%d/%d", m.hp, m.maxHp))
         SetChildSlider(W.Battle, "PartyHpBar" .. i, m.hp / math.max(1, m.maxHp))
-        SetChildText(W.Battle, "PartyMpText" .. i, string.format("%d/%d", m.mp, m.maxMp))
-
-        local skillCost = math.max(1, m.skillCost or 15)
-        local apCharges = math.min(5, math.max(0, math.floor(m.mp / skillCost)))
-        if m.hp <= 0 then apCharges = 0 end
-        SetChildText(W.Battle, "PartyApNum" .. i, tostring(apCharges))
-        for p = 1, 5 do
-            SetChildVisible(W.Battle, string.format("PartyPip%d_%d_On", i, p), p <= apCharges)
-        end
     end
 
-    -- 5. Bottom-Left Minimalist Command Menu tailored to Active Hero
+    -- 5. Bottom-Left Command Menu (공격 / 기술 / 사제 두 번째 기술 / 교체)
     if active then
         local effAtk = S.GetHeroEffectiveAtk(active)
         local effSpd = S.GetHeroEffectiveSpd(active)
@@ -471,20 +575,24 @@ function M.RefreshBattle(Battle, active, turnOrder)
             SetChildText(W.Battle, "CommandTitle",
                 string.format("%s (%s)  ·  COMMAND", active.name, active.job))
         end
-        SetChildText(W.Battle, "LblSkill",
-            string.format("[2]  %s  (MP %d)", active.skillName, active.skillCost))
 
-        -- 2nd Skill button (승현 코치님: [E] 상점 제출하세요 · 전체 힐!)
+        local costLabel = active.apCost
+            and string.format("AP %d", active.apCost)
+            or  string.format("MP %d", active.skillCost or 0)
+        SetChildText(W.Battle, "LblSkill",
+            string.format("[2]  %s  (%s)", active.skillName, costLabel))
+
         if active.skill2Name then
+            local cost2Label = active.skill2ApCost
+                and string.format("AP %d", active.skill2ApCost)
+                or  string.format("MP %d", active.skill2Cost or 0)
             SetChildVisible(W.Battle, "BtnSkill2", true)
             SetChildText(W.Battle, "LblSkill2",
-                string.format("[E]  %s  (MP %d)", active.skill2Name, active.skill2Cost or 16))
+                string.format("[3]  %s  (%s)", active.skill2Name, cost2Label))
         else
             SetChildVisible(W.Battle, "BtnSkill2", false)
         end
 
-        SetChildText(W.Battle, "LblPotion",
-            string.format("[4]  포션  (남은 수량: %d)", Run.potions))
         SetChildText(W.Battle, "LblSwitch",
             string.format("[5 / Q]  파티원 교체  (대기 %d인)", #Run.reserve))
     end
@@ -492,12 +600,15 @@ end
 
 function M.RefreshQte(Battle, active)
     local hits = Battle.qteHits or 0
-    local mult = 1.0 + hits * 0.28
+    local mult = (Battle.qteHitMult and (hits * Battle.qteHitMult)) or (1.0 + hits * 0.28)
     local estDmg = active and math.floor(S.GetHeroEffectiveAtk(active) * mult) or 0
-    SetChildSlider(W.Battle, "QteTimerBar", math.max(0, (Battle.qteTimer or 0) / math.max(0.1, Battle.qteDuration or 4.5)))
+    SetChildSlider(W.Battle, "QteTimerBar", math.max(0, (Battle.qteTimer or 0) / math.max(0.1, Battle.qteDuration or 3.0)))
     SetChildText(W.Battle, "QteTimerText", string.format("남은 시간 : %.1fs", math.max(0.0, Battle.qteTimer or 0.0)))
+    if Battle.qteSequenceText then
+        SetChildText(W.Battle, "QteSeqText", Battle.qteSequenceText)
+    end
     SetChildText(W.Battle, "QteComboText",
-        string.format("영창 성공 : %d회   |   주문 배율 : x%.2f (예상 %d DMG)", hits, mult, estDmg))
+        string.format("입력 성공 : %d회   |   주문 배율 : x%.2f (예상 %d DMG)", hits, mult, estDmg))
 end
 
 return M
