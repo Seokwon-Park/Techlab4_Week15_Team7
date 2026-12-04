@@ -4,12 +4,12 @@
 -- 사용:  local Action = require("jrpg_action")
 --
 --   Action.PlayAction(actor, "Attack", { Target = enemy })   대상 쪽으로 튀어나갔다 복귀
---   Action.PlayAction(actor, "Hit")                          흔들림 (+ 깜빡임: 머티리얼 바인딩 후)
+--   Action.PlayAction(actor, "Hit")                          흔들림 + 하얗게 깜빡임
 --   Action.PlayAction(actor, "Dodge", { Dir = "Left" })      로컬 Y로 1m 미끄러짐. Dir = Left / Right
 --   Action.PlayAction(actor, "Jump")                         Z +1m 로 올라가 머문다
 --   Action.PlayAction(actor, "Crouch")                       Z 스케일 절반으로 눌려 머문다
 --   Action.PlayAction(actor, "Recenter")                     회피·점프·숙이기에서 중앙으로 복귀 (0.2초)
---   Action.PlayAction(actor, "Death")                        뒤로 넘어짐 (+ 회색: 머티리얼 바인딩 후)
+--   Action.PlayAction(actor, "Death")                        뒤로 넘어지며 회색
 --   Action.PlayAction(actor, "Revive")                       쓰러짐에서 일어남
 --   돌려주는 값: 트윈이면 끝날 때까지 걸리는 초. 애니메이션 상태 머신이면 nil (길이는 애니마다 다름)
 --
@@ -31,6 +31,7 @@
 -- ============================================================================
 
 local Evo = require("jrpg_evolution")
+local Look = require("jrpg_evo_look")
 
 local Action = {}
 
@@ -47,6 +48,8 @@ Action.LungeHold      = 0.06
 Action.LungeBack      = 0.2
 Action.HitTime        = 0.3
 Action.HitShake       = 0.08   -- 흔들림 폭 (m)
+Action.BlinkPeriod    = 0.06   -- 깜빡임 반 주기 (초)
+Action.BlinkBright    = 2.5    -- 깜빡일 때 색 배율 (하얗게. 빨강은 위험 칸 전용이라 안 씀)
 Action.DeathTime      = 0.45
 Action.DeathPitch     = -80    -- 넘어지는 각도 (도). 음수 = 뒤로 (에디터 확인)
 
@@ -187,7 +190,12 @@ Tweens.Skill, Tweens.Shoot, Tweens.Support = Tweens.Attack, Tweens.Attack, Tween
 function Tweens.Hit(s, opts)
     local _, right = Axes(s)
     local amp = Action.HitShake
-    -- TODO(B): 깜빡임 — 머티리얼 파라미터 바인딩이 생기면 여기서 같이 건다
+    local actor = s.Actor
+    Tween(s, "Blink", Action.HitTime, function(a)
+        local on = a < 1 and math.floor(a * Action.HitTime / Action.BlinkPeriod) % 2 == 0
+        local k = on and Action.BlinkBright or 1
+        if k ~= s.BlinkK then s.BlinkK = k; Look.SetTint(actor, k, k, k) end
+    end)
     return Tween(s, "Shake", Action.HitTime, function(a)
         local decay = 1 - a
         s.Shake = right * (math.sin(a * math.pi * 8) * amp * decay)
@@ -229,7 +237,7 @@ end
 
 function Tweens.Death(s, opts)
     local from = s.Tilt
-    -- TODO(B): 회색으로 — 머티리얼 파라미터 바인딩이 생기면 여기서 같이 건다
+    Look.SetGray(s.Actor, true)
     return Tween(s, "Tilt", Action.DeathTime, function(a)
         local e = a * a   -- 점점 빨라지며 넘어진다
         s.Tilt = Lerp(from, Action.DeathPitch, a >= 1 and 1 or e)
@@ -237,6 +245,7 @@ function Tweens.Death(s, opts)
 end
 
 function Tweens.Revive(s, opts)
+    Look.SetGray(s.Actor, false)
     return TweenField(s, "Tilt", "Tilt", 0, Action.RecenterTime, EaseInOut, opts.OnDone)
 end
 
@@ -304,6 +313,9 @@ function Action.Reset(actor)
         s.Slide, s.Lunge, s.Shake, s.SquashZ, s.Tilt = Zero, Zero, Zero, 1, 0
         Apply(s)
     end
+    s.BlinkK = nil
+    Look.SetTint(actor, 1, 1, 1)
+    Look.SetGray(actor, false)
 end
 
 return Action

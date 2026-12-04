@@ -39,6 +39,11 @@ public:
 	uint32 GetHeight() const { return Texture ? Texture->GetHeight() : 0; }
 
 	FTexture2D* GetResource() const { return Texture.get(); }
+
+	// 맨 위 mip의 평균색 (0~1, 알파 가중). 불러올 때 8비트 RGBA 이미지만 계산한다 (BC 압축 DDS·HDR은 계산 안 함).
+	// 진화 "텍스처 이전" 단계에서 텍스처를 끄고 이 색 단색으로 칠할 때 쓴다
+	FVector4 AverageColor = FVector4(1, 1, 1, 1);
+	bool bHasAverageColor = false;
 private:
 	void SetResource(TUniquePtr<FTexture2D> InResource) { Texture = std::move(InResource); }
 

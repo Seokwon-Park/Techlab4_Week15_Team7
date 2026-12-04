@@ -1,0 +1,121 @@
+-- ============================================================================
+-- jrpg_evo_look.lua — 머티리얼 겉모습 (담당: B)
+-- ============================================================================
+-- 진화 1단계 "텍스처" 토글 + 동작 표현용 색(깜빡임·회색)을 한 곳에서 칠한다.
+-- 둘 다 같은 BaseColor를 건드리므로 따로 쓰면 서로 덮어쓴다. 그래서 여기서 합쳐서 쓴다.
+--
+--   텍스처 꺼짐 (Texture 기능 전, 보스 예외 제외):
+--     BaseColor 텍스처를 흰 텍스처로 바꾸고, 원래 색 × 텍스처 평균색으로 칠한다 → 같은 물체가 평균색 단색으로 보인다.
+--   최종 색 = (텍스처 켜짐 ? 원래 색 : 원래 색 × 평균색) × Tint     (Gray면 회색 단색)
+--
+--   Look.InitScene()              씬 시작 때 한 번 (디렉터가 부른다). 레벨의 메시를 찾고 지금 단계로 칠한다
+--   Look.Refresh(actor)           이 액터만 다시 칠한다 (런타임에 만든 액터도 처음 부르면 자동으로 찾는다)
+--   Look.SetTint(actor, r, g, b)  색에 곱할 값. 1,1,1이 원래. 1보다 크면 밝게 (피격 깜빡임)
+--   Look.SetGray(actor, on)       쓰러짐 회색
+--   Look.RefreshAll()             전부 다시 칠한다 (단계가 바뀌면 자동)
+-- ============================================================================
+
+local Evo = require("jrpg_evolution")
+
+local Look = {}
+
+Look.GrayColor = { 0.42, 0.42, 0.42 }
+local White = "WhiteTexture"
+local TexParam, ColorParam = "BaseColorTexture", "BaseColor"
+
+local Actors = {}   -- UUID → { Actor, Slots = { { Comp, Slot, Tex, Color, Avg, Written } }, Tint, Gray }
+
+local function ScanActor(actor)
+    local slots = {}
+    for _, name in ipairs(actor:GetComponentNames()) do
+        local comp = actor:GetComponent(name)
+        if comp then
+            for slot = 0, comp:GetNumMaterials() - 1 do
+                local tex = comp:GetMaterialTexture(slot, TexParam)
+                if tex == White then tex = nil end
+                local r, g, b, a = comp:GetMaterialVector(slot, ColorParam)
+                local avg = tex and GetTextureAverageColor(tex) or nil
+                table.insert(slots, {
+                    Comp = comp, Slot = slot, Tex = tex,
+                    Color = { r, g, b, a },
+                    Avg = avg or { 1, 1, 1, 1 },
+                })
+            end
+        end
+    end
+    return slots
+end
+
+local function Entry(actor)
+    local key = actor.UUID
+    local e = Actors[key]
+    if not e or not e.Actor:IsValid() then
+        e = { Actor = actor, Slots = ScanActor(actor), Tint = { 1, 1, 1 }, Gray = false }
+        Actors[key] = e
+    end
+    return e
+end
+
+local function Paint(e)
+    if not e.Actor:IsValid() then return end
+    local texOn = Evo.HasFor(e.Actor, "Texture") and not e.Gray
+    local t = e.Tint
+    for _, s in ipairs(e.Slots) do
+        if s.Comp:IsValid() then
+            local tex = s.Tex and (texOn and s.Tex or White) or nil
+            local c = s.Color
+            local r, g, b
+            if e.Gray then
+                r, g, b = Look.GrayColor[1], Look.GrayColor[2], Look.GrayColor[3]
+            elseif texOn or not s.Tex then
+                r, g, b = c[1], c[2], c[3]
+            else
+                r, g, b = c[1] * s.Avg[1], c[2] * s.Avg[2], c[3] * s.Avg[3]
+            end
+            r, g, b = r * t[1], g * t[2], b * t[3]
+            -- 바뀐 것만 쓴다 (안 바뀐 슬롯은 머티리얼 인스턴스를 만들지 않는다)
+            local key = string.format("%s|%.4f|%.4f|%.4f", tostring(tex), r, g, b)
+            local original = string.format("%s|%.4f|%.4f|%.4f", tostring(s.Tex), c[1], c[2], c[3])
+            if key ~= (s.Written or original) then
+                if tex then s.Comp:SetMaterialTexture(s.Slot, TexParam, tex) end
+                s.Comp:SetMaterialVector(s.Slot, ColorParam, r, g, b, c[4])
+                s.Written = key
+            end
+        end
+    end
+end
+
+function Look.Refresh(actor)
+    if actor and actor:IsValid() then Paint(Entry(actor)) end
+end
+
+function Look.RefreshAll()
+    for _, e in pairs(Actors) do Paint(e) end
+end
+
+function Look.SetTint(actor, r, g, b)
+    if not (actor and actor:IsValid()) then return end
+    local e = Entry(actor)
+    e.Tint = { r or 1, g or r or 1, b or r or 1 }
+    Paint(e)
+end
+
+function Look.SetGray(actor, on)
+    if not (actor and actor:IsValid()) then return end
+    local e = Entry(actor)
+    e.Gray = on and true or false
+    Paint(e)
+end
+
+function Look.InitScene()
+    local textured = 0
+    for _, actor in ipairs(GetAllActors()) do
+        local e = Entry(actor)
+        for _, s in ipairs(e.Slots) do if s.Tex then textured = textured + 1 end end
+    end
+    print(string.format("[Evo] textured material slots: %d", textured))
+    Look.RefreshAll()
+    Evo.AddApplier(Look.RefreshAll)
+end
+
+return Look

@@ -29,7 +29,7 @@ Content/Fonts/           폰트 (D에게 전달)
 | 머티리얼 | `M_<이름>.mat` | `M_Slime.mat` |
 | 애니메이션 | 원본 이름 유지 | `UAL1_Standard_Armature_Roll.anim.bin` |
 
-- `.obj.bin` 등 변환 결과물은 git에 올리지 않는다 (`.gitignore`가 거른다).
+- `.obj.bin` 등 변환 결과물은 git에 올리지 않는다 (`.gitignore`가 거른다). 씬에서도 `.obj` 경로로 지정한다 (`.bin` 경로로 지정하면 다른 PC에서 Cube로 바뀐다).
 - 받아 온 에셋은 `Content/Evo/CREDITS.md`에 한 줄씩 적는다: 파일, 출처 URL, 라이선스. 상업 음원 금지 (13장).
 
 ## 진화 버전 (씬에서 오브젝트 만들기)

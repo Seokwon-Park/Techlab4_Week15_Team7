@@ -16,6 +16,7 @@
 --                                  (씬에 "EvoDirector" 액터 + jrpg_evolution_director.lua를 두면 자동)
 --   Evo.ApplyVersions()            버전 다시 적용 (단계가 바뀌면 자동으로 불린다)
 --   Evo.ScanVersionedObjects()     레벨을 다시 훑는다 (런타임에 액터를 새로 만들었을 때)
+--   Evo.AddApplier(fn)             단계나 보스 예외가 바뀌면 fn()을 부른다 (토글 모듈이 "다시 적용"을 건다)
 --   버전 컴포넌트 이름 규칙(_Shape/_Tex/_Mesh)은 아래 "진화 대응 오브젝트" 절 참고
 --
 -- 기능 이름 (단계 순서): Texture, 3D, Audio, StaticMesh, Animation, Light, Shadow, Particle, Terrain
@@ -48,6 +49,20 @@ for i, f in ipairs(Evo.Features) do FeatureStage[f.Id] = i end
 
 local Listeners = {}             -- OnChanged 콜백 (등록 순서대로 부른다)
 local AlwaysOn = {}              -- 액터 이름 → { [기능 Id] = true }
+local Appliers = {}               -- 단계·예외가 바뀌면 다시 적용할 함수들
+
+local function RunAppliers()
+    for _, fn in ipairs(Appliers) do
+        local ok, err = pcall(fn)
+        if not ok then print("[Evo] applier error: " .. tostring(err)) end
+    end
+end
+
+-- 토글 모듈이 "지금 단계로 다시 적용" 함수를 건다. 단계 변경 + 보스 예외 변경 때 불린다
+function Evo.AddApplier(fn)
+    assert(type(fn) == "function", "Evo.AddApplier needs a function")
+    table.insert(Appliers, fn)
+end
 
 local function StageOf(feature)
     local n = FeatureStage[feature]
@@ -102,6 +117,7 @@ function Evo.SetStage(n)
     SetGameValue(Evo.StageKey, new)
     print(string.format("[Evo] stage %d -> %d", old, new))
     -- 콜백 안에서 등록·해제해도 이번 순회가 깨지지 않게 복사본으로 돈다
+    RunAppliers()                 -- 토글 먼저 적용하고 나서 알린다
     local snapshot = {}
     for i, fn in ipairs(Listeners) do snapshot[i] = fn end
     for _, fn in ipairs(snapshot) do
@@ -141,13 +157,13 @@ function Evo.SetAlwaysOn(actor, ...)
         set[feature] = true
     end
     AlwaysOn[key] = set
-    if Versioned then Evo.ApplyVersions() end   -- 이미 적용된 씬이면 바로 반영
+    RunAppliers()                 -- 이미 적용된 씬이면 바로 반영
 end
 
 function Evo.ClearAlwaysOn(actor)
     local key = ActorKey(actor)
     if key then AlwaysOn[key] = nil end
-    if Versioned then Evo.ApplyVersions() end
+    RunAppliers()
 end
 
 -- ── 진화 대응 오브젝트 (도형 / 텍스처 / 메시 버전 전환) ──────────────────
@@ -227,7 +243,7 @@ end
 function Evo.InitScene()
     Evo.ScanVersionedObjects()
     Evo.ApplyVersions()
-    Evo.OnChanged(function() Evo.ApplyVersions() end)
+    Evo.AddApplier(Evo.ApplyVersions)
 end
 
 return Evo
