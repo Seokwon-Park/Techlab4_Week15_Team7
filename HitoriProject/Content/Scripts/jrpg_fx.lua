@@ -9,21 +9,24 @@
 --   FX.AllowBoss3Sounds(keys) 보스 3 예외 사운드를 미리 허용 (보스 3 씬 BeginPlay에서)
 --
 -- 전투 연출 (판정 이벤트 기반)
---   FX.OnAttackJudge(grade, attacker, target, evoStage)   PERFECT/GOOD: 히트스톱 + 셰이크 + 대상 쪽 카메라 확대
---                                                          파티클 타격 이펙트는 진화 8단계(파티클) 이후에만
---   FX.OnDefenseJudge(kind, defender, attacker, evoStage) DODGE/PARRY 성공: 타임스톱 + 방어자 쪽 확대
+--   FX.VFX                                                 VFX 키별 기본 액터·폴백·스케일·높이 오프셋 표
+--   FX.PlayVfx(key, targetOrPos, opts)                     파티클 해금(Evo.Has("Particle")) 또는 보스 예외 시 재생
+--   FX.OnAttackJudge(grade, attacker, target, evoStage)    PERFECT/GOOD: 히트스톱 + 셰이크 + 대상 쪽 카메라 확대 + VFX
+--   FX.OnDefenseJudge(kind, defender, attacker, evoStage)  DODGE/PARRY 성공: 타임스톱 + 방어자 쪽 확대 + VFX
 --   FX.SetAttackTimingSlowMo(active)                       공격 타이밍 바 동안 화면 슬로모
 --   FX.Tick(dt)                                            매 프레임 호출 (슬로모 유지)
 --
 -- 시간 주의: 히트스톱·슬로모는 엔진 StartHitStop(월드 시간 배율)을 쓴다. 월드 시간으로 도는 액터 Tick의 dt도
 --   함께 느려지므로, 판정 시간에 영향을 주지 않으려면 타이밍 바·QTE 타이머는 실시간 GetDeltaTime()으로 돌려야 한다.
 
-local S    = require("jrpg_session")
-local Util = require("jrpg_util")
-local Evo  = require("jrpg_evolution")
+local S         = require("jrpg_session")
+local Util      = require("jrpg_util")
+local Evo       = require("jrpg_evolution")
+local PartyData = require("jrpg_data_party")
 
 local FX = {}
 local Actors = S.Actors
+local JUDGE_CFG = PartyData.JUDGE_CONFIG or {}
 
 -- ============================================================================
 -- 사운드
@@ -49,9 +52,15 @@ FX.SFX = {
     judge_perfect = { SND.stepR, 0.60, 1.50 },
     judge_good    = { SND.stepR, 0.45, 1.20 },
     judge_miss    = { SND.stepL, 0.40, 0.70 },
-    attack_cue    = { SND.stepR, 0.70, 0.80 },  -- 적 공격 예고음 (사운드 큐)
-    rhythm_beat   = { SND.hit,   0.50, 1.40 },  -- 바바리안 리듬 박자
-    evolve        = { SND.heavy, 0.70, 0.80 },
+    attack_cue      = { SND.stepR, 0.70, 0.80 },  -- 적 공격 예고음 (사운드 큐)
+    rhythm_beat     = { SND.hit,   0.50, 1.40 },  -- 바바리안 리듬 박자
+    evolve          = { SND.heavy, 0.70, 0.80 },
+    input_locked    = { SND.stepL, 0.45, 0.62 },  -- 오입력 잠금 경고음
+    input_blocked2d = { SND.stepL, 0.42, 0.55 },  -- 2D 단계 W/S 차단 경고음
+    buff_apply      = { SND.stepR, 0.55, 1.45 },  -- 버프 적용음
+    buff_expire     = { SND.stepR, 0.35, 0.85 },  -- 버프 만료음
+    heal            = { SND.stepR, 0.55, 1.65 },  -- 회복음
+    hidden_path     = { SND.stepR, 0.60, 1.55 },  -- 숨겨진 길 발견음
 }
 
 -- key -> 씬에 배치한 BGM 액터 이름 (AudioComponent 1개 부착, 자동 재생 꺼 둠)
@@ -222,57 +231,154 @@ local function PunchZoom(focus, amount, inT, holdT, outT)
 end
 
 -- ============================================================================
--- 판정 이벤트
+-- VFX 트리거 표 및 재생 헬퍼 (Evo.Has("Particle") + 보스 예외 허용)
 -- ============================================================================
-local function StageOr(evoStage)
-    return evoStage or Evo.GetStage()
+-- B(EVO-04)가 속성/회복/버프 전용 액터를 씬에 배치하면 actor 이름으로 자동 연결되고,
+-- 아직 없는 씬에서는 fallback 액터를 안전하게 사용한다. 둘 다 없으면 오류 없이 무시한다.
+FX.VFX = {
+    perfect  = { actor = "BattleVFX_Enemy",    fallback = "BattleVFX_Enemy", scale = 1.6, zOffset = 1.2 },
+    good     = { actor = "BattleVFX_Enemy",    fallback = "BattleVFX_Enemy", scale = 1.0, zOffset = 1.2 },
+    parry    = { actor = "BattleVFX_Hero",     fallback = "BattleVFX_Hero",  scale = 1.3, zOffset = 1.2 },
+    dodge    = { actor = "BattleVFX_Hero",     fallback = "BattleVFX_Hero",  scale = 0.9, zOffset = 1.0 },
+    hit      = { actor = "BattleVFX_Hero",     fallback = "BattleVFX_Enemy", scale = 1.1, zOffset = 1.2 },
+    fire     = { actor = "BattleVFX_Fire",     fallback = "BattleVFX_Enemy", scale = 1.4, zOffset = 1.2 },
+    electric = { actor = "BattleVFX_Electric", fallback = "BattleVFX_Enemy", scale = 1.4, zOffset = 1.2 },
+    heal     = { actor = "BattleVFX_Heal",     fallback = "BattleVFX_Hero",  scale = 1.3, zOffset = 1.0 },
+    buff     = { actor = "BattleVFX_Buff",     fallback = "BattleVFX_Hero",  scale = 1.2, zOffset = 1.1 },
+    evolve   = { actor = "FieldVFX",           fallback = "BattleVFX_Hero",  scale = 1.8, zOffset = 1.5 },
+}
+
+local function IsValidActor(a)
+    if not a or type(a) == "string" or type(a) == "number" or type(a) == "boolean" then
+        return false
+    end
+    local ok, valid = pcall(function() return a:IsValid() end)
+    return ok and valid == true
+end
+
+local function LookupActor(nameOrActor)
+    if not nameOrActor then return nil end
+    if type(nameOrActor) == "string" then
+        local cached = Actors[nameOrActor]
+        if IsValidActor(cached) then return cached end
+        local ok, found = pcall(GetActorByName, nameOrActor)
+        if ok and IsValidActor(found) then
+            Actors[nameOrActor] = found
+            return found
+        end
+        return nil
+    end
+    return IsValidActor(nameOrActor) and nameOrActor or nil
+end
+
+local function ResolveVfxActor(entry, opts)
+    if opts and opts.actor then
+        local explicit = LookupActor(opts.actor)
+        if explicit then return explicit end
+    end
+    local primary = LookupActor(entry.actor)
+    if primary then return primary end
+    if entry.fallback and entry.fallback ~= entry.actor then
+        return LookupActor(entry.fallback)
+    end
+    return nil
+end
+
+local function HasParticleFor(actor)
+    if not IsValidActor(actor) then return false end
+    local ok, has = pcall(Evo.HasFor, actor, "Particle")
+    return ok and has == true
+end
+
+local function CanPlayParticle(vfxActor, targetActor, opts)
+    if opts and (opts.force == true or opts.bossException == true) then
+        return true
+    end
+    local ok, hasGlobal = pcall(Evo.Has, "Particle")
+    if ok and hasGlobal then return true end
+    if HasParticleFor(vfxActor) then return true end
+    if HasParticleFor(targetActor) then return true end
+    if opts and HasParticleFor(opts.sourceActor) then return true end
+    return false
+end
+
+-- key: FX.VFX 키, targetOrPos: 액터 | FVector | nil, opts: { actor, scale, zOffset, sourceActor, bossException, force }
+function FX.PlayVfx(key, targetOrPos, opts)
+    local entry = FX.VFX[string.lower(tostring(key or ""))]
+    if not entry then
+        print("[FX] 알 수 없는 VFX 키: " .. tostring(key))
+        return false
+    end
+    local vfxActor = ResolveVfxActor(entry, opts)
+    if not vfxActor then return false end
+
+    local targetActor = IsValidActor(targetOrPos) and targetOrPos or nil
+    if not CanPlayParticle(vfxActor, targetActor, opts) then
+        return false
+    end
+
+    local loc = nil
+    if targetActor then
+        loc = ActorFocus(targetActor, (opts and opts.zOffset) or entry.zOffset or 1.2)
+    elseif targetOrPos ~= nil then
+        loc = targetOrPos
+    end
+    local scale = (opts and opts.scale) or entry.scale or 1.2
+    Util.SafePlayVFX(vfxActor, loc, scale)
+    return true
+end
+
+-- ============================================================================
+-- 판정 이벤트 (히트스톱 길이는 PartyData.JUDGE_CONFIG와 동기화)
+-- ============================================================================
+local function HitStopSec(msKey, fallbackSec)
+    local ms = JUDGE_CFG[msKey]
+    if type(ms) == "number" and ms > 0 then return ms / 1000.0 end
+    return fallbackSec
 end
 
 -- grade: "PERFECT" | "GOOD" | "MISS", attacker/target: 액터 (없으면 카메라 확대 생략)
 function FX.OnAttackJudge(grade, attacker, target, evoStage)
     local g = string.upper(grade or "")
-    local stage = StageOr(evoStage)
+    local forceVfx = (evoStage ~= nil and evoStage >= 8) or false
     if g == "PERFECT" then
-        HitStop(0.12, 0.05)
+        HitStop(HitStopSec("perfectHitstopMs", 0.12), 0.05)
         StartCameraShake(0.45)
         PunchZoom(ActorFocus(target), 0.22, 0.06, 0.12, 0.25)
         FX.PlaySfx("hit_heavy")
         FX.PlaySfx("judge_perfect")
+        FX.PlayVfx("perfect", target, { sourceActor = attacker, force = forceVfx })
     elseif g == "GOOD" then
-        HitStop(0.06, 0.15)
+        HitStop(HitStopSec("goodHitstopMs", 0.06), 0.15)
         StartCameraShake(0.25)
         PunchZoom(ActorFocus(target), 0.10, 0.05, 0.06, 0.18)
         FX.PlaySfx("hit")
         FX.PlaySfx("judge_good")
+        FX.PlayVfx("good", target, { sourceActor = attacker, force = forceVfx })
     else
         FX.PlaySfx("judge_miss")
-        return
-    end
-    if stage >= 8 and target and target:IsValid() then
-        Util.SafePlayVFX(Actors.BattleVFX_Enemy, ActorFocus(target, 1.2), (g == "PERFECT") and 1.6 or 1.0)
     end
 end
 
 -- kind: "DODGE" | "PARRY" (성공 시에만 호출)
 function FX.OnDefenseJudge(kind, defender, attacker, evoStage)
     local k = string.upper(kind or "")
-    local stage = StageOr(evoStage)
+    local forceVfx = (evoStage ~= nil and evoStage >= 8) or false
     local df, af = ActorFocus(defender), ActorFocus(attacker)
     if k == "PARRY" then
-        HitStop(0.22, 0.02)
+        HitStop(HitStopSec("parryTimestopMs", 0.22), 0.02)
         StartCameraShake(0.35)
         -- 방어자와 공격자 사이를 바라보며 확대
         local focus = df
         if df and af then focus = FVector((df.x + af.x) * 0.5, (df.y + af.y) * 0.5, (df.z + af.z) * 0.5) end
         PunchZoom(focus, 0.25, 0.05, 0.20, 0.30)
         FX.PlaySfx("parry")
-        if stage >= 8 and df then
-            Util.SafePlayVFX(Actors.BattleVFX_Hero, df, 1.3)
-        end
+        FX.PlayVfx("parry", defender, { sourceActor = attacker, force = forceVfx })
     elseif k == "DODGE" then
-        HitStop(0.14, 0.05)
+        HitStop(HitStopSec("dodgeTimestopMs", 0.14), 0.05)
         PunchZoom(df, 0.15, 0.05, 0.12, 0.25)
         FX.PlaySfx("dodge")
+        FX.PlayVfx("dodge", defender, { sourceActor = attacker, force = forceVfx })
     end
 end
 

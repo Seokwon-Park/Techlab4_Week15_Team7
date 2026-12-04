@@ -34,6 +34,14 @@
 - `UI.W`: 생성된 위젯 테이블 (`Boot`, `Title`, `Dialogue`, `FieldHUD`, `Battle`, `Help`, `Credits`, `Result`, `GameOver`, `Pause`, `Notice`)
 - `UI.CreateWidgets()` / `UI.DestroyWidgets()` / `UI.ShowOnlyScreen(widget, zOrder)`
 - `UI.SetChildText` / `UI.SetChildVisible` / `UI.SetChildSlider` / `UI.BindButton`
+- Evolution reveal HUD control (Role B): `UI.SetHudHidden(hidden)` / `UI.IsHudHidden()` — hides/restores `ActiveScreenWidget` while keeping `JRPG_Notice` visible for evolution banners.
+- Dynamic field HUD helpers (Role C):
+  - `UI.SetCheckpointStatus(textOrOpts)` — updates `CheckpointText` dynamically (`string`, `{ saved, name, stage, text }`, or `nil` to revert to automatic status).
+  - `UI.ShowFieldPrompt(kind, labelOrOpts)` / `UI.HideFieldPrompt()` — updates `InteractLabel` and `BtnInteract` (`kind`: `"interact" | "warp" | "vending" | "npc" | "chest" | "save"`).
+  - `UI.ShowHiddenPathToast(titleOrMsg, detail, duration)` — displays a hidden-path discovery toast on `ToastPanel`.
+- Battle feedback helpers (Role A):
+  - `UI.ShowDodgePromptFeedback(msg, isWarning)` — displays `Battle.InputLocked` / `Battle.InputBlocked2D` feedback on `DodgePromptText`.
+  - `UI.RefreshBattleBuffs(buffs)` — renders `Battle.BuffChanged` payload (`{ { id, turns, slotIdx? }, ... }`) into `BattleBuffText`.
 
 ### 1.5 `jrpg_present.lua` (소유: D)
 - 연출과 효과음의 창구다. 함수 목록은 파일 맨 위 주석에 있다
@@ -46,15 +54,23 @@
 | 타이밍 바가 열림 | `Present.OnAttackTimingStart` |
 | `Battle.AttackJudge` | `Present.OnAttackTimingEnd`와 판정 팝업. MISS면 `Present.OnAttackJudge` |
 | 공격이 실제로 맞음 (PERFECT, GOOD) | `Present.OnAttackJudge` |
-| 적 타격 예고 | `Present.OnEnemyAttackWarning`. 앞 타격의 시각이 지난 뒤에 다음 타격으로 바꾼다 |
+| 적 타격 예고 | `Present.OnEnemyAttackWarning`. 앞 타격의 시각이 지난 뒤에 다음 타격으로 바꾼다 (`opts.element`가 `"fire"`/`"electric"`이면 속성 VFX 트리거) |
 | `Battle.DefenseJudge` | `Present.OnDefenseJudge` |
-| `Battle.DamageApplied` | `Present.OnDamage` (피해 숫자는 여기서만 띄운다) |
+| `Battle.InputLocked` | `Present.OnInputLocked(payload)` (또는 `Battle.Subscribe(Present.OnBattleEvent)`) |
+| `Battle.InputBlocked2D` | `Present.OnInputBlocked2D(payload)` (또는 `Battle.Subscribe(Present.OnBattleEvent)`) |
+| `Battle.BuffChanged` | `Present.OnBuffChanged(payload, opts)` (또는 `Battle.Subscribe(Present.OnBattleEvent)`) |
+| `Battle.DamageApplied` | `Present.OnDamage` (피해 숫자는 여기서만 띄운다; `isHeal=true`면 회복음·VFX 포함) |
 | 광폭 연타의 박자 | `Present.OnRhythmBeat`, `Present.OnRhythmEnd` |
 | 정밀사격, 주문 캐스팅 | `UI.RefreshArcherCharge`, `UI.RefreshMageSequence` |
 | 전투 화면을 떠남 | `Present.OnBattleEnd` |
 
 - `Present.OnFieldEnter`, `Present.OnEnding`, `Present.Tick`은 `jrpg_main`이 부른다. `Present.OnHeroJoined`는 아직 부르는 곳이 없다
-- `jrpg_fx.lua`의 히트스톱 길이를 바꾸면 `JUDGE_CONFIG`의 `dodgeTimestopMs`, `parryTimestopMs`, `perfectHitstopMs`, `goodHitstopMs`도 같이 바꾼다. 다르면 화면과 판정 시각이 어긋난다
+- Evolution reveal pacing hooks (Role B `EVO-03`):
+  - `Present.BeginEvolutionReveal(stageNum, opts)` — `opts`: `{ hideHud = true, deferNotice = true, deferStory = true, playVfx = false, vfxTarget = actorOrPos }`. Hides active HUD and pauses story queue / defers `Evo.OnChanged` notice & story during cinematics.
+  - `Present.EndEvolutionReveal(opts)` — `opts`: `{ restoreHud = true, flushNotice = false, flushStory = true, noticeDuration = 4.0 }`. Restores HUD and flushes deferred notice/story hooks.
+  - `Present.IsEvolutionRevealActive()` — returns whether a reveal cinematic is active.
+- Field discovery hook (Role C): `Present.OnHiddenPathFound(titleOrMsg, detail, opts)` — shows hidden-path toast, plays `hidden_path` SFX, and optionally triggers `evolve` VFX.
+- `jrpg_fx.lua`의 히트스톱 길이는 `jrpg_data_party.lua`의 `JUDGE_CONFIG` (`perfectHitstopMs`, `goodHitstopMs`, `parryTimestopMs`, `dodgeTimestopMs`)에서 직접 읽어 동기화한다.
 
 ### 1.6 `jrpg_evolution.lua` (소유: B)
 - `Evo.GetStage()` → 현재 진화 단계 (`0..9`), `Evo.SetStage(n)`, `Evo.Advance()`, `Evo.OnChanged(fn)`
@@ -68,6 +84,14 @@
   - `"audio"`: 소리는 액터를 구분하지 않는다. 씬에서 `FX.AllowBoss3Sounds(keys)`로 보스 소리를 허용한다
   - `"terrain"`: 보스 주변 지형 액터에 씬에서 직접 `Evo.SetAlwaysOn(이름, "Terrain")`을 건다
   - 필드에 서 있는 보스 액터는 전투가 건드리지 않는다. 씬에서 직접 건다
+
+### 1.7 `jrpg_fx.lua` (소유: D)
+- `FX.VFX` unified trigger table:
+  - Keys: `perfect`, `good`, `parry`, `dodge`, `hit`, `fire`, `electric`, `heal`, `buff`, `evolve`.
+  - Each entry defines `{ actor, fallback, scale, zOffset }`. If a specialized actor (`BattleVFX_Fire`, `BattleVFX_Electric`, `BattleVFX_Heal`, `BattleVFX_Buff`) is not yet in the scene, `FX.PlayVfx` falls back safely (`BattleVFX_Enemy` / `BattleVFX_Hero`) or no-ops without errors.
+- `FX.PlayVfx(key, targetOrPos, opts)` — plays the mapped VFX when `Evo.Has("Particle")` is true, or `Evo.HasFor(vfxActor | target | opts.sourceActor, "Particle")` is true (Stage 8 Boss `bossException = "particle"`), or `opts.bossException` / `opts.force` is set.
+- `FX.SFX` event feedback keys: `input_locked`, `input_blocked2d`, `buff_apply`, `buff_expire`, `heal`, `hidden_path` (in addition to existing combat/UI keys).
+- Hitstop/timestop durations (`perfectHitstopMs`, `goodHitstopMs`, `parryTimestopMs`, `dodgeTimestopMs`) are read directly from `jrpg_data_party.lua` (`JUDGE_CONFIG`).
 
 ---
 
