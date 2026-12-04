@@ -3,10 +3,12 @@
 -- 사운드
 --   무음 처리는 B의 엔진 오디오 게이트(jrpg_evo_audio.lua)가 맡는다. 진화 3단계(오디오) 전에는
 --   이 월드의 모든 소리 볼륨이 0이 되므로, 여기서는 진화 단계를 따로 검사하지 않고 그냥 재생한다.
---   FX.PlaySfx(key, opts)     효과음 (SFX 표의 키). opts.isBoss3Exception = true면 무음 단계에서도 들리게 허용
---   FX.PlayBgm(key)           BGM 전환. 씬에 AudioComponent가 붙은 액터(BGM 표의 이름)가 있어야 한다
+--   FX.PlaySfx(key, opts)       효과음 (SFX 표의 키). opts.isBoss3Exception = true는 boss3Only 전용 키에만 허용
+--   FX.PlayBgm(key)             BGM 전환. 씬에 AudioComponent가 붙은 액터(BGM 표의 이름)가 있어야 한다
 --   FX.StopBgm()
---   FX.AllowBoss3Sounds(keys) 보스 3 예외 사운드를 미리 허용 (보스 3 씬 BeginPlay에서)
+--   FX.AllowBoss3Sounds(keys)   보스 3 전용 예외 사운드를 미리 허용 (보스 3 씬 BeginPlay에서)
+--   FX.AllowDefaultBoss3Sounds() 기본 보스 3 전용 키 일괄 허용 (boss3_telegraph, boss3_hit, boss3_roar)
+--   FX.ClearBoss3Sounds()       보스 3 예외 사운드 허용 해제 (씬 이탈/전투 종료 시)
 --
 -- 전투 연출 (판정 이벤트 기반)
 --   FX.VFX                                                 VFX 키별 기본 액터·폴백·스케일·높이 오프셋 표
@@ -31,37 +33,49 @@ local JUDGE_CFG = PartyData.JUDGE_CONFIG or {}
 -- ============================================================================
 -- 사운드
 -- ============================================================================
--- 임시 음원 (무료 라이선스 음원으로 교체 예정. 경로만 바꾸면 된다)
-local SND = {
-    hit   = "Content/Sounds/Hit.wav",
-    heavy = "Content/Sounds/AE86_BackfirePop.wav",
-    stepL = "Content/Sounds/Footstep_StoneL.flac",
-    stepR = "Content/Sounds/Footstep_StoneR.flac",
-}
+-- 오리지널 합성 SFX 전용 경로 (Docs/design/Audio.md 3.1절 기준, 키별 1:1 분리)
+local SFX_DIR = "Content/Sounds/SFX/"
 
 -- key -> { 경로, 볼륨, 피치 }
 FX.SFX = {
-    ui_click      = { SND.stepL, 0.35, 1.35 },
-    ui_focus      = { SND.stepL, 0.25, 1.60 },
-    ui_back       = { SND.stepR, 0.35, 0.90 },
-    turn_change   = { SND.stepR, 0.40, 1.20 },
-    hit           = { SND.hit,   0.70, 1.00 },
-    hit_heavy     = { SND.heavy, 0.80, 1.10 },
-    dodge         = { SND.stepL, 0.50, 1.80 },
-    parry         = { SND.heavy, 0.75, 1.50 },
-    judge_perfect = { SND.stepR, 0.60, 1.50 },
-    judge_good    = { SND.stepR, 0.45, 1.20 },
-    judge_miss    = { SND.stepL, 0.40, 0.70 },
-    attack_cue      = { SND.stepR, 0.70, 0.80 },  -- 적 공격 예고음 (사운드 큐)
-    rhythm_beat     = { SND.hit,   0.50, 1.40 },  -- 바바리안 리듬 박자
-    evolve          = { SND.heavy, 0.70, 0.80 },
-    input_locked    = { SND.stepL, 0.45, 0.62 },  -- 오입력 잠금 경고음
-    input_blocked2d = { SND.stepL, 0.42, 0.55 },  -- 2D 단계 W/S 차단 경고음
-    buff_apply      = { SND.stepR, 0.55, 1.45 },  -- 버프 적용음
-    buff_expire     = { SND.stepR, 0.35, 0.85 },  -- 버프 만료음
-    heal            = { SND.stepR, 0.55, 1.65 },  -- 회복음
-    hidden_path     = { SND.stepR, 0.60, 1.55 },  -- 숨겨진 길 발견음
+    ui_click        = { SFX_DIR .. "SFX_UI_Click.wav",       0.40, 1.00 },
+    ui_focus        = { SFX_DIR .. "SFX_UI_Focus.wav",       0.30, 1.00 },
+    ui_back         = { SFX_DIR .. "SFX_UI_Back.wav",        0.40, 1.00 },
+    turn_change     = { SFX_DIR .. "SFX_TurnChange.wav",     0.45, 1.00 },
+    hit             = { SFX_DIR .. "SFX_Hit.wav",            0.70, 1.00 },
+    hit_heavy       = { SFX_DIR .. "SFX_HitHeavy.wav",       0.80, 1.00 },
+    dodge           = { SFX_DIR .. "SFX_Dodge.wav",          0.55, 1.00 },
+    parry           = { SFX_DIR .. "SFX_Parry.wav",          0.75, 1.00 },
+    judge_perfect   = { SFX_DIR .. "SFX_JudgePerfect.wav",   0.60, 1.00 },
+    judge_good      = { SFX_DIR .. "SFX_JudgeGood.wav",      0.50, 1.00 },
+    judge_miss      = { SFX_DIR .. "SFX_JudgeMiss.wav",      0.45, 1.00 },
+    attack_cue      = { SFX_DIR .. "SFX_AttackCue.wav",      0.70, 1.00 },  -- 적 공격 예고음 (사운드 큐)
+    rhythm_beat     = { SFX_DIR .. "SFX_RhythmBeat.wav",     0.55, 1.00 },  -- 바바리안 리듬 박자
+    evolve          = { SFX_DIR .. "SFX_Evolve.wav",         0.75, 1.00 },
+    input_locked    = { SFX_DIR .. "SFX_InputLocked.wav",    0.50, 1.00 },  -- 오입력 잠금 경고음
+    input_blocked2d = { SFX_DIR .. "SFX_InputBlocked2D.wav", 0.45, 1.00 },  -- 2D 단계 W/S 차단 경고음
+    buff_apply      = { SFX_DIR .. "SFX_BuffApply.wav",      0.55, 1.00 },  -- 버프 적용음
+    buff_expire     = { SFX_DIR .. "SFX_BuffExpire.wav",     0.40, 1.00 },  -- 버프 만료음
+    heal            = { SFX_DIR .. "SFX_Heal.wav",           0.60, 1.00 },  -- 회복음
+    hidden_path     = { SFX_DIR .. "SFX_HiddenPath.wav",     0.65, 1.00 },  -- 숨겨진 길 발견음
+    battle_shatter  = { SFX_DIR .. "SFX_BattleShatter.wav",  0.78, 1.00 },  -- 전투 진입 화면 유리 깨짐 (0.35s 균열 -> 파쇄)
+
+    -- 보스 3(공명의 수호자) 전용 예외 사운드: 일반 SFX와 파일 경로를 완전 분리하여
+    -- 스테이지 1~3 무음 구간에서 SetSoundAllowed 경로 누수를 원천 차단한다 (Docs/design/Audio.md).
+    boss3_telegraph = { "Content/Sounds/Boss3/SFX_Boss3_Telegraph.wav", 0.85, 1.00, boss3Only = true },
+    boss3_hit       = { "Content/Sounds/Boss3/SFX_Boss3_Hit.wav",       0.80, 1.00, boss3Only = true },
+    boss3_roar      = { "Content/Sounds/Boss3/SFX_Boss3_Roar.wav",      0.85, 1.00, boss3Only = true },
 }
+
+FX.BOSS3_KEYS = { "boss3_telegraph", "boss3_hit", "boss3_roar" }
+
+-- 일반 SFX 경로 집합: 보스 3 예외 허용 시 공용 경로가 실수로 열리지 않도록 차단한다.
+local SharedSoundPaths = {}
+for _, entry in pairs(FX.SFX) do
+    if not entry.boss3Only and entry[1] then
+        SharedSoundPaths[entry[1]] = true
+    end
+end
 
 -- key -> 씬에 배치한 BGM 액터 이름 (AudioComponent 1개 부착, 자동 재생 꺼 둠)
 FX.BGM = {
@@ -75,32 +89,60 @@ local CurrentBgmActor = nil
 local AllowedPaths = {}
 local WarnedBgm = {}
 
-local function AllowPath(path)
-    if AllowedPaths[path] then return end
+local function AllowBoss3Entry(key, entry)
+    if not entry then return false end
+    local path = entry[1]
+    if not entry.boss3Only or SharedSoundPaths[path] then
+        print("[FX] 보스 3 예외 거부(공용 경로 누수 방지): " .. tostring(key) .. " -> " .. tostring(path))
+        return false
+    end
+    if AllowedPaths[path] then return true end
     local ok, err = pcall(SetSoundAllowed, path, true)
-    if ok then AllowedPaths[path] = true
-    else print("[FX] 보스 예외 사운드 허용 실패: " .. tostring(path) .. " / " .. tostring(err)) end
+    if ok then
+        AllowedPaths[path] = true
+        return true
+    end
+    print("[FX] 보스 예외 사운드 허용 실패: " .. tostring(path) .. " / " .. tostring(err))
+    return false
 end
 
--- 보스 3 예외는 소리 경로 단위로 허용된다. 다른 곳과 같이 쓰는 음원을 허용하면 그 소리도 전부 들리므로
--- 보스 3 전용 음원 키에만 쓸 것.
+-- 보스 3 예외는 소리 경로 단위로 허용된다. boss3Only = true 전용 키만 SetSoundAllowed를 호출한다.
 function FX.PlaySfx(key, opts)
     local e = FX.SFX[key]
     if not e then
         print("[FX] 알 수 없는 효과음 키: " .. tostring(key))
         return
     end
-    if opts and opts.isBoss3Exception then AllowPath(e[1]) end
+    if (opts and opts.isBoss3Exception) or e.boss3Only then
+        if opts and opts.isBoss3Exception then
+            AllowBoss3Entry(key, e)
+        end
+    end
     local vol = e[2] * ((opts and opts.volume) or 1.0)
     local pitch = (opts and opts.pitch) or e[3]
     Util.SafePlaySound(e[1], vol, pitch)
 end
 
 function FX.AllowBoss3Sounds(keys)
+    local allowed = 0
     for _, key in ipairs(keys or {}) do
         local e = FX.SFX[key]
-        if e then AllowPath(e[1]) end
+        if e and AllowBoss3Entry(key, e) then
+            allowed = allowed + 1
+        end
     end
+    return allowed
+end
+
+function FX.AllowDefaultBoss3Sounds()
+    return FX.AllowBoss3Sounds(FX.BOSS3_KEYS)
+end
+
+function FX.ClearBoss3Sounds()
+    for path in pairs(AllowedPaths) do
+        pcall(SetSoundAllowed, path, false)
+    end
+    AllowedPaths = {}
 end
 
 local function FindBgmActor(key)
