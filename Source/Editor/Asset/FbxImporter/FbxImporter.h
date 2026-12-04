@@ -13,6 +13,9 @@ struct FFbxAnimationImportOptions
 {
 	bool bResample = true; // false면 기본 30Hz 사용
 	int32 ResampleRate = 0; // bResample이 true일 때 0은 자동 계산, 양수는 지정값
+	// 루트 본(부모 없는 본)의 수평(X·Y) 이동에서 처음→끝 직선 이동을 뺀다 (믹사모 "In Place"와 같은 결과).
+	// 높이(Z)·회전·좌우 흔들림은 그대로 남는다. 루트 모션이 든 클립을 캐릭터 액터 자리에서 재생할 때 쓴다
+	bool bInPlace = false;
 };
 
 struct FFbxImportResult
@@ -49,7 +52,8 @@ public:
 	// 비소유 참조. 다음 Open/Close 또는 이 객체의 소멸 전까지만 유효하다.
 	FbxScene* GetScene() const { return Scene; }
 	// 열린 Scene의 축/단위를 맞추고 Node별 자료를 생성한다. 실패하면 Node 결과는 비운다.
-	bool ReadMeshData(TArray<FString>& OutWarnings, FString& OutError);
+	// bAllowNoMesh: 애니메이션만 든 FBX(믹사모 Without Skin)처럼 Mesh가 없어도 축/단위 변환까지만 하고 성공한다.
+	bool ReadMeshData(TArray<FString>& OutWarnings, FString& OutError, bool bAllowNoMesh = false);
 	// 참조는 다음 ReadMeshData/Open/Close/소멸 전까지만 유효하다.
 	const TArray<FFbxMeshNodeData>& GetMeshNodes() const { return MeshNodes; }
 	// Import Static용: Skin 유무와 관계없이 모든 Node를 하나로 합친다.
@@ -72,7 +76,7 @@ public:
 	// Content/FBX에 저장한 뒤 미로드 Asset을 등록한다. 이미 로드된 객체는 유지한다.
 	// SkeletonPath를 주면 그 스켈레톤에 본을 합쳐 공유한다. 비어 있으면 이전 임포트의 연결을 잇고, 처음이면 메시 옆에 새로 만든다.
 	static bool ImportToAssets(const FString& Path, EFbxImportMode Mode, FFbxImportResult& OutResult, FString& OutError,
-		const FString& SkeletonPath = {});
+		const FString& SkeletonPath = {}, const FFbxAnimationImportOptions& AnimationOptions = {});
 
 private:
 	int32 GetMaxSampleRate() const;

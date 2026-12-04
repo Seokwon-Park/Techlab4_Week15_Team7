@@ -20,6 +20,19 @@ local markers = {}
 local exitOpen = false
 local skipHeld = false
 
+local function SetTopDownEnemyTextures()
+    local Enemy = require("jrpg_evo_enemy")
+    local textures = {
+        mob = "Content/Terrain/Layers/Rock_Albedo.png",
+        boss_tex = "Content/Effects/Textures/T_Akina_StoneWall_BaseColor.png",
+    }
+    for kind, texture in pairs(textures) do
+        for _, parts in pairs(Enemy.Layouts[kind]) do
+            for _, part in ipairs(parts) do part.BaseTex = texture end
+        end
+    end
+end
+
 local function SetExitOpen(open)
     door.Visible = not open
     barrier.CollisionMode = open and "None" or "QueryAndPhysics"
@@ -46,6 +59,7 @@ function BeginPlay()
     local gate = GetActorByName("Stage01_ExitWall")
     portal = GetActorByName("Stage02_Portal")
     if GetActorByName("Stage01_DoorWest") then
+        SetTopDownEnemyTextures()
         doorReveal = require("Test.stage01_door_reveal")
         doorReveal.Init(gate, portal)
         originalEnterField = Battle.Flow.EnterField

@@ -23,6 +23,7 @@ local function Present()
 end
 local W, Actors, Run = M.W, S.Actors, S.Run
 local SOUNDS = Util.SOUNDS
+local TEX_DIR = "Content/UI/JRPG/Textures/"
 
 -- 마우스 판정 영역 (화면 비율). JRPG_Title.widget / JRPG_FieldHUD.widget 좌표와 동기화 유지.
 -- 기존 jrpg_main.lua의 idx 1~4(NewGame / Help / Credits / Quit) 매핑 호환 유지.
@@ -1147,6 +1148,54 @@ function M.RefreshMageSequence(keys, currentIdx, remainSec, totalSec)
     SetChildText(W.Battle, "QteTimerText", string.format("남은 시간 : %.1fs", remain))
 end
 
+-- 클레르 옵스큐르 스타일 마름모 시계방향 타이밍 링 (UI-10: 실시간 좌표 보간)
+-- progress: 0.0(위 0,-90) -> 0.25(오른쪽 +90,0) -> 0.50(아래 0,+90) -> 0.75(왼쪽 -90,0) -> 0.875(중앙 PERFECT -45,-45) -> 1.0(위)
+local DIAMOND_RADIUS = 90.0
+local DIAMOND_VERTS = {
+    { 0.0,             -DIAMOND_RADIUS }, -- Top (0.00)
+    { DIAMOND_RADIUS,  0.0             }, -- Right (0.25)
+    { 0.0,             DIAMOND_RADIUS  }, -- Bottom (0.50)
+    { -DIAMOND_RADIUS, 0.0             }, -- Left (0.75)
+}
+
+function M.RefreshDiamondTiming(visible, progress, keyLabel, subText)
+    SetChildVisible(W.Battle, "DiamondTimingPanel", visible and true or false)
+    if not visible then return end
+
+    local p = math.max(0.0, math.min(0.9999, progress or 0.0))
+    local seg = math.min(3, math.floor(p * 4.0))
+    local lt = (p * 4.0) - seg
+    local v0 = DIAMOND_VERTS[seg + 1]
+    local v1 = DIAMOND_VERTS[((seg + 1) % 4) + 1]
+    local cx = v0[1] + (v1[1] - v0[1]) * lt
+    local cy = v0[2] + (v1[2] - v0[2]) * lt
+
+    if W.Battle and W.Battle:IsValid() then
+        local cursor = W.Battle:Find("DiamondCursorImg")
+        if cursor then
+            pcall(function() cursor:SetPosition(cx, cy) end)
+            if p >= 0.835 and p <= 0.915 then
+                pcall(function() cursor:SetColor(1.0, 0.95, 0.55, 1.0) end) -- 황금 PERFECT 코어
+            elseif p >= 0.76 and p <= 0.99 then
+                pcall(function() cursor:SetColor(1.0, 0.48, 0.48, 1.0) end) -- 빨간 GOOD 구간
+            else
+                pcall(function() cursor:SetColor(0.50, 0.90, 1.0, 1.0) end)  -- 시계방향 접근 중
+            end
+        end
+    end
+
+    if keyLabel ~= nil then
+        SetChildText(W.Battle, "DiamondKeyText", tostring(keyLabel))
+    end
+    if subText ~= nil then
+        SetChildText(W.Battle, "DiamondSubText", tostring(subText))
+    end
+end
+
+function M.HideDiamondTiming()
+    SetChildVisible(W.Battle, "DiamondTimingPanel", false)
+end
+
 -- 전투 시작 시 1회: 오버레이 상태 초기화 (보스 모드, 턴 순서 RefreshBattle 소유로 복귀)
 function M.ResetBattleOverlays()
     M.SetEnemyMode(true)
@@ -1158,6 +1207,7 @@ function M.ResetBattleOverlays()
         SetChildColor(W.Battle, "TurnQueueActive" .. q, a[1], a[2], a[3], a[4])
     end
     M.HideDodgeGrid()
+    M.HideDiamondTiming()
     JudgeTimer = 0.0
     SetChildShown(W.Battle, "JudgePopupText", false)
     for _, side in ipairs({ "Ally", "Enemy" }) do
@@ -1234,7 +1284,6 @@ end
 local FONT_PIXEL = "Content/Fonts/Galmuri11.json"
 local FONT_HD    = "Engine/Fonts/Pretendard.json"
 local FONT_TITLE = "Engine/Fonts/CookieRun.json"
-local TEX_DIR    = "Content/UI/JRPG/Textures/"
 
 -- Tier 2에서 FONT_TITLE로 되돌릴 텍스트 (위젯 파일 원본 기준)
 local TITLE_FONT_TEXTS = {

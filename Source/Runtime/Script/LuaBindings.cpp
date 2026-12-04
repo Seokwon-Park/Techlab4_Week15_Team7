@@ -149,6 +149,16 @@ namespace LuaBindingsDetail
 			"Opacity", sol::property(
 				[](const FLuaWidgetRef& R) { return DerefWidget<UWidget>(R).RenderOpacity; },
 				[](const FLuaWidgetRef& R, float V) { DerefWidget<UWidget>(R).RenderOpacity = std::clamp(V, 0.0f, 1.0f); }),
+			"SetPosition", [](const FLuaWidgetRef& R, float X, float Y)
+			{
+				UWidget& W = DerefWidget<UWidget>(R);
+				W.Offsets.X = X;
+				W.Offsets.Y = Y;
+			},
+			"SetOffsets", [](const FLuaWidgetRef& R, float X, float Y, float Z, float WVal)
+			{
+				DerefWidget<UWidget>(R).Offsets = FVector4(X, Y, Z, WVal);
+			},
 			"Find", [](const FLuaWidgetRef& R, const std::string& Name) -> sol::optional<FLuaWidgetRef>
 			{
 				UWidget* Found = DerefWidget<UUserWidget>(R).FindWidget(Name);

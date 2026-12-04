@@ -1,3 +1,4 @@
+local BattleVFX = require("jrpg_evo_battlevfx")
 local Evo = require("jrpg_evolution")
 local Field = require("jrpg_field")
 local Present = require("jrpg_present")
@@ -39,6 +40,16 @@ local function ShowRevealedDoor()
     wall.Visible = false
     westPanel.Visible = true
     eastPanel.Visible = true
+end
+
+local function ApplyTextureUnlock()
+    local stage = math.max(1, Evo.GetStage())
+    local evolutionTargets = BattleVFX.EvolutionTargets
+    -- The stage-change callbacks run inside SetStage. Suppress the pillars for this reveal only.
+    BattleVFX.EvolutionTargets = {}
+    local ok, err = pcall(Evo.SetStage, stage)
+    BattleVFX.EvolutionTargets = evolutionTargets
+    if not ok then error(err, 0) end
 end
 
 function M.RestoreCheckpoint()
@@ -111,7 +122,7 @@ function M.OnBossReturn()
                 wait_frame()
                 -- Play the shared unlock story after the pan, without queuing it here.
                 Present.BeginEvolutionReveal(1, { hideHud = false })
-                Evo.SetStage(math.max(1, Evo.GetStage()))
+                ApplyTextureUnlock()
                 Present.EndEvolutionReveal({ restoreHud = false, flushStory = false })
                 UI.HideNoticeBanner()
                 ShowRevealedDoor()
