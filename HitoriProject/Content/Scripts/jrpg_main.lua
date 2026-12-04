@@ -3,6 +3,7 @@
 --   jrpg_session : 공용 상태와 파티        jrpg_ui     : 화면 표시
 --   jrpg_field   : 필드 탐험               jrpg_battle : 전투
 --   jrpg_util    : 소리, VFX, 카메라       jrpg_data_*, jrpg_text : 수치와 대사
+--   jrpg_present : 연출과 효과음           jrpg_evolution : 엔진 진화 단계
 -- 모듈끼리 서로 require할 수 없으므로, 필드와 전투 사이의 이동은 여기서 Flow로 연결한다.
 
 local S      = require("jrpg_session")
@@ -11,6 +12,9 @@ local UI     = require("jrpg_ui")
 local Field  = require("jrpg_field")
 local Battle = require("jrpg_battle")
 local Text   = require("jrpg_text")
+local Present = require("jrpg_present")
+local FX     = require("jrpg_fx")
+local Evo    = require("jrpg_evolution")
 
 local Actors, Run, W, SOUNDS = S.Actors, S.Run, UI.W, Util.SOUNDS
 local SafePlaySound = Util.SafePlaySound
@@ -21,6 +25,18 @@ local ShowToast = UI.ShowToast
 local BindButton = UI.BindButton
 local ForEachAllHeroes = S.ForEachAllHeroes
 local ResetRunState = S.ResetRunState
+
+-- 진화 단계는 B의 jrpg_evolution이 갖는다. 전투 데이터의 기능 이름을 B의 이름으로 바꿔 묻는다.
+local EVO_FEATURE = {
+    texture = "Texture", ["3d"] = "3D", audio = "Audio", static_mesh = "StaticMesh", anim = "Animation",
+    light = "Light", shadow = "Shadow", particle = "Particle", terrain = "Terrain",
+}
+S.EvoBridge.GetStage   = Evo.GetStage
+S.EvoBridge.ApplyStage = Evo.SetStage
+S.EvoBridge.HasFeature = function(key) return Evo.Has(EVO_FEATURE[key]) end
+
+-- 타이밍 바와 입력 잠금이 실제 시간으로 흐르므로 공격 슬로모를 켤 수 있다
+Present.EnableTimingSlowMo = true
 
 local BootTimer = 0.0
 local TitleOrbitAngle = 0.0
@@ -39,7 +55,7 @@ local WatchKeys = {
     "Up", "Down", "Left", "Right",
     "Enter", "Space", "Tab", "Backspace",
     "1", "2", "3", "4", "5",
-    "F1", "F9",
+    "F1", "F6", "F7", "F8", "F9", "F10",
     "LeftMouseButton",
 }
 
@@ -104,20 +120,30 @@ local function EnterTitle()
         SetViewTargetWithBlend(Actors.TitleCamera, 0.6, "EaseInOut", 2.0)
     end
     StartCameraFade(0.6, 0.0, 0.45, 0.0, 0.0, 0.0, false)
+    FX.StopBgm()
     pcall(function() obj:PlayAudio() end)
+end
+
+local function EnterField(showWelcomeToast)
+    -- 필드 BGM 액터가 있는 씬에서는 타이틀 음악을 끈다
+    if GetActorByName(FX.BGM.field) then pcall(function() obj:StopAudio() end) end
+    Present.OnFieldEnter()
+    Field.Enter(showWelcomeToast)
 end
 
 EnterIntroCutscene = function()
     ResetRunState()
+    S.SetEvoStage(0)   -- 새 게임은 진화 0단계부터. ResetRunState는 씬이 열릴 때마다 불려서 거기서 하면 안 된다
     S.State = "INTRO_CUTSCENE"
     StartCameraFade(0.8, 0.0, 0.5, 0.0, 0.0, 0.0, false)
     UI.StartDialogue(Text.INTRO_DIALOGUE, true, function()
-        Field.Enter(true)
+        EnterField(true)
     end)
 end
 
 local function EnterEndingCutscene()
     S.State = "ENDING_CUTSCENE"
+    Present.OnEnding()
     StartCameraFade(0.8, 0.0, 0.6, 1.0, 0.96, 0.85, false)
     UI.StartDialogue(Text.ENDING_DIALOGUE, true, function()
         EnterStaffRoll("RESULT_RANK")
@@ -149,7 +175,7 @@ local function RetryFromGameOver()
             Actors.Player.Location = Run.checkpointPos
             S.LockedPlayerPos = Run.checkpointPos
         end
-        Field.Enter(false)
+        EnterField(false)
         ShowToast("체크포인트(" .. Run.checkpointName .. ")에서 원정대 전원 회복 후 복귀!", 3.5)
     end
 end
@@ -202,7 +228,7 @@ EnterResultScreen = function()
 end
 
 Field.Flow.StartBattle = Battle.Start
-Battle.Flow.EnterField = Field.Enter
+Battle.Flow.EnterField = EnterField
 Battle.Flow.EnterEndingCutscene = EnterEndingCutscene
 Battle.Flow.EnterGameOver = EnterGameOver
 
@@ -250,13 +276,15 @@ local function BindButtons()
         if S.State == "FIELD" and not S.HelpOpen and S.InputLock <= 0 then Field.WarpToBoss() end
     end)
 
-    -- Battle Commands + Reserve Member Swap Panel (3 Reserve Slots)!
+    -- Battle Commands + Target Selection + Reserve Member Swap Panel (3 Reserve Slots)!
     BindButton(W.Battle, "BtnAttack", function() Battle.TriggerCommand("ATTACK") end)
     BindButton(W.Battle, "BtnSkill",  function() Battle.TriggerCommand("SKILL") end)
     BindButton(W.Battle, "BtnSkill2", function() Battle.TriggerCommand("SKILL2") end)
-    BindButton(W.Battle, "BtnGuard",  function() Battle.TriggerCommand("GUARD") end)
-    BindButton(W.Battle, "BtnPotion", function() Battle.TriggerCommand("POTION") end)
     BindButton(W.Battle, "BtnSwitch", function() Battle.TriggerCommand("SWITCH") end)
+    -- Multi-Enemy Target Selection (D Phase 2 MultiEnemyPanel)
+    BindButton(W.Battle, "BtnTargetEnemy1", function() Battle.SelectTarget(1) end)
+    BindButton(W.Battle, "BtnTargetEnemy2", function() Battle.SelectTarget(2) end)
+    BindButton(W.Battle, "BtnTargetEnemy3", function() Battle.SelectTarget(3) end)
     -- Clicking the active turn party card also opens Reserve Member Swap!
     BindButton(W.Battle, "BtnPartySlot1", function() Battle.OnPartySlotClicked(1) end)
     BindButton(W.Battle, "BtnPartySlot2", function() Battle.OnPartySlotClicked(2) end)
@@ -267,9 +295,8 @@ local function BindButtons()
     BindButton(W.Battle, "BtnSwapReserve3", function() Battle.ConfirmReserveSwap(3) end)
     BindButton(W.Battle, "BtnSwapCancel",   function() Battle.CloseReserveSwapMenu() end)
 
-    BindButton(W.Battle, "BtnTimingHit", function()
-        Battle.HandleTimingClick()
-    end)
+    -- 타이밍 바 클릭(BtnTimingHit)은 연결하지 않는다. 버튼은 마우스를 뗄 때 불리므로,
+    -- 누르는 순간을 받는 Battle.Tick의 MouseClick과 겹쳐 두 번 입력된다.
 
     -- Help / Credits / Result / GameOver
     BindButton(W.Help, "BtnCloseHelp", function()
@@ -301,7 +328,8 @@ end
 function BeginPlay()
     local names = {
         "Player", "TitleCamera", "CutsceneCamera", "BattleCamera",
-        "BattleHero_1", "BattleHero_2", "BattleHero_3", "BattleEnemy", "BattleSummon",
+        "BattleHero_1", "BattleHero_2", "BattleHero_3",
+        "BattleEnemy", "BattleEnemy_2", "BattleEnemy_3", "BattleSummon",
         "BattleTurnMarker", "BattleTurnLight",
         "BattleVFX_Enemy", "BattleVFX_Hero", "FieldVFX",
         "NPC_Instructor", "NPC_Member1", "NPC_Member2",
@@ -352,8 +380,9 @@ function Tick(dt)
     local safeDt = math.min(dt, 0.05)
     local pressed = UpdateInputEdges()
 
+    Present.Tick(safeDt)
     if S.InputLock > 0 then
-        S.InputLock = S.InputLock - safeDt
+        S.InputLock = S.InputLock - math.min(GetDeltaTime(), 0.05)   -- 슬로모 중에도 실제 시간으로 푼다
     end
 
     if (S.State ~= "FIELD" or S.HelpOpen) and Actors.Player and Actors.Player:IsValid() then
@@ -364,6 +393,32 @@ function Tick(dt)
     if S.InputLock <= 0 and (pressed["F1"] or pressed["H"]) and S.State ~= "BOOT_SPLASH" then
         UI.ToggleHelp()
         return
+    end
+    if S.InputLock <= 0 and (pressed["F6"] or pressed["F7"]) and (S.State == "FIELD" or S.State == "BATTLE") then
+        local delta = pressed["F7"] and 1 or -1
+        local nextStage = S.SetEvoStage(S.GetEvoStage() + delta)
+        local labels = {
+            [0] = "0: 시작 (2D·무음·VFX없음)",
+            [1] = "1: 텍스처 (무늬 예고 · 2D W/S잠김)",
+            [2] = "2: 3D (W/S 회피 해금 · 성기사 전체공격)",
+            [3] = "3: 오디오 (소리큐 · 바바리안 박자음)",
+            [4] = "4: 스태틱 메시 (무기 예고)",
+            [5] = "5: 애니메이션 (페인트 · 성기사 기본공격2회)",
+            [6] = "6: 빛 (눈부심 · 성기사 적실명 ×1.2)",
+            [7] = "7: 그림자 (공중 낙하 공격)",
+            [8] = "8: 파티클 (불/전기 속성 · 성기사 피해×1.3)",
+            [9] = "9: 지형 (모든 기믹 종합)",
+        }
+        S.InputLock = 0.14
+        ShowToast("[디버그 진화] " .. (labels[nextStage] or tostring(nextStage)), 2.5)
+    end
+    if S.InputLock <= 0 and pressed["F8"] and S.State == "BATTLE" then
+        S.InputLock = 0.25
+        Battle.DebugForceWin()
+    end
+    if S.InputLock <= 0 and pressed["F10"] and (S.State == "FIELD" or S.State == "BATTLE") then
+        S.InputLock = 0.14
+        Battle.ToggleDebugJudgeWindow()
     end
     if S.HelpOpen then
         if S.InputLock <= 0 and (pressed["Enter"] or pressed["Space"] or pressed["Backspace"]) then
