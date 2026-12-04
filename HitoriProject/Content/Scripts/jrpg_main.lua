@@ -263,7 +263,20 @@ local SHATTER_CRACK_TIME = 0.35
 local SHATTER_FALL_TIME  = 1.1
 
 Field.Flow.StartBattle = function(enemyId)
-    -- 이 함수가 없는 이전 엔진 빌드에서도 전투는 시작되어야 한다
+    -- 2D 세상(3D 해금 전): 달팽이 모양 검은 사각형이 바깥에서 안쪽으로 덮으며 전환
+    if not S.HasEvoFeature("3d") then
+        if UI.Is2DSpiralPlaying() then return end
+        S.InputLock = 0.90
+        if Actors.Player and Actors.Player:IsValid() then
+            Actors.Player:StopPathFollowing()
+            S.LockedPlayerPos = Actors.Player.Location
+        end
+        UI.Play2DSpiralTransition(function()
+            Battle.Start(enemyId)
+        end)
+        return
+    end
+    -- 3D 세상(3D 해금 후): 화면이 유리처럼 깨지며 전투 드러남
     if StartScreenShatter then StartScreenShatter(0.5, 0.5, SHATTER_CRACK_TIME, SHATTER_FALL_TIME) end
     Battle.Start(enemyId)
 end
