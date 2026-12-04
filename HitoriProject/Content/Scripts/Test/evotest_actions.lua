@@ -9,10 +9,12 @@
 --   전투 카메라 (아군 = ActShape·ActMannequin, 적 = TexProbe·TexBoss, 카메라 = BattleCamera)
 --     B 전투 시작/끝  N 다음 샷  M 마네킹 쪽으로 다가감(적 공격 중)  C 판정 성공 확대(1초)
 --     F 첫 3D 전투 기록 지우기 (3D 단계에서 B를 다시 누르면 탑뷰에서 내려오는 연출을 또 본다)
+--   G 진화 연출 (다음 단계 기능 획득: 슬로모 → 정지 → 문구 → 켜짐 → 가짜 결과창 1초). Tab으로 넘기기
 local Action = require("jrpg_action")
 local BattleCam = require("jrpg_battle_camera")
 local View = require("jrpg_evo_view")
 local Evo = require("jrpg_evolution")
+local EvoCut = require("jrpg_evo_cutscene")
 
 local InBattle = false
 local ShotNames = { "Default", "Choice", "Attack", "Rapid", "Cast", "Summon", "EnemyTurn", "EnemyRoar" }
@@ -119,6 +121,15 @@ function Tick(dt)
     -- 테스트 키 에러가 Tick 전체를 멈추지 않게 (엔진은 Tick 에러 한 번이면 그 스크립트 Tick을 끈다)
     local ok, err = pcall(BattleKeys)
     if not ok then print("[BattleCamTest] error: " .. tostring(err)) end
+    if Pressed("G") and not EvoCut.IsPlaying() then
+        local ok, err = pcall(EvoCut.Play, {
+            OnResult = function(done)
+                print("[EvoTest] (가짜 결과창 1초)")
+                StartCoroutine(function() wait(1.0) done() end)
+            end,
+        })
+        if not ok then print("[EvoTest] error: " .. tostring(err)) end
+    end
     if Pressed("F") then SetGameValue(BattleCam.FirstKey, 0) print("[BattleCamTest] first 3D battle flag cleared") end
     if Pressed("P") then PlaySound2D("Content/Sounds/Footstep_StoneL.flac", 1.0) print("[ActionTest] sound Footstep (allowed)") end
     for _, k in ipairs(Keys) do

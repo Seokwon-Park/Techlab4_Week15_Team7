@@ -50,6 +50,7 @@ public:
 	void SetReceiveShadow(bool NewValue);
 
 	bool bCastsShadow = true;
+	bool bCastHiddenShadow = false;   // 숨겨져 있어도 그림자 패스에는 들어간다
 	bool bReceiveShadow = true;
 	bool bReceivesDecals = true;
 	// 화면 크기에 따라 뷰마다 줄여 그리는 에디터 아이콘 메시 (라이트 방향 화살표 등).
