@@ -27,7 +27,7 @@ Shared workflow skills: Claude Code uses `/brief`, `/claim`, `/verify`, `/finish
 - `backlog/` — Active tasks, one file per task (`<TASK-ID>.md` with YAML frontmatter). Query via `Tools/Agent/backlog-list.ps1`.
 - [Backlog.md](Backlog.md) — Read-only routing stub (do not edit).
 - `workflow/` — [Collaboration.md](workflow/Collaboration.md), [Principles.md](workflow/Principles.md), [BuildCLI.md](workflow/BuildCLI.md).
-- `design/` — [README.md](design/README.md), [Evolution.md](design/Evolution.md), [Combat.md](design/Combat.md), [StagesAndFlow.md](design/StagesAndFlow.md).
+- `design/` — [README.md](design/README.md), [Evolution.md](design/Evolution.md), [Combat.md](design/Combat.md), [StagesAndFlow.md](design/StagesAndFlow.md), [UI.md](design/UI.md).
 - `plan/` — [Goal.md](plan/Goal.md), [Status.md](plan/Status.md), [Team.md](plan/Team.md), [Milestones.md](plan/Milestones.md), [Decisions-Pending.md](plan/Decisions-Pending.md), [Decisions-Resolved.md](plan/Decisions-Resolved.md).
 - `codemap/` — [README.md](codemap/README.md), [Scripts.md](codemap/Scripts.md), [UIAndAssets.md](codemap/UIAndAssets.md), [Scenes.md](codemap/Scenes.md).
 - `history/` — [README.md](history/README.md) (static folder map) + single source of truth for completed tasks under `<PREFIX>/<TASK-ID>.md`.
