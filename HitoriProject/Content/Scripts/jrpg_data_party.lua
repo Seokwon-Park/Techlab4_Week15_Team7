@@ -9,13 +9,13 @@ local AP_CONFIG = {
     parryGain   = 1,
 }
 
--- 판정 창 기준값 (ms, 기획서 5.5)
+-- 판정 창 기준값 (ms, 기획서 5.5 + 플레이 테스트 보정)
 local JUDGE_CONFIG = {
-    attackPerfectMs      = 50.0,
-    attackGoodMs         = 120.0,
-    dodgeHalfMs          = 150.0,
-    parryHalfMs          = 70.0,
-    inputLockMs          = 300.0,
+    attackPerfectMs      = 65.0,
+    attackGoodMs         = 145.0,
+    dodgeHalfMs          = 175.0,
+    parryHalfMs          = 105.0,
+    inputLockMs          = 260.0,
     -- 전투 시계를 멈추는 시간. jrpg_fx.lua의 히트스톱 길이와 같아야 한다 (한쪽을 바꾸면 같이 바꾼다)
     dodgeTimestopMs      = 140.0,
     parryTimestopMs      = 220.0,
@@ -46,25 +46,26 @@ local SKILL_CONFIG = {
         midHpRatio = 0.50, midBonus = 0.20,
         lowHpRatio = 0.25, lowBonus = 0.40,
     },
-    -- 6.2 광폭 연타 (바바리안)
+    -- 6.2 광폭 연타 (바바리안) — 플레이 테스트 보정: 첫 박자 준비 시간 + 여유 있는 박자/판정 창
     berserkCombo = {
-        beatIntervalMs = 400.0,   -- 0.4초 박자
-        beatHalfMs     = 80.0,    -- ±80ms
+        leadInMs       = 750.0,   -- 첫 타 직후 1번 박자까지 준비 여유 시간
+        beatIntervalMs = 580.0,   -- 박자 간격 (0.58초)
+        beatHalfMs     = 130.0,   -- 허용 판정 창 (±130ms)
         maxExtraHits   = 5,       -- 추가 타격 최대 5회
         extraHitMult   = 0.60,    -- 공격력 ×0.6
         audioEvoStage  = 3,       -- 기획서 3.4: 3단계 오디오 해금 시 박자음 재생
     },
-    -- 6.3 정밀사격 (활 딜러)
+    -- 6.3 정밀사격 (활 딜러) — 플레이 테스트 보정: 바늘 감속 + 체감 가능한 판정 창
     snipe = {
-        baseGoodHalfMs = 120.0,
+        baseGoodHalfMs = 180.0,
         tiers = {
-            { minHoldSec = 0.0, halfMs = 120.0, mult = 2.0, label = "차징 없음 (x2.0 · ±120ms)" },
-            { minHoldSec = 0.5, halfMs = 72.0,  mult = 2.5, label = "1단계 차징 (x2.5 · ±72ms)" },
-            { minHoldSec = 1.0, halfMs = 42.0,  mult = 3.5, label = "2단계 차징 (x3.5 · ±42ms)" },
-            { minHoldSec = 1.5, halfMs = 24.0,  mult = 5.0, label = "최대 차징!! (x5.0 · ±24ms)" },
+            { minHoldSec = 0.0, halfMs = 180.0, mult = 2.0, label = "차징 없음 (x2.0 · ±180ms)" },
+            { minHoldSec = 0.4, halfMs = 130.0, mult = 2.5, label = "1단계 차징 (x2.5 · ±130ms)" },
+            { minHoldSec = 0.8, halfMs = 90.0,  mult = 3.5, label = "2단계 차징 (x3.5 · ±90ms)" },
+            { minHoldSec = 1.2, halfMs = 55.0,  mult = 5.0, label = "최대 차징!! (x5.0 · ±55ms)" },
         },
-        maxHoldSec     = 1.8,
-        sweepSpeed     = 1.15,    -- 바늘 이동 속도 (0..1 / 초)
+        maxHoldSec     = 1.5,
+        sweepSpeed     = 0.72,    -- 조준 바늘 이동 속도 (천천히 읽고 맞출 수 있도록)
     },
     -- 6.4 주문 캐스팅 (마법사)
     mageCast = {

@@ -222,11 +222,11 @@ local DEFAULT_PATTERNS = {
             id = "boss_abyss3",
             name = "심연의 3연참",
             targetRule = "random",
-            warnLeadMs = 580,
+            warnLeadMs = 600,
             hits = {
-                { timeMs = 900,  cells = "VERTICAL",   dmgMult = 0.75, telegraph = { "grid", "audio", "feint" }, element = "none" },
-                { timeMs = 1520, cells = "HORIZONTAL", dmgMult = 0.85, telegraph = { "grid", "flash" },          element = "fire" },
-                { timeMs = 2150, cells = "ALL_CELLS",  dmgMult = 1.05, telegraph = { "grid", "shadow" },         element = "electric" },
+                { timeMs = 950,  cells = "VERTICAL",   dmgMult = 0.75, telegraph = { "grid", "audio", "feint" }, element = "none" },
+                { timeMs = 1650, cells = "HORIZONTAL", dmgMult = 0.85, telegraph = { "grid", "flash" },          element = "none" },
+                { timeMs = 2350, cells = "ALL_CELLS",  dmgMult = 1.05, telegraph = { "grid", "shadow" },         element = "electric" },
             },
         },
     },
@@ -679,6 +679,29 @@ end
 local function RefreshQteUI()
     UI.RefreshQte(Battle, GetActiveHero())
     View.MageSequence(Battle)
+
+    -- 마법사 주문 캐스팅: 앞 키를 입력하면 뒤 키들이 앞으로 당겨져 오는 큐(컨베이어) 표시
+    local seq = Battle.qteSeq
+    if seq and #seq > 0 then
+        local idx = Battle.qteIdx or 1
+        local remainAll = {}
+        local remainFront = {}
+        for i = idx, #seq do
+            local lbl = seq[i].label or seq[i].key
+            local token = (i == idx) and ("▶[" .. lbl .. "]") or lbl
+            table.insert(remainAll, token)
+            if #remainFront < 6 then
+                table.insert(remainFront, token)
+            end
+        end
+        if #remainAll == 0 then
+            SetChildText(W.Battle, "QteKeyText", "★ 영창 완료! ★")
+            SetChildText(W.Battle, "QteSeqText", "★ 10/10 완료! ★")
+        else
+            SetChildText(W.Battle, "QteKeyText", table.concat(remainFront, "  "))
+            SetChildText(W.Battle, "QteSeqText", table.concat(remainAll, "  "))
+        end
+    end
 end
 
 local function SetBattleBanner(txt, duration)
@@ -1223,6 +1246,10 @@ function M.TriggerCommand(cmd)
         SetChildVisible(W.Battle, "CommandPanel", false)
         SetChildVisible(W.Battle, "TimingPanel", true)
         SetTimingZoneVisual(false)
+        -- 공격 모션 시작 + 슬로모션 상태에서 타이밍 바 진행 (Expedition 33 연출)
+        SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoAttack", true)
+        AimCamera(Actors.BattleCamera, FVector(-4.8, -38.5, 2.00), GetEnemyPos(targetEnemy) + FVector(0.0, 0.0, 1.30))
+        StartHitStop(1.2, 0.20)
         SetChildText(W.Battle, "TimingPrompt",
             string.format("⚡ [%s] 일반 공격 → %s! 황금 구간 [SPACE/클릭] (PERFECT 시 AP +1!)%s",
                 active.name, targetEnemy and targetEnemy.name or "적", hasSoftSkill and " (소프트 스킬 완화!)" or ""))
@@ -1371,7 +1398,7 @@ function M.TriggerCommand(cmd)
             return
         end
 
-        -- [준원 · 바바리안] 6.2 광폭 연타: 첫 타 타이밍 바 -> 0.4초 박자 최대 5회 추가 타격
+        -- [준원 · 바바리안] 6.2 광폭 연타: 첫 타 모션 슬로모 + 타이밍 바 -> 리듬 연타
         if active.skillType == "BERSERK_COMBO" then
             Battle.pendingAction = "BERSERK_COMBO"
             Battle.subState = "TIMING_INPUT"
@@ -1381,10 +1408,13 @@ function M.TriggerCommand(cmd)
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "TimingPanel", true)
             SetTimingZoneVisual(false)
+            SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoSkill", true)
+            AimCamera(Actors.BattleCamera, FVector(-4.8, -38.5, 2.00), GetEnemyPos(targetEnemy) + FVector(0.0, 0.0, 1.30))
+            StartHitStop(1.2, 0.20)
             SetChildText(W.Battle, "TimingPrompt",
-                string.format("🔥 [%s] 광폭 연타 첫 타 → %s! [SPACE/클릭] 후 0.4초 박자 연타!",
+                string.format("🔥 [%s] 광폭 연타 첫 타 → %s! [SPACE/클릭] 후 박자 연타!",
                     active.name, targetEnemy and targetEnemy.name or "적"))
-            SetChildText(W.Battle, "TimingResult", "첫 타 판정 후 0.4초 박자(±80ms)마다 최대 5회 추가 타격 (x0.6)!")
+            SetChildText(W.Battle, "TimingResult", "첫 타 판정 후 바늘이 중앙에 올 때마다 최대 5회 추가 타격 (x0.6)!")
             RefreshBattleUI()
             SafePlaySound(SOUNDS.chime, 0.55, 1.25)
             View.AttackTimingStart()
@@ -1396,6 +1426,12 @@ end
 -- ============================================================================
 -- 아군 공격 타이밍 판정 (기본 공격 PERFECT 시 AP +1 / 광폭 연타 첫 타 연결)
 -- ============================================================================
+local function GetBerserkBeatTargetMs(beatIdx)
+    local lead = Battle.rhythmLeadInMs or 750.0
+    local interval = Battle.rhythmIntervalMs or 580.0
+    return lead + (beatIdx - 1) * interval
+end
+
 local function StartBerserkRhythm(firstHitDmg, grade)
     local bCfg = SKILL_CFG.berserkCombo or {}
     Battle.subState = "BERSERK_RHYTHM"
@@ -1407,18 +1443,19 @@ local function StartBerserkRhythm(firstHitDmg, grade)
     Battle.rhythmExtraHits = 0
     Battle.rhythmTotalDmg = firstHitDmg or 0
     Battle.rhythmMaxHits = bCfg.maxExtraHits or 5
-    Battle.rhythmIntervalMs = bCfg.beatIntervalMs or 400.0
+    Battle.rhythmLeadInMs = bCfg.leadInMs or 750.0
+    Battle.rhythmIntervalMs = bCfg.beatIntervalMs or 580.0
     local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
-    local baseHalf = bCfg.beatHalfMs or 80.0
+    local baseHalf = bCfg.beatHalfMs or 130.0
     Battle.rhythmHalfMs = BattleClock.ClampHalfWindowMs(baseHalf * (hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0))
     Battle.rhythmLastBeat = 0
-    S.InputLock = 0.06
+    S.InputLock = 0.14
     SetChildVisible(W.Battle, "TimingPanel", true)
     SetTimingZoneVisual(false)
     SetChildText(W.Battle, "TimingPrompt",
-        string.format("🔥 광폭 연타 리듬! [1/%d타] 0.4초 박자에 맞춰 [SPACE / 클릭]!", Battle.rhythmMaxHits))
+        string.format("🔥 광폭 연타 리듬! [1/%d타] 바늘이 중앙에 올 때 [SPACE / 클릭]!", Battle.rhythmMaxHits))
     SetChildText(W.Battle, "TimingResult",
-        string.format("누적 피해: %d  |  추가 타격: 0 / %d (놓치면 즉시 종료)", Battle.rhythmTotalDmg, Battle.rhythmMaxHits))
+        string.format("누적 피해: %d  |  추가 타격: 0 / %d (허용 ±%.0fms · 놓치면 종료)", Battle.rhythmTotalDmg, Battle.rhythmMaxHits, Battle.rhythmHalfMs))
 end
 
 local function SoftSkillMult()
@@ -1582,7 +1619,7 @@ local function ConfirmBerserkBeatInput()
     local targetEnemy = GetSelectedEnemy()
     local bCfg = SKILL_CFG.berserkCombo or {}
     local nowMs = Battle.rhythmClock:NowMs()
-    local targetMs = Battle.rhythmBeatIdx * Battle.rhythmIntervalMs
+    local targetMs = GetBerserkBeatTargetMs(Battle.rhythmBeatIdx)
     local offsetMs = nowMs - targetMs
 
     if math.abs(offsetMs) <= Battle.rhythmHalfMs then
@@ -2243,8 +2280,18 @@ function M.Tick(dt, pressed)
         end
 
     elseif Battle.subState == "TIMING_INPUT" then
+        -- 공격 돌진 모션 중 슬로모션과 동기화해 전진
+        local targetEnemy = GetSelectedEnemy()
+        local heroActor = GetSlotActor(Battle.activeSlot)
+        if heroActor and heroActor:IsValid() and targetEnemy then
+            local lungeT = math.min(1.0, math.max(0.0, Battle.timingPos / 0.65))
+            local lunge = 0.55 + lungeT * 2.05
+            local dir = Dir2DToEnemy(SLOT_POSITIONS[Battle.activeSlot], targetEnemy)
+            heroActor.Location = SLOT_POSITIONS[Battle.activeSlot] + FVector(dir.x * lunge, dir.y * lunge, 0.0)
+        end
         -- 누른 순간에 화면에 보이던 바늘 위치로 판정한다 (바늘을 움직이기 전)
         if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
+            StartHitStop(0.01, 1.0)
             ConfirmTimingInput(false)
             return
         end
@@ -2253,29 +2300,35 @@ function M.Tick(dt, pressed)
             local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
             local multWin = hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
             local offMs = GetTimingOffsetMs()
-            local pHalf = BattleClock.ClampHalfWindowMs((JUDGE_CFG.attackPerfectMs or 50.0) * multWin)
-            local gHalf = BattleClock.ClampHalfWindowMs((JUDGE_CFG.attackGoodMs or 120.0) * multWin)
+            local pHalf = BattleClock.ClampHalfWindowMs((JUDGE_CFG.attackPerfectMs or 65.0) * multWin)
+            local gHalf = BattleClock.ClampHalfWindowMs((JUDGE_CFG.attackGoodMs or 145.0) * multWin)
             SetChildText(W.Battle, "TimingResult",
                 string.format("[DBG] 오차 %+.0fms | PERFECT ±%.0fms | GOOD ±%.0fms", offMs, pHalf, gHalf))
         end
 
-        if reachedEnd then ConfirmTimingInput(true) end
+        if reachedEnd then
+            StartHitStop(0.01, 1.0)
+            ConfirmTimingInput(true)
+        end
 
-    -- 6.2 바바리안 광폭 연타: 0.4초 박자(±80ms) 최대 5회 추가 타격
+    -- 6.2 바바리안 광폭 연타: 첫 박자 준비 여유(leadInMs) + 0.58초 박자(±130ms) 최대 5회 추가 타격
     elseif Battle.subState == "BERSERK_RHYTHM" then
         local realDt = RealDt(dt)
         Battle.rhythmClock:Update(realDt)
 
         local nowMs = Battle.rhythmClock:NowMs()
-        local beatMs = Battle.rhythmBeatIdx * Battle.rhythmIntervalMs
+        local beatMs = GetBerserkBeatTargetMs(Battle.rhythmBeatIdx)
         local signedMs = nowMs - beatMs
         View.NeedleRhythm(signedMs, Battle.rhythmHalfMs)
 
-        -- 박자 깜빡임과 박자음. 박자보다 빨리 눌러 다음 박자로 넘어가도 빠지지 않게 시계로 센다
-        local beat = math.floor((nowMs + 10.0) / Battle.rhythmIntervalMs)
-        if beat > Battle.rhythmLastBeat then
-            Battle.rhythmLastBeat = beat
-            View.RhythmBeat(Battle.rhythmExtraHits, Battle.rhythmMaxHits)
+        -- 박자 깜빡임과 박자음. 첫 박자 준비 시간(leadInMs) 이후부터 시계로 센다
+        local leadMs = Battle.rhythmLeadInMs or 750.0
+        if nowMs + 10.0 >= leadMs then
+            local beat = math.floor((nowMs + 10.0 - leadMs) / Battle.rhythmIntervalMs) + 1
+            if beat > Battle.rhythmLastBeat then
+                Battle.rhythmLastBeat = beat
+                View.RhythmBeat(Battle.rhythmExtraHits, Battle.rhythmMaxHits)
+            end
         end
 
         if S.InputLock <= 0 and (pressed["Space"] or pressed["Enter"] or pressed["MouseClick"]) then
@@ -2289,16 +2342,16 @@ function M.Tick(dt, pressed)
                 string.format("🔥 광폭 연타 종료 (총 %d DMG)", Battle.rhythmTotalDmg), 1.0)
         end
 
-    -- 6.3 활 딜러 정밀사격: Space 홀드 차징 -> 떼면 조준 시작
+    -- 6.3 활 딜러 정밀사격: Space 또는 마우스 홀드 차징 -> 떼면 조준 시작
     elseif Battle.subState == "SNIPE_CHARGE" then
         local realDt = RealDt(dt)
 
         local sCfg = SKILL_CFG.snipe or {}
-        local spaceDown = false
-        pcall(function() spaceDown = IsInputKeyDown("Space") end)
-        if S.InputLock <= 0 and (spaceDown or pressed["Space"]) then
+        local holdDown = false
+        pcall(function() holdDown = IsInputKeyDown("Space") or IsLeftMouseButtonPressed() end)
+        if S.InputLock <= 0 and (holdDown or pressed["Space"] or pressed["MouseClick"]) then
             Battle.snipeHolding = true
-            Battle.snipeHoldSec = math.min(sCfg.maxHoldSec or 1.8, (Battle.snipeHoldSec or 0.0) + realDt)
+            Battle.snipeHoldSec = math.min(sCfg.maxHoldSec or 1.5, (Battle.snipeHoldSec or 0.0) + realDt)
             local tiers = sCfg.tiers or {}
             local curTier, tierIdx = tiers[1] or Battle.snipeTier, 1
             for i, t in ipairs(tiers) do
@@ -2308,22 +2361,22 @@ function M.Tick(dt, pressed)
             end
             Battle.snipeTier = curTier
             Battle.snipeTierIdx = tierIdx
-            local ratio = math.min(1.0, Battle.snipeHoldSec / 1.5)
+            local ratio = math.min(1.0, Battle.snipeHoldSec / 1.2)
             View.SnipeCharge(tierIdx, ratio, curTier.mult)
             SetChildSlider(W.Battle, "TimingSlider", math.max(0.02, math.min(0.98, ratio)))
             SetChildText(W.Battle, "TimingResult",
-                string.format("차징 %.2fs → %s (Space 떼면 조준 시작!)", Battle.snipeHoldSec, curTier.label or ""))
-        elseif Battle.snipeHolding and not spaceDown then
+                string.format("차징 %.2fs → %s (손을 떼면 조준 시작!)", Battle.snipeHoldSec, curTier.label or ""))
+        elseif Battle.snipeHolding and not holdDown then
             -- 손을 뗌 -> 조준 바늘 시작!
             Battle.subState = "SNIPE_AIM"
-            Battle.timingPos = 0.04
-            Battle.timingSpeed = sCfg.sweepSpeed or 1.15
-            S.InputLock = 0.12
-            local tier = Battle.snipeTier or { halfMs = 120.0, mult = 2.0, label = "차징 없음 (x2.0)" }
+            Battle.timingPos = 0.02
+            Battle.timingSpeed = sCfg.sweepSpeed or 0.72
+            S.InputLock = 0.16
+            local tier = Battle.snipeTier or { halfMs = 180.0, mult = 2.0, label = "차징 없음 (x2.0)" }
             SetChildText(W.Battle, "TimingPrompt",
                 string.format("🎯 정밀사격 조준! %s — 중앙에서 [SPACE / 클릭]!", tier.label or ""))
             SetChildText(W.Battle, "TimingResult",
-                string.format("허용 오차: ±%.0fms  |  명중 시 x%.1f  |  이탈 시 0 DMG!", tier.halfMs or 120.0, tier.mult or 2.0))
+                string.format("허용 오차: ±%.0fms  |  명중 시 x%.1f  |  이탈 시 0 DMG!", tier.halfMs or 180.0, tier.mult or 2.0))
             SafePlaySound(SOUNDS.step, 0.5, 1.35)
             View.AttackTimingStart()
         end

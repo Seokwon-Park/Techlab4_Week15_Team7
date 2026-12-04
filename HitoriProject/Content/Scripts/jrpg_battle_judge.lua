@@ -12,15 +12,15 @@ local BattleClock = require("jrpg_battle_clock")
 local M = {}
 
 M.DEFAULT_CONFIG = {
-    dodgeHalfMs       = 150.0,   -- 기획서 5.5: 회피 ±150ms
-    parryHalfMs       = 70.0,    -- 기획서 5.5: 쳐내기 ±70ms
-    attackPerfectMs   = 50.0,    -- 기획서 5.5: 공격 Perfect ±50ms
-    attackGoodMs      = 120.0,   -- 기획서 5.5: 공격 Good ±120ms
-    inputLockMs       = 300.0,   -- 기획서 5.5: 판정 창 밖 오입력 시 0.3초 잠금
-    minWarnLeadMs     = 500.0,   -- 기획서 5.7: 빨간 칸 예고 최소 0.5초
-    dodgeTimestopMs   = 70.0,    -- 회피 성공 시 짧은 타임스톱 연출
-    parryTimestopMs   = 130.0,   -- 쳐내기 성공 시 타임스톱 연출
-    postSequenceMs    = 350.0,   -- 마지막 타격 종료 후 시퀀스 마무리 대기
+    dodgeHalfMs       = 175.0,   -- 회피 판정 창 (±175ms)
+    parryHalfMs       = 105.0,   -- 쳐내기 판정 창 (±105ms, 연타 쳐내기 체감 보정)
+    attackPerfectMs   = 65.0,    -- 공격 Perfect ±65ms
+    attackGoodMs      = 145.0,   -- 공격 Good ±145ms
+    inputLockMs       = 260.0,   -- 판정 창 밖 오입력 시 잠금
+    minWarnLeadMs     = 500.0,   -- 빨간 칸 예고 최소 0.5초
+    dodgeTimestopMs   = 55.0,    -- 회피 성공 시 짧은 타임스톱 연출
+    parryTimestopMs   = 85.0,    -- 쳐내기 성공 시 타임스톱 연출 (연타 쳐내기 쾌적화)
+    postSequenceMs    = 320.0,   -- 마지막 타격 종료 후 시퀀스 마무리 대기
 
     -- AGENTS.md 5장 미결정 항목 (확정 전까지 설정값으로 분리)
     clampWindowToHalfInterval  = true,
