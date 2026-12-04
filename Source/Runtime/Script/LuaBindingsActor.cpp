@@ -7,6 +7,9 @@
 #include "Components/ParticleSubUVComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/MeshComponent.h"
+#include "Render/MaterialInstanceDynamic.h"
+#include "Render/Texture2D.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -52,6 +55,24 @@ namespace
 	{
 		if (auto* Primitive = Cast<UPrimitiveComponent>(&Deref(Ref))) return *Primitive;
 		throw sol::error("Component is not a primitive component.");
+	}
+
+	UMeshComponent& MeshOf(const FLuaComponentRef& Ref)
+	{
+		if (auto* Mesh = Cast<UMeshComponent>(&Deref(Ref))) return *Mesh;
+		throw sol::error("Component is not a mesh component.");
+	}
+
+	// 슬롯을 이 컴포넌트 전용 MID로 (이미 MID면 그대로)
+	UMaterialInstanceDynamic& DynamicMaterialOf(const FLuaComponentRef& Ref, int32 Slot)
+	{
+		UMeshComponent& Mesh = MeshOf(Ref);
+		if (Slot < 0 || Slot >= Mesh.GetNumMaterials())
+			throw sol::error("Material slot out of range: " + std::to_string(Slot));
+		UMaterialInstanceDynamic* Instance = Mesh.CreateDynamicMaterialInstance(Slot);
+		if (!Instance)
+			throw sol::error("Could not create a dynamic material instance.");
+		return *Instance;
 	}
 
 	UParticleSubUVComponent& ParticleComponent(const FLuaActorRef& Ref)
@@ -364,6 +385,16 @@ namespace LuaBindingsDetail
 				return sol::nullopt;
 			});
 		// 현재 레벨의 모든 액터 (진화 대응 오브젝트를 찾을 때 한 번씩 쓴다. 매 프레임 부르지 말 것)
+		// 텍스처 평균색 { r, g, b, a } (0~1). 계산 못 한 텍스처(BC 압축 DDS 등)나 없는 경로면 nil
+		Lua.set_function("GetTextureAverageColor", [](const FString& Path, sol::this_state State) -> sol::object
+			{
+				sol::state_view Lua(State);
+				UTexture2D* Texture = UAssetManager::Get().LoadTexture(Path);
+				if (!Texture || !Texture->bHasAverageColor)
+					return sol::make_object(Lua, sol::lua_nil);
+				const FVector4& C = Texture->AverageColor;
+				return sol::make_object(Lua, Lua.create_table_with(1, C.X, 2, C.Y, 3, C.Z, 4, C.W));
+			});
 		Lua.set_function("GetAllActors", [](sol::this_environment Env, sol::this_state State)
 			{
 				UWorld* World = WorldFromEnv(Env, "GetAllActors");
@@ -555,6 +586,68 @@ namespace LuaBindingsDetail
 					Primitive.UpdateCollisionSettings();
 				}),
 			"IsPrimitive", [](const FLuaComponentRef& Ref) { return Cast<UPrimitiveComponent>(&Deref(Ref)) != nullptr; },
+
+			// ── 머티리얼 (메시 컴포넌트만. 슬롯 번호는 0부터) ──
+			// 값을 바꾸는 함수는 그 슬롯을 이 컴포넌트 전용 머티리얼 인스턴스(MID)로 바꾼 뒤 쓴다. 에셋은 바뀌지 않는다.
+			// 파라미터 이름: Scalar Metallic/Roughness/EmissiveIntensity…, Vector BaseColor…, Texture BaseColorTexture/NormalTexture…
+			"GetNumMaterials", [](const FLuaComponentRef& Ref)
+			{
+				auto* Mesh = Cast<UMeshComponent>(&Deref(Ref));
+				return Mesh ? Mesh->GetNumMaterials() : 0;
+			},
+			"GetMaterialTexture", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name) -> sol::optional<FString>
+			{
+				UTexture2D* Texture = nullptr;
+				UMaterialInterface* Material = MeshOf(Ref).GetMaterial(Slot);
+				if (!Material || !Material->GetTextureParameterValue(Name, Texture) || !Texture)
+					return sol::nullopt;
+				return Texture->GetPath();
+			},
+			// Path: 텍스처 경로 또는 "WhiteTexture" / "FlatNormalTexture"
+			"SetMaterialTexture", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name, const FString& Path)
+			{
+				UTexture2D* Texture = UAssetManager::Get().LoadTexture(Path);
+				if (!Texture)
+					throw sol::error("SetMaterialTexture: texture not found: " + Path);
+				DynamicMaterialOf(Ref, Slot).SetTextureParameterValue(Name, Texture);
+			},
+			"GetMaterialVector", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name)
+			{
+				FVector4 Value(1, 1, 1, 1);
+				if (UMaterialInterface* Material = MeshOf(Ref).GetMaterial(Slot))
+					Material->GetVectorParameterValue(Name, Value);
+				return std::make_tuple(Value.X, Value.Y, Value.Z, Value.W);
+			},
+			"SetMaterialVector", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name, float R, float G, float B, sol::optional<float> A)
+			{
+				DynamicMaterialOf(Ref, Slot).SetVectorParameterValue(Name, FVector4(R, G, B, A.value_or(1.0f)));
+			},
+			"GetMaterialScalar", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name)
+			{
+				float Value = 0.0f;
+				if (UMaterialInterface* Material = MeshOf(Ref).GetMaterial(Slot))
+					Material->GetScalarParameterValue(Name, Value);
+				return Value;
+			},
+			"SetMaterialScalar", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name, float Value)
+			{
+				DynamicMaterialOf(Ref, Slot).SetScalarParameterValue(Name, Value);
+			},
+			// true = Unlit, false = 빛 받음, nil = 원래 머티리얼 설정대로
+			"SetMaterialUnlit", [](const FLuaComponentRef& Ref, int32 Slot, sol::optional<bool> bUnlit)
+			{
+				UMaterialInstanceDynamic& Instance = DynamicMaterialOf(Ref, Slot);
+				FMaterialInstanceBasePropertyOverrides Overrides = Instance.GetBasePropertyOverrides();
+				Overrides.bOverride_ShadingModel = bUnlit.has_value();
+				Overrides.ShadingModel = bUnlit.value_or(false) ? EMaterialShadingModel::Unlit : EMaterialShadingModel::DefaultLit;
+				Instance.SetBasePropertyOverrides(Overrides);
+			},
+			"IsMaterialUnlit", [](const FLuaComponentRef& Ref, int32 Slot)
+			{
+				UMaterialInterface* Material = MeshOf(Ref).GetMaterial(Slot);
+				return Material && Material->IsUnlit();
+			},
+
 			"SimulatePhysics", sol::property(
 				[](const FLuaComponentRef& Ref) { return PrimitiveOf(Ref).bSimulatePhysics; },
 				[](const FLuaComponentRef& Ref, bool bSimulate) { PrimitiveOf(Ref).SetSimulatePhysics(bSimulate); }),
