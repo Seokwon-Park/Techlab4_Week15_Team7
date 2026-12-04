@@ -65,6 +65,8 @@ class UEditorEngine : public UEngine
 public:
 	FEngineConfig GetConfig() const override;
 	bool Init() override;
+	// 프로젝트 설정의 Editor Startup Map을 연다.
+	bool Start() override;
 	void Tick(float DeltaTime) override;
 	void PreExit() override;
 
@@ -261,6 +263,7 @@ private:
 	class FFoliageModePanel* FoliageModePanel = nullptr;
 	FFoliageEdMode FoliageEdMode;
 	FSettingsPanel* SettingsPanel = nullptr;
+	class FProjectSettingsPanel* ProjectSettingsPanel = nullptr;
 	FSequencerPanel* SequencerPanel = nullptr;
 	FViewportsPanel* ViewportsPanel = nullptr;
 	FSplitRatio ViewportSplitRatio{0.5f, 0.5f};

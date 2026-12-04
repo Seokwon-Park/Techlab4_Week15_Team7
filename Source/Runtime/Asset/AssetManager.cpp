@@ -542,6 +542,9 @@ void UAssetManager::CreateDefaultMeshes()
 	FStaticMeshData* PlaneData = FGeometryGenerator::GetMeshData("Plane");
 	RegisterAsset("Plane", CreateStaticMesh(PlaneData));
 
+	FStaticMeshData* CapsuleData = FGeometryGenerator::GetMeshData("Capsule");
+	RegisterAsset("Capsule", CreateStaticMesh(CapsuleData));
+
 	FStaticMeshData* ArrowMeshData = FGeometryGenerator::GetMeshData("Arrow");
 	RegisterAsset("Arrow", CreateStaticMesh(ArrowMeshData));
 

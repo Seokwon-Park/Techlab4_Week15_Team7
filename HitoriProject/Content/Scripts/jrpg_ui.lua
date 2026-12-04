@@ -23,6 +23,7 @@ local function Present()
 end
 local W, Actors, Run = M.W, S.Actors, S.Run
 local SOUNDS = Util.SOUNDS
+local TEX_DIR = "Content/UI/JRPG/Textures/"
 
 -- 마우스 판정 영역 (화면 비율). JRPG_Title.widget / JRPG_FieldHUD.widget 좌표와 동기화 유지.
 -- 기존 jrpg_main.lua의 idx 1~4(NewGame / Help / Credits / Quit) 매핑 호환 유지.
@@ -78,8 +79,9 @@ function M.CreateWidgets()
     W.Credits  = CreateWidget("Content/UI/JRPG/JRPG_Credits.widget")
     W.Result   = CreateWidget("Content/UI/JRPG/JRPG_Result.widget")
     W.GameOver = CreateWidget("Content/UI/JRPG/JRPG_GameOver.widget")
-    W.Pause    = CreateWidget("Content/UI/JRPG/JRPG_Pause.widget")
-    W.Notice   = CreateWidget("Content/UI/JRPG/JRPG_Notice.widget")
+    W.Pause        = CreateWidget("Content/UI/JRPG/JRPG_Pause.widget")
+    W.Notice       = CreateWidget("Content/UI/JRPG/JRPG_Notice.widget")
+    W.Transition2D = CreateWidget("Content/UI/JRPG/JRPG_Transition2D.widget")
     M.ApplyUIEvolution(GetGameValue("Evo.Stage", 0), true)
     -- 진화 단계가 바뀌면 UI 티어·안내 배너·효과음이 자동으로 따라가게 연결
     local P = Present()
@@ -101,6 +103,9 @@ function M.DestroyWidgets()
     HelpAttached = false
     PauseAttached = false
     NoticeAttached = false
+    SpiralPlaying = false
+    DiamondActive = false
+    DiamondPressAnim = nil
     EnemyModeIsBoss = true
     TurnOrderExternal = false
     LastEnemies = nil
@@ -292,6 +297,90 @@ function M.EnsureNoticeAttached()
         W.Notice.Visible = true
         NoticeAttached = true
     end
+end
+
+-- ============================================================================
+-- 2D 전투 진입 달팽이(나선) 검은 사각형 덮기 연출 (진화 2단계 3D 해금 전 전용)
+-- ============================================================================
+local SPIRAL_TILE_COUNT = 60
+local SpiralPlaying = false
+
+function M.Is2DSpiralPlaying()
+    return SpiralPlaying
+end
+
+function M.Play2DSpiralTransition(onCovered, opts)
+    opts = opts or {}
+    local w = W.Transition2D
+    if not (w and w:IsValid()) then
+        if onCovered then onCovered() end
+        return false
+    end
+    if SpiralPlaying then return false end
+    SpiralPlaying = true
+
+    local coverSec   = opts.coverSec   or 0.62
+    local holdSec    = opts.holdSec    or 0.08
+    local fadeOutSec = opts.fadeOutSec or 0.26
+
+    -- 모든 타일 숨기고 최상단 오버레이로 부착
+    for i = 1, SPIRAL_TILE_COUNT do
+        SetChildVisible(w, "Tile_" .. i, false)
+    end
+    w.Opacity = 1.0
+    w:AddToViewport(55)
+    w.Visible = true
+
+    StartCoroutine(function()
+        -- 1. 바깥쪽 좌상단 -> 시계방향 안쪽 중앙으로 달팽이 나선 덮기
+        local elapsed = 0.0
+        local shown = 0
+        while elapsed < coverSec do
+            if not (w and w:IsValid()) then SpiralPlaying = false; return end
+            local dt = GetDeltaTime()
+            if type(dt) ~= "number" or dt <= 0 then dt = 0.016 end
+            elapsed = elapsed + math.min(dt, 0.05)
+            local target = math.min(SPIRAL_TILE_COUNT, math.floor((elapsed / coverSec) * SPIRAL_TILE_COUNT + 0.5))
+            while shown < target do
+                shown = shown + 1
+                SetChildVisible(w, "Tile_" .. shown, true)
+            end
+            wait_frame()
+        end
+        while shown < SPIRAL_TILE_COUNT do
+            shown = shown + 1
+            SetChildVisible(w, "Tile_" .. shown, true)
+        end
+
+        -- 2. 화면이 완전히 검게 덮인 순간 전투 시작
+        if onCovered then pcall(onCovered) end
+
+        -- 3. 짧은 암전 유지 후 부드럽게 걷어냄
+        local hold = 0.0
+        while hold < holdSec do
+            if not (w and w:IsValid()) then SpiralPlaying = false; return end
+            hold = hold + math.min(GetDeltaTime(), 0.05)
+            wait_frame()
+        end
+
+        local fade = 0.0
+        while fade < fadeOutSec do
+            if not (w and w:IsValid()) then SpiralPlaying = false; return end
+            fade = fade + math.min(GetDeltaTime(), 0.05)
+            w.Opacity = math.max(0.0, 1.0 - fade / math.max(0.01, fadeOutSec))
+            wait_frame()
+        end
+
+        if w and w:IsValid() then
+            w.Opacity = 1.0
+            for i = 1, SPIRAL_TILE_COUNT do
+                SetChildVisible(w, "Tile_" .. i, false)
+            end
+            w:RemoveFromViewport()
+        end
+        SpiralPlaying = false
+    end)
+    return true
 end
 
 -- ============================================================================
@@ -1079,6 +1168,118 @@ local function FadeAlpha(t, dur)
     return math.min(1.0, t / math.max(0.01, dur * 0.35))
 end
 
+local DiamondActive = false
+local DiamondPressAnim = nil
+local DiamondLastPresetIdx = 0
+
+local DIAMOND_KEY_BASE_FONT = 28.0
+local DIAMOND_KEY_MAX_SCALE = 2.35
+local DIAMOND_KEY_BASE_W    = 130.0
+local DIAMOND_KEY_BASE_H    = 48.0
+local DIAMOND_PRESS_DUR     = 0.36
+local DIAMOND_RING_FADE_DUR = 0.14
+
+-- 캐릭터 주변으로 매번 조금씩 위치를 바꿔 띄울 기준 오프셋 (1920x1080 기준, Anchors 0.5 / 0.48 기준)
+local DIAMOND_OFFSET_PRESETS = {
+    { -175.0,  -95.0 },  -- 좌상단
+    {  175.0,  -95.0 },  -- 우상단
+    { -205.0,    5.0 },  -- 좌측
+    {  205.0,    5.0 },  -- 우측
+    { -145.0,   60.0 },  -- 좌하단
+    {  145.0,   60.0 },  -- 우하단
+    {    0.0, -120.0 },  -- 상단 중앙
+}
+
+local DIAMOND_PRESS_COLORS = {
+    PERFECT = { 1.00, 0.94, 0.45 },
+    GOOD    = { 0.65, 0.96, 1.00 },
+    MISS    = { 1.00, 0.52, 0.52 },
+}
+
+local function ResetDiamondVisuals()
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local keyTxt = W.Battle:Find("DiamondKeyText")
+    if keyTxt then
+        pcall(function() keyTxt:SetFontSize(DIAMOND_KEY_BASE_FONT) end)
+        pcall(function() keyTxt:SetOffsets(0.0, 0.0, DIAMOND_KEY_BASE_W, DIAMOND_KEY_BASE_H) end)
+        pcall(function() keyTxt:SetColor(0.98, 0.99, 1.0, 1.0) end)
+        keyTxt.Opacity = 1.0
+    end
+    SetChildOpacity(W.Battle, "DiamondRingImg", 1.0)
+    SetChildOpacity(W.Battle, "DiamondCursorImg", 1.0)
+    SetChildOpacity(W.Battle, "DiamondSubText", 1.0)
+end
+
+function M.RelocateDiamondTiming(slotIdx)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local panel = W.Battle:Find("DiamondTimingPanel")
+    if not panel then return end
+    local count = #DIAMOND_OFFSET_PRESETS
+    local idx = math.random(1, count)
+    if idx == DiamondLastPresetIdx and count > 1 then
+        idx = (idx % count) + 1
+    end
+    DiamondLastPresetIdx = idx
+    local base = DIAMOND_OFFSET_PRESETS[idx]
+    local slotBiasX = 0.0
+    if type(slotIdx) == "number" then
+        slotBiasX = (slotIdx - 2) * 35.0
+    end
+    local ox = math.max(-260.0, math.min(260.0, base[1] + slotBiasX + math.random(-24, 24)))
+    local oy = math.max(-145.0, math.min(85.0, base[2] + math.random(-18, 18)))
+    pcall(function() panel:SetPosition(ox, oy) end)
+end
+
+function M.PlayDiamondKeyPressOut(grade)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    if not DiamondActive and not DiamondPressAnim then return end
+    DiamondActive = false
+    DiamondPressAnim = { elapsed = 0.0, dur = DIAMOND_PRESS_DUR }
+    SetChildVisible(W.Battle, "DiamondTimingPanel", true)
+    local keyTxt = W.Battle:Find("DiamondKeyText")
+    if keyTxt then
+        local c = DIAMOND_PRESS_COLORS[grade] or { 0.98, 0.99, 1.0 }
+        pcall(function() keyTxt:SetColor(c[1], c[2], c[3], 1.0) end)
+        pcall(function() keyTxt:SetFontSize(DIAMOND_KEY_BASE_FONT) end)
+        pcall(function() keyTxt:SetOffsets(0.0, 0.0, DIAMOND_KEY_BASE_W, DIAMOND_KEY_BASE_H) end)
+        keyTxt.Opacity = 1.0
+    end
+end
+
+local function TickDiamondPressAnim(dt)
+    if not DiamondPressAnim then return end
+    if not (W.Battle and W.Battle:IsValid()) then
+        DiamondPressAnim = nil
+        return
+    end
+    DiamondPressAnim.elapsed = DiamondPressAnim.elapsed + dt
+    local elapsed = DiamondPressAnim.elapsed
+    local dur = DiamondPressAnim.dur
+    local t = math.min(1.0, elapsed / math.max(0.01, dur))
+
+    -- 키 텍스트: 부드럽게 커지면서 알파 1 -> 0으로 페이드아웃
+    local easeOut = 1.0 - (1.0 - t) * (1.0 - t)
+    local scale = 1.0 + (DIAMOND_KEY_MAX_SCALE - 1.0) * easeOut
+    local keyTxt = W.Battle:Find("DiamondKeyText")
+    if keyTxt then
+        pcall(function() keyTxt:SetFontSize(DIAMOND_KEY_BASE_FONT * scale) end)
+        pcall(function() keyTxt:SetOffsets(0.0, 0.0, DIAMOND_KEY_BASE_W * scale, DIAMOND_KEY_BASE_H * scale) end)
+        keyTxt.Opacity = math.max(0.0, 1.0 - t)
+    end
+
+    -- 링·커서·서브텍스트는 빠르게 사라져 눌린 키가 돋보이게 한다
+    local ringAlpha = math.max(0.0, 1.0 - elapsed / DIAMOND_RING_FADE_DUR)
+    SetChildOpacity(W.Battle, "DiamondRingImg", ringAlpha)
+    SetChildOpacity(W.Battle, "DiamondCursorImg", ringAlpha)
+    SetChildOpacity(W.Battle, "DiamondSubText", ringAlpha)
+
+    if elapsed >= dur then
+        DiamondPressAnim = nil
+        ResetDiamondVisuals()
+        SetChildVisible(W.Battle, "DiamondTimingPanel", false)
+    end
+end
+
 function M.TickBattleOverlays(dt)
     if JudgeTimer > 0 then
         JudgeTimer = JudgeTimer - dt
@@ -1093,6 +1294,7 @@ function M.TickBattleOverlays(dt)
             SetChildOpacity(W.Battle, name, FadeAlpha(tm.t, tm.dur))
         end
     end
+    TickDiamondPressAnim(dt)
 end
 
 -- ---------------------------------------------------------------- 직업 기술 UI
@@ -1147,6 +1349,67 @@ function M.RefreshMageSequence(keys, currentIdx, remainSec, totalSec)
     SetChildText(W.Battle, "QteTimerText", string.format("남은 시간 : %.1fs", remain))
 end
 
+-- 클레르 옵스큐르 스타일 마름모 시계방향 타이밍 링 (UI-10: 실시간 좌표 보간)
+-- progress: 0.0(위 0,-90) -> 0.25(오른쪽 +90,0) -> 0.50(아래 0,+90) -> 0.75(왼쪽 -90,0) -> 0.875(중앙 PERFECT -45,-45) -> 1.0(위)
+local DIAMOND_RADIUS = 90.0
+local DIAMOND_VERTS = {
+    { 0.0,             -DIAMOND_RADIUS }, -- Top (0.00)
+    { DIAMOND_RADIUS,  0.0             }, -- Right (0.25)
+    { 0.0,             DIAMOND_RADIUS  }, -- Bottom (0.50)
+    { -DIAMOND_RADIUS, 0.0             }, -- Left (0.75)
+}
+
+function M.RefreshDiamondTiming(visible, progress, keyLabel, subText, slotIdx)
+    if not visible then
+        M.HideDiamondTiming()
+        return
+    end
+
+    if not DiamondActive then
+        DiamondPressAnim = nil
+        ResetDiamondVisuals()
+        M.RelocateDiamondTiming(slotIdx)
+        DiamondActive = true
+    end
+    SetChildVisible(W.Battle, "DiamondTimingPanel", true)
+
+    local p = math.max(0.0, math.min(0.9999, progress or 0.0))
+    local seg = math.min(3, math.floor(p * 4.0))
+    local lt = (p * 4.0) - seg
+    local v0 = DIAMOND_VERTS[seg + 1]
+    local v1 = DIAMOND_VERTS[((seg + 1) % 4) + 1]
+    local cx = v0[1] + (v1[1] - v0[1]) * lt
+    local cy = v0[2] + (v1[2] - v0[2]) * lt
+
+    if W.Battle and W.Battle:IsValid() then
+        local cursor = W.Battle:Find("DiamondCursorImg")
+        if cursor then
+            pcall(function() cursor:SetPosition(cx, cy) end)
+            if p >= 0.835 and p <= 0.915 then
+                pcall(function() cursor:SetColor(1.0, 0.95, 0.55, 1.0) end) -- 황금 PERFECT 코어
+            elseif p >= 0.76 and p <= 0.99 then
+                pcall(function() cursor:SetColor(1.0, 0.48, 0.48, 1.0) end) -- 빨간 GOOD 구간
+            else
+                pcall(function() cursor:SetColor(0.50, 0.90, 1.0, 1.0) end)  -- 시계방향 접근 중
+            end
+        end
+    end
+
+    if keyLabel ~= nil then
+        SetChildText(W.Battle, "DiamondKeyText", tostring(keyLabel))
+    end
+    if subText ~= nil then
+        SetChildText(W.Battle, "DiamondSubText", tostring(subText))
+    end
+end
+
+function M.HideDiamondTiming()
+    DiamondActive = false
+    DiamondPressAnim = nil
+    ResetDiamondVisuals()
+    SetChildVisible(W.Battle, "DiamondTimingPanel", false)
+end
+
 -- 전투 시작 시 1회: 오버레이 상태 초기화 (보스 모드, 턴 순서 RefreshBattle 소유로 복귀)
 function M.ResetBattleOverlays()
     M.SetEnemyMode(true)
@@ -1158,6 +1421,7 @@ function M.ResetBattleOverlays()
         SetChildColor(W.Battle, "TurnQueueActive" .. q, a[1], a[2], a[3], a[4])
     end
     M.HideDodgeGrid()
+    M.HideDiamondTiming()
     JudgeTimer = 0.0
     SetChildShown(W.Battle, "JudgePopupText", false)
     for _, side in ipairs({ "Ally", "Enemy" }) do
@@ -1234,7 +1498,6 @@ end
 local FONT_PIXEL = "Content/Fonts/Galmuri11.json"
 local FONT_HD    = "Engine/Fonts/Pretendard.json"
 local FONT_TITLE = "Engine/Fonts/CookieRun.json"
-local TEX_DIR    = "Content/UI/JRPG/Textures/"
 
 -- Tier 2에서 FONT_TITLE로 되돌릴 텍스트 (위젯 파일 원본 기준)
 local TITLE_FONT_TEXTS = {
