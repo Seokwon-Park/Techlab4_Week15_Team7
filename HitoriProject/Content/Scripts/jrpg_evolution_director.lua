@@ -9,6 +9,7 @@
 
 local Evo = require("jrpg_evolution")
 local Look = require("jrpg_evo_look")
+local View = require("jrpg_evo_view")
 
 local Keys = { "PageUp", "PageDown", "Home", "End" }
 local Prev = {}
@@ -23,6 +24,7 @@ end
 function BeginPlay()
     Evo.InitScene()      -- 도형/텍스처/메시 버전 전환
     Look.InitScene()     -- 텍스처 토글 (평균색 단색)
+    View.InitScene()     -- 3D 토글 (직교 탑뷰 ↔ 원근, 돌리 줌)
     for _, k in ipairs(Keys) do Prev[k] = IsInputKeyDown(k) end
     print(string.format("[Evo] director ready (stage %d). PageUp/PageDown +-1, Home 0, End 9", Evo.GetStage()))
 end
