@@ -861,6 +861,40 @@ namespace LuaBindingsDetail
 				if (auto* PSC = Cast<UParticleSystemComponent>(&Deref(Ref)))
 					PSC->ResetParticles();
 			},
+			// 스켈레탈 메시의 지정 본 월드 위치·회전을 따라간다 (무기/방패 소켓 부착용, EVO-04).
+			// 본 행렬의 스케일(0.01 또는 100 등)은 정규화로 제거하므로 무기 크기가 캐릭터 스케일에 오염되지 않는다.
+			"SyncToBone", [](const FLuaComponentRef& Ref, const FLuaComponentRef& SkeletalRef, const FString& BoneName,
+				sol::optional<FVector> LocalOffset, sol::optional<FRotator> LocalRot, sol::optional<FVector> LocalScale)
+			{
+				auto* SceneComp = Cast<USceneComponent>(&Deref(Ref));
+				auto* SkelComp = Cast<USkeletalMeshComponent>(&Deref(SkeletalRef));
+				if (!SceneComp || !SkelComp) return false;
+				const int32 BoneIdx = SkelComp->FindBoneIndex(BoneName);
+				if (BoneIdx < 0) return false;
+
+				const FMatrix BoneWorld = SkelComp->GetBoneWorldMatrix(BoneIdx);
+				FVector AxisX(BoneWorld.M[0][0], BoneWorld.M[0][1], BoneWorld.M[0][2]);
+				FVector AxisY(BoneWorld.M[1][0], BoneWorld.M[1][1], BoneWorld.M[1][2]);
+				FVector AxisZ(BoneWorld.M[2][0], BoneWorld.M[2][1], BoneWorld.M[2][2]);
+				if (AxisX.SizeSquared() > 1e-12f) AxisX = AxisX.Normalized(); else AxisX = FVector(1, 0, 0);
+				if (AxisY.SizeSquared() > 1e-12f) AxisY = AxisY.Normalized(); else AxisY = FVector(0, 1, 0);
+				if (AxisZ.SizeSquared() > 1e-12f) AxisZ = AxisZ.Normalized(); else AxisZ = FVector(0, 0, 1);
+
+				FMatrix BoneRigid = FMatrix::Identity;
+				BoneRigid.M[0][0] = AxisX.X; BoneRigid.M[0][1] = AxisX.Y; BoneRigid.M[0][2] = AxisX.Z;
+				BoneRigid.M[1][0] = AxisY.X; BoneRigid.M[1][1] = AxisY.Y; BoneRigid.M[1][2] = AxisY.Z;
+				BoneRigid.M[2][0] = AxisZ.X; BoneRigid.M[2][1] = AxisZ.Y; BoneRigid.M[2][2] = AxisZ.Z;
+				BoneRigid.M[3][0] = BoneWorld.M[3][0];
+				BoneRigid.M[3][1] = BoneWorld.M[3][1];
+				BoneRigid.M[3][2] = BoneWorld.M[3][2];
+
+				const FVector Off = LocalOffset.value_or(FVector(0, 0, 0));
+				const FRotator Rot = LocalRot.value_or(FRotator(0, 0, 0));
+				const FVector Scl = LocalScale.value_or(FVector(1, 1, 1));
+				const FMatrix FinalWorld = FTransform(Off, Scl, FQuat(Rot)).GetLocalMatrix() * BoneRigid;
+				SceneComp->SetWorldTransform(FinalWorld, false);
+				return true;
+			},
 			"ResetPose", [](const FLuaComponentRef& Ref)
 			{
 				if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))

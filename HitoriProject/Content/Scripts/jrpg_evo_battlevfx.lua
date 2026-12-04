@@ -13,6 +13,9 @@
 --   사제 회복                  → 시전자 앞에 직업색 리본 + 회복받은 아군마다 힐   Battle.DamageApplied (아군, isHeal)
 --   사제 소프트 스킬           → 살아있는 아군 전원 힐(축복)             Battle.BuffChanged (새로 생긴 버프)
 --   성기사 강화                → 대상 아군에 성기사 강화 스킬 (+ 빛 기능 뒤에는 빛 버프 오라)   Battle.BuffChanged (paladin)
+--   성민 도발                  → 시전자 붉은 기운 + 살아있는 적마다 분노 마크   Battle.BuffChanged (taunt)
+--   진화 단계가 오를 때          → 아군(전투 3명 + 필드 플레이어)에 진화 빛기둥   Evo.OnChanged (기능 획득 연출·디버그 키 모두)
+--     진화 연출은 세계가 바뀌는 순간이라 파티클 기능 전에도 보인다 (force)
 --   6단계 빛: 적 눈부심         → 살아있는 적마다 눈부심 섬광             Battle.BuffChanged (enemy_blind)
 --   적 공격 판정               → 쳐내기 파동 / 회피 잔상+발밑 먼지 / 피격 타격 임팩트   Battle.DefenseJudge
 --     속성 공격(8단계)         → 전기 = 번개, 불 = 불 마법 폭발 (판정과 상관없이 공격 자체 연출)
@@ -113,9 +116,15 @@ Handlers["Battle.AttackJudge"] = function(p)
         VFX.PlayPriestAttack(hero, enemy)
         return
     end
-    if not BattleVFX.ArcherIds[heroId] then return end
-    local dist = enemy and math.max(1.0, Dist2D(hero, enemy) - 0.6) or 6.5
-    VFX.PlayArrowTrail(hero, heroId, { distance = dist, height = BattleVFX.ArrowHeight })
+    if BattleVFX.ArcherIds[heroId] then
+        local dist = enemy and math.max(1.0, Dist2D(hero, enemy) - 0.6) or 6.5
+        VFX.PlayArrowTrail(hero, heroId, { distance = dist, height = BattleVFX.ArrowHeight })
+        return
+    end
+    -- 근접 무기(바바리안·탱커·성기사)는 판정 직후 스윙 시작 시점부터 무기 끝 리본을 켠다
+    if not BattleVFX.MageIds[heroId] then
+        VFX.PlayWeaponSlash(hero, heroId, { duration = 0.50 })
+    end
 end
 
 -- 광폭 연타: 전투 코드가 DoAttack을 켜기 직전에 불린다 (피해를 먼저 넣고 애니 bool을 켠다)
@@ -212,6 +221,12 @@ Handlers["Battle.BuffChanged"] = function(p)
                     VFX.PlayPaladinSkill(hero)
                     if Evo.HasFor(hero, "Light") then VFX.PlayPaladinBuff(hero) end   -- 6단계 빛: 빛 버프 오라를 겹친다
                 end
+            elseif b.id == "taunt" then
+                local hero = HeroActor(b.slotIdx)
+                if hero then VFX.PlayTaunt(hero, AliveEnemies()) end
+                if HeroId(b.slotIdx) == "seongmin" and type(PlaySound2D) == "function" then
+                    pcall(PlaySound2D, "Content/Sounds/SFX/SFX_TankerTaunt_TakeL.mp3", 0.90, 1.0)
+                end
             elseif b.id == "enemy_blind" then
                 for _, enemy in ipairs(AliveEnemies()) do VFX.PlayDazzleFlash(enemy) end
             end
@@ -229,13 +244,28 @@ local function OnEvent(name, payload)
     if fn and type(payload) == "table" then fn(payload) end
 end
 
+-- 진화 단계가 오르면 아군에게 진화 빛기둥 (내려갈 때는 없음)
+BattleVFX.EvolutionTargets = { "BattleHero_1", "BattleHero_2", "BattleHero_3", "Player" }
+local function OnEvoChanged(new, old)
+    if not (new and old) or new <= old then return end
+    for _, name in ipairs(BattleVFX.EvolutionTargets) do
+        local a = GetActorByName(name)
+        if a and a:IsValid() then VFX.PlayEvolution(a, { force = true }) end
+    end
+end
+
 -- jrpg_battle은 게임 디렉터(jrpg_main)가 불러온다. 먼저 require하지 않고, 불러온 뒤에 한 번만 구독한다
 local Subscribed = false
+local EvoHooked = false   -- 모듈은 씬이 바뀌어도 남으므로 한 번만 등록한다
 function BattleVFX.Tick(dt)
     Clock = Clock + (dt or 0)
+    if not EvoHooked then
+        EvoHooked = true
+        Evo.OnChanged(OnEvoChanged)
+    end
     if Subscribed then return end
-    local B = package.loaded["jrpg_battle"]
-    if type(B) ~= "table" or type(B.Subscribe) ~= "function" then return end
+    local ok, B = pcall(require, "jrpg_battle")
+    if not ok or type(B) ~= "table" or type(B.Subscribe) ~= "function" then return end
     BattleModule = B
     B.Subscribe(OnEvent)
     Subscribed = true

@@ -62,14 +62,63 @@ Hero.Meshes = {
     seongmin  = { Mesh = "FBX/Hero_WarriorTanker/Hero_WarriorTanker.fbx.bin" },
     jonggon   = { Mesh = "FBX/Hero_Archer/Hero_Archer.fbx.bin" },
     seokwon   = { Mesh = "FBX/Hero_Mage/Hero_Mage.fbx.bin", MeshScale = 100,
-                  Textures = { { When = "Daphne_R_diff", Normal = Tex .. "Hero_Mage/Textures/Daphne_R_norm.png" },
-                               { When = false, Base = Tex .. "Hero_Mage/Textures/Daphne_R_hair_diff.png" } } },
+                  Textures = { { When = "Daphne_R_diff", Normal = Tex .. "Hero_Mage/Textures/Daphne_R_norm.png", Color = { 1, 1, 1 } },
+                               { When = false, Base = Tex .. "Hero_Mage/Textures/Daphne_R_hair_diff.png", Color = { 0.24, 0.20, 0.30 } } } },
     seunghyun = { Mesh = "FBX/Hero_Cleric/Hero_Cleric.fbx.bin" },
     jeonghwan = { Mesh = "FBX/Hero_Paladin/Hero_Paladin.fbx.bin" },
 }
 Hero.MeshBaseScale = 0.01
 Hero.MeshYaw = 0
 Hero.DefaultColor = { 0.86, 0.86, 0.88 }
+
+-- 직업별 무기/방패 (4단계 스태틱 메시부터 캐릭터 손 본에 부착되어 함께 보인다. 활 딜러는 메시에 활이 포함되어 제외)
+--   Bone   : 공용 믹사모 스켈레톤 본 이름 ("mixamorig:RightHand" / "mixamorig:LeftHand")
+--   Mesh   : 임포트된 스태틱 메시 경로 (Content 기준, Blender FBX라 기본 스케일 0.01)
+--   Offset : 본 로컬 오프셋 (m), Rot : 본 로컬 회전 (Pitch, Yaw, Roll 도), Scale : 배율 (기본 1.0 → 0.01 적용)
+Hero.WeaponBaseScale = 0.01
+Hero.Weapons = {
+    junwon = {
+        { Slot = "Main", Bone = "mixamorig:RightHandMiddle1",
+          Mesh = "FBX/Weapon_BarbarianAxe/Weapon_BarbarianAxe_Static.fbx.bin",
+          BaseTex = Tex .. "Weapon_BarbarianAxe/Textures/T_Weapon_BarbarianAxe_Base.jpg",
+          Offset = { 0.0, 0.03, 0.02 }, Rot = { 0, 0, 90 }, Scale = 1.0 },
+    },
+    seongmin = {
+        { Slot = "Main", Bone = "mixamorig:RightHandMiddle1",
+          Mesh = "FBX/Weapon_TankSword/Weapon_TankSword_Static.fbx.bin",
+          BaseTex = Tex .. "Weapon_TankSword/Textures/T_Weapon_TankSword_Base.jpg",
+          NormTex = Tex .. "Weapon_TankSword/Textures/T_Weapon_TankSword_Normal.jpg",
+          Offset = { 0.0, 0.03, 0.02 }, Rot = { 0, 0, 90 }, Scale = 1.0 },
+        { Slot = "Off", Bone = "mixamorig:LeftHand",
+          Mesh = "FBX/Weapon_TankShield/Weapon_TankShield_Static.fbx.bin",
+          BaseTex = Tex .. "Weapon_TankShield/Textures/T_Weapon_TankShield_Base.jpg",
+          NormTex = Tex .. "Weapon_TankShield/Textures/T_Weapon_TankShield_Normal.jpg",
+          Offset = { -0.04, 0.02, 0.04 }, Rot = { 0, -90, 0 }, Scale = 0.92 },
+    },
+    seokwon = {
+        { Slot = "Main", Bone = "mixamorig:RightHandIndex1",
+          Mesh = "FBX/Weapon_MageStaff/Weapon_MageStaff_Static.fbx.bin",
+          BaseTex = Tex .. "Weapon_MageStaff/Textures/T_Weapon_MageStaff_Base.png",
+          NormTex = Tex .. "Weapon_MageStaff/Textures/T_Weapon_MageStaff_Normal.png",
+          Offset = { 0.0, 0.01, -0.04 }, Rot = { 0, 0, -90 }, Scale = 1.0 },
+    },
+    seunghyun = {
+        { Slot = "Main", Bone = "mixamorig:RightHandMiddle1",
+          Mesh = "FBX/Weapon_ClericStaff/Weapon_ClericStaff_Static.fbx.bin",
+          BaseTex = Tex .. "Weapon_ClericStaff/Textures/T_Weapon_ClericStaff_Base.png",
+          NormTex = Tex .. "Weapon_ClericStaff/Textures/T_Weapon_ClericStaff_Normal.png",
+          Offset = { 0.0, 0.03, 0.02 }, Rot = { 0, 0, 90 }, Scale = 1.0 },
+    },
+    jeonghwan = {
+        { Slot = "Main", Bone = "mixamorig:RightHandIndex1",
+          Mesh = "FBX/Weapon_PaladinSword/Weapon_PaladinSword_Static.fbx.bin",
+          BaseTex = Tex .. "Weapon_PaladinSword/Textures/T_Weapon_PaladinSword_Base.png",
+          Offset = { 0.0, 0.03, 0.02 }, Rot = { 0, 0, 90 }, Scale = 1.0 },
+        { Slot = "Off", Bone = "mixamorig:LeftHand",
+          Mesh = "FBX/Weapon_PaladinShield/Weapon_PaladinShield_Static.fbx.bin",
+          Offset = { -0.04, 0.02, 0.04 }, Rot = { -90, 0, 0 }, Scale = 0.92 },
+    },
+}
 
 -- 직업 색은 D의 UI 표를 그대로 쓴다 (UI가 없는 테스트 씬이면 기본값)
 local UIColors
@@ -96,6 +145,77 @@ local function ShowVersion(entry)
     local mesh = Evo.HasFor(entry.Actor, "StaticMesh")
     if entry.Shape and entry.Shape:IsValid() and entry.Shape.Visible == mesh then entry.Shape.Visible = not mesh end
     if entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Visible ~= mesh then entry.Skeletal.Visible = mesh end
+    if entry.WeaponSlots then
+        for _, w in pairs(entry.WeaponSlots) do
+            local want = mesh and w.Active
+            if w.Comp and w.Comp:IsValid() and w.Comp.Visible ~= want then
+                w.Comp.Visible = want
+            end
+        end
+    end
+end
+
+-- 직업에 맞는 무기/방패 컴포넌트를 붙이고 텍스처·Look을 맞춘다 (없는 슬롯은 숨긴다)
+local function DressWeapons(entry, heroId, scale)
+    entry.WeaponSlots = entry.WeaponSlots or {}
+    for _, w in pairs(entry.WeaponSlots) do w.Active = false end
+    local list = Hero.Weapons[heroId]
+    if not list then return end
+
+    for _, spec in ipairs(list) do
+        local compName = "EvoHeroWeapon_" .. spec.Slot
+        local w = entry.WeaponSlots[spec.Slot]
+        local created = not (w and w.Comp and w.Comp:IsValid())
+        local comp
+        if created then
+            comp = entry.Actor:AddStaticMeshComponent(compName, spec.Mesh)
+            w = { Comp = comp, MeshPath = spec.Mesh }
+            entry.WeaponSlots[spec.Slot] = w
+        else
+            comp = w.Comp
+            if w.MeshPath ~= spec.Mesh then
+                comp.StaticMesh = spec.Mesh
+                w.MeshPath = spec.Mesh
+            end
+        end
+        -- 텍스처가 비어 있으면 복사해 둔 텍스처를 채운다
+        if spec.BaseTex or spec.NormTex then
+            for slot = 0, comp:GetNumMaterials() - 1 do
+                local cur = comp:GetMaterialTexture(slot, "BaseColorTexture")
+                if spec.BaseTex and (not cur or cur == "" or cur == "WhiteTexture") then
+                    comp:SetMaterialTexture(slot, "BaseColorTexture", spec.BaseTex)
+                end
+                if spec.NormTex then
+                    local curN = comp:GetMaterialTexture(slot, "NormalTexture")
+                    if not curN or curN == "" or curN == "FlatNormalTexture" then
+                        comp:SetMaterialTexture(slot, "NormalTexture", spec.NormTex)
+                    end
+                end
+            end
+        end
+        Look.RescanComponent(entry.Actor, comp)
+        w.Spec = spec
+        w.Scale = Hero.WeaponBaseScale * (spec.Scale or 1.0) * (scale or 1.0)
+        w.Active = true
+    end
+end
+
+local function SyncWeapons(entry)
+    if not (entry.WeaponSlots and entry.Actor:IsValid() and entry.Skeletal and entry.Skeletal:IsValid()) then return end
+    if not Evo.HasFor(entry.Actor, "StaticMesh") then return end
+    for _, w in pairs(entry.WeaponSlots) do
+        if w.Active and w.Comp and w.Comp:IsValid() and w.Spec then
+            local o = w.Spec.Offset or { 0, 0, 0 }
+            local r = w.Spec.Rot or { 0, 0, 0 }
+            local s = w.Scale or Hero.WeaponBaseScale
+            local ov, rv, sv = FVector(o[1], o[2], o[3]), FRotator(r[1], r[2], r[3]), FVector(s, s, s)
+            if not w.Comp:SyncToBone(entry.Skeletal, w.Spec.Bone, ov, rv, sv) then
+                -- 일부 리그는 손가락 본(Middle1 등)이 없을 수 있으므로 오른손/왼손 손목 본으로 폴백
+                local fallback = (w.Spec.Slot == "Off") and "mixamorig:LeftHand" or "mixamorig:RightHand"
+                w.Comp:SyncToBone(entry.Skeletal, fallback, ov, rv, sv)
+            end
+        end
+    end
 end
 
 -- 임포트 때 빠진 텍스처를 슬롯에 채운다 (Hero.Meshes[].Textures 규칙)
@@ -110,6 +230,7 @@ local function FillTextures(comp, rules)
             if hit then
                 if rule.Base then comp:SetMaterialTexture(slot, "BaseColorTexture", rule.Base) end
                 if rule.Normal then comp:SetMaterialTexture(slot, "NormalTexture", rule.Normal) end
+                if rule.Color then comp:SetMaterialVector(slot, "BaseColor", rule.Color[1], rule.Color[2], rule.Color[3], 1) end
                 break
             end
         end
@@ -172,20 +293,22 @@ function Hero.Apply(actor, heroId, scale)
     local heroMesh = Hero.Meshes[heroId]
     if heroMesh and entry.Skeletal and entry.Skeletal:IsValid() then DressSkeletal(entry, heroId, heroMesh, scale) end
 
+    -- 무기/방패: 4단계(StaticMesh)부터 손 본에 붙어 함께 보인다
+    DressWeapons(entry, heroId, scale)
+
     -- 색: 도형은 직업 색. 마네킹(직업 메시 없음)도 직업 색, 직업 메시는 텍스처 색 그대로 (텍스처·빛·깜빡임·회색은 Look이 이 색 위에 얹는다)
     local c = HeroColor(heroId)
     Look.AddComponent(actor, entry.Shape)
     Look.SetColor(actor, entry.Shape, c[1], c[2], c[3])
     if not heroMesh and entry.Skeletal and entry.Skeletal:IsValid() then Look.SetColor(actor, entry.Skeletal, c[1], c[2], c[3]) end
 
-    -- 새로 붙인 도형도 그림자 토글을 따르게 한다
-    if created then
-        local ok, Shadow = pcall(require, "jrpg_evo_shadow")
-        if ok then pcall(Shadow.Apply) end
-    end
+    -- 새로 붙인 도형·무기도 그림자 토글을 따르게 한다
+    local ok, Shadow = pcall(require, "jrpg_evo_shadow")
+    if ok then pcall(Shadow.Apply) end
 
     entry.HeroId, entry.Scale = heroId, scale
     ShowVersion(entry)
+    pcall(SyncWeapons, entry)
 end
 
 -- ── 자리 ↔ 파티원 (A의 Run 상태를 읽기만 한다) ──
@@ -251,10 +374,11 @@ function Hero.Tick(dt)
         Sync(ActorNamed(Hero.FieldActor), run.party[run.leaderIndex or 1])
     end
     for _, entry in pairs(Dressed) do
-        pcall(LockYaw, entry)
         if entry.ScaleFix and entry.Actor:IsValid() and entry.Skeletal:IsValid() then
             entry.Actor:SetComponentRelativeScale(entry.Skeletal.Name, entry.ScaleFix)
         end
+        pcall(LockYaw, entry)
+        pcall(SyncWeapons, entry)
         -- 액터 스크립트(필드 jrpg_player_anim 등)가 BeginPlay·리로드에서 UAL 그래프를 다시 만들면 믹사모 그래프로 되돌린다
         if entry.MeshPath and not entry.GraphFailed and entry.Actor:IsValid() and not AnimSet.IsBuiltFor(entry.Actor, "Mixamo", entry.GraphHero) then
             local ok, err = pcall(BuildGraph, entry)

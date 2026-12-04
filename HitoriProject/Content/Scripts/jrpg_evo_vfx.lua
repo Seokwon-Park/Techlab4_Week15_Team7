@@ -59,6 +59,8 @@ VFX.Templates = {
     Ribbon_Mage      = "Evo/Effects/WeaponRibbon/PS_Ribbon_Mage.particle",
     Ribbon_Priest    = "Evo/Effects/WeaponRibbon/PS_Ribbon_Priest.particle",
     Ribbon_Paladin   = "Evo/Effects/WeaponRibbon/PS_Ribbon_Paladin.particle",
+
+    BossParticleAura = "Evo/Effects/BossAura/PS_BossParticleAura.particle",
 }
 
 -- 진화 8단계(Particle) 여부 검사. opts.force = true면 테스트 씬 등에서 단계 무관하게 재생
@@ -138,7 +140,7 @@ function VFX.PlayHitImpact(targetActor, opts)
         forward  = (opts and opts.forward) or 0.0,
         right    = (opts and opts.right) or 0.0,
         height   = (opts and opts.height) or 1.15,
-        scale    = opts and opts.scale,
+        scale    = (opts and opts.scale) or 1.45,
         force    = opts and opts.force,
     }
     return VFX.Play("HitImpact", targetActor, o)
@@ -435,8 +437,25 @@ function VFX.StopWeaponTrail(actor, compName)
     end
 end
 
--- 5b) 캐릭터 앞에서 검기/마법 호를 그리는 리본 잔상 1회 재생 (코루틴)
---   opts: { radius=1.55, height=1.25, duration=0.28, startDeg=-105, endDeg=105, tilt=0.35, force=bool }
+-- 직업별 무기 끝(Blade/Staff Tip)의 손바닥 본(mixamorig:RightHandMiddle1) 기준 로컬 오프셋(m)
+VFX.WeaponTipOffsets = {
+    junwon    = { 0.0, 0.03,  1.05 },   -- 바바리안 도끼날 끝
+    seongmin  = { 0.0, 0.03,  0.82 },   -- 탱커 검 끝
+    jeonghwan = { 0.0, 0.03,  0.92 },   -- 성기사 검 끝
+    seokwon   = { 0.0, 0.01, -0.98 },   -- 마법사 초승달 스태프 끝
+    seunghyun = { 0.0, 0.03,  0.98 },   -- 사제 황금 스태프 끝
+}
+
+local function FindSkeletalComp(actor)
+    for _, name in ipairs(actor:GetComponentNames()) do
+        local c = actor:GetComponent(name)
+        if c and c:IsSkeletal() then return c end
+    end
+end
+
+-- 5b) 무기 끝에서 나오는 검기/마법 리본 잔상 1회 재생 (코루틴)
+--   4단계(StaticMesh) 이후 무기/스켈레탈이 있으면 실제 오른손 본의 무기 끝을 실시간 추적하고,
+--   그 전(도형 단계)에는 캐릭터 앞 호를 그린다.
 function VFX.PlayWeaponSlash(actor, heroId, opts)
     if not (actor and actor.IsValid and actor:IsValid()) then return end
     if not IsAllowed(actor, opts) then return end
@@ -444,15 +463,46 @@ function VFX.PlayWeaponSlash(actor, heroId, opts)
     local comp = VFX.StartWeaponTrail(actor, heroId, { compName = compName, force = opts and opts.force })
     if not comp then return end
 
-    local radius   = (opts and opts.radius)   or 0.85
-    local height   = (opts and opts.height)   or 1.20
-    local duration = (opts and opts.duration) or 0.26
-    local startRad = math.rad((opts and opts.startDeg) or -110)
-    local endRad   = math.rad((opts and opts.endDeg)   or 110)
-    local tilt     = (opts and opts.tilt)     or 0.24
+    local duration = (opts and opts.duration) or 0.42
+    local tipOff = VFX.WeaponTipOffsets[heroId]
+    local skel = (not (opts and opts.forceArc)) and tipOff and Evo.HasFor(actor, "StaticMesh") and FindSkeletalComp(actor) or nil
+
+    if skel and comp.SyncToBone then
+        local offVec = FVector(tipOff[1], tipOff[2], tipOff[3])
+        local zeroRot = FRotator(0, 0, 0)
+        local trailScale = FVector(1.45, 1.45, 1.45)
+        local boneName = "mixamorig:RightHandMiddle1"
+        if not comp:SyncToBone(skel, boneName, offVec, zeroRot, trailScale) then
+            boneName = "mixamorig:RightHandIndex1"
+            if not comp:SyncToBone(skel, boneName, offVec, zeroRot, trailScale) then
+                boneName = "mixamorig:RightHand"
+            end
+        end
+        if comp:SyncToBone(skel, boneName, offVec, zeroRot, trailScale) then
+            comp:ResetParticles()
+            comp:ActivateParticle(true)
+            StartCoroutine(function()
+                local elapsed = 0
+                while elapsed < duration do
+                    if not (actor:IsValid() and comp:IsValid() and skel:IsValid()) then return end
+                    comp:SyncToBone(skel, boneName, offVec, zeroRot, trailScale)
+                    elapsed = elapsed + GetDeltaTime()
+                    coroutine.yield()
+                end
+                if comp:IsValid() then comp:DeactivateParticle() end
+            end)
+            return
+        end
+    end
+
+    local radius   = (opts and opts.radius)   or 1.20
+    local height   = (opts and opts.height)   or 1.25
+    local startRad = math.rad((opts and opts.startDeg) or -115)
+    local endRad   = math.rad((opts and opts.endDeg)   or 115)
+    local tilt     = (opts and opts.tilt)     or 0.30
 
     -- 시작점으로 먼저 옮긴 뒤 리셋·활성화해야 이전 위치에서 선이 긋지 않는다
-    local x0 = math.cos(startRad) * radius + 0.25
+    local x0 = math.cos(startRad) * radius + 0.40
     local y0 = math.sin(startRad) * radius
     local z0 = height + math.sin(startRad) * tilt
     comp.Location = FVector(x0, y0, z0)
@@ -467,7 +517,7 @@ function VFX.PlayWeaponSlash(actor, heroId, opts)
             -- 빠른 스윙 감속 이징
             local e = 1 - (1 - t) * (1 - t)
             local a = startRad + (endRad - startRad) * e
-            local x = math.cos(a) * radius + 0.25
+            local x = math.cos(a) * radius + 0.40
             local y = math.sin(a) * radius
             local z = height + math.sin(a) * tilt
             comp.Location = FVector(x, y, z)

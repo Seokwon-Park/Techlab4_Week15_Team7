@@ -41,6 +41,7 @@ Boss N already possesses Feature N before the player unlocks it. Evolution toggl
   - Normal mob: gray X made of two crossed bars with a black center block. It lies flat in the 2D top-down view and stands facing the party from 3D onward.
   - Boss: black sphere with 4 radial spikes and a 3-horn crown (spiked mine).
   - Final Boss (`수료 심사`): same silhouette with 8 radial spikes and a deep violet core (red stays reserved for danger cells).
+- Enemy models (Static Mesh onward): bosses use one model per feature, and mobs pick a random mob model per enemy type. Enemies carry no weapon meshes and attack bare-bodied; weapon assets are hero-only. The Stage 4+ weapon-shape telegraph therefore cannot rely on an enemy weapon mesh (open item for the combat owner).
 
 **Pre-Animation Motion Fallbacks** (Battle requests only an action verb; evolution picks tween vs animation):
 - Attack: lunge toward target and return (tween)

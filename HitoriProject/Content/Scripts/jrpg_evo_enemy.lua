@@ -62,15 +62,48 @@ local function Join(...)
 end
 
 local BossCoreZ = 1.15
-local function BossLayout(coreColor, spikeCount, spikeColor)
-    return Join(
-        { { Mesh = "Sphere", Size = { 1.4, 1.4, 1.4 }, Z = BossCoreZ, Rot = { 0, 0, 0 }, Color = coreColor } },
+local Boss01Tex = "Content/Evo/Enemies/Boss01/T_Boss01_Pattern.png"
+local White = { 1.0, 1.0, 1.0 }
+local ToneDark = { 0.22, 0.23, 0.27 }
+local ToneMid  = { 0.52, 0.55, 0.62 }
+local ToneLit  = { 0.86, 0.90, 0.96 }
+
+local function BossLayout(coreColor, spikeCount, spikeColor, baseTex)
+    local parts = Join(
+        { { Mesh = "Sphere", Size = { 1.4, 1.4, 1.4 }, Z = BossCoreZ, Rot = { 0, 0, 0 }, Color = coreColor, BaseTex = baseTex } },
         Spikes(spikeCount, 45, { 0.5, 0.5, 1.75 }, BossCoreZ, spikeColor),
         {
-            { Mesh = "Cone", Size = { 0.55, 0.55, 1.65 }, Z = BossCoreZ, Rot = { 0, 0, 0 },    Color = Pale },   -- 정수리 뿔
-            { Mesh = "Cone", Size = { 0.38, 0.38, 1.45 }, Z = BossCoreZ, Rot = { 35, 90, 0 },  Color = Pale },   -- 양옆 뿔 (좌우 쌍)
-            { Mesh = "Cone", Size = { 0.38, 0.38, 1.45 }, Z = BossCoreZ, Rot = { -35, 90, 0 }, Color = Pale },
+            { Mesh = "Cone", Size = { 0.55, 0.55, 1.65 }, Z = BossCoreZ, Rot = { 0, 0, 0 },    Color = Pale, BaseTex = baseTex },   -- 정수리 뿔
+            { Mesh = "Cone", Size = { 0.38, 0.38, 1.45 }, Z = BossCoreZ, Rot = { 35, 90, 0 },  Color = Pale, BaseTex = baseTex },   -- 양옆 뿔 (좌우 쌍)
+            { Mesh = "Cone", Size = { 0.38, 0.38, 1.45 }, Z = BossCoreZ, Rot = { -35, 90, 0 }, Color = Pale, BaseTex = baseTex },
         })
+    if baseTex then
+        for _, p in ipairs(parts) do p.BaseTex = baseTex end
+    end
+    return parts
+end
+
+-- 보스 2(3D 보스) 및 보스 3(1+2 결합)용 입체 다면체 도형:
+-- 2D 직교 탑뷰에서도 3면의 밝기 차이와 대각선 기울기(Pitch/Roll 35도)로 확연한 3D 입체감이 드러난다.
+local function Boss3DLayout(baseTex)
+    local c1 = baseTex and { 0.65, 0.68, 0.75 } or ToneDark
+    local c2 = baseTex and { 0.90, 0.92, 0.96 } or ToneMid
+    local c3 = baseTex and White or ToneLit
+    return {
+        -- 하단 어두운 받침 (비스듬히 눕힌 다각형 베이스)
+        { Mesh = "Cube", Size = { 1.55, 1.55, 0.42 }, Z = 0.42, Rot = { 12, 22, 12 },  Color = c1, BaseTex = baseTex },
+        -- 중단 입체 다이아몬드 큐브 (3축 대각선 기울기 → 2D 탑뷰에서도 3면이 동시에 보임)
+        { Mesh = "Cube", Size = { 1.25, 1.25, 1.25 }, Z = 1.20, Rot = { 35, 45, 35 },  Color = c2, BaseTex = baseTex, Spin = 26 },
+        -- 중단 교차 큐브 (반대 각도로 겹쳐 복합 팔면체 실루엣)
+        { Mesh = "Cube", Size = { 1.05, 1.05, 1.05 }, Z = 1.20, Rot = { -35, 0, 35 },  Color = c1, BaseTex = baseTex, Spin = -20 },
+        -- 상단 밝은 코어 결정체 (명암 대비로 높이감 강조)
+        { Mesh = "Cube", Size = { 0.68, 0.68, 0.68 }, Z = 1.98, Rot = { 45, 45, 45 },  Color = c3, BaseTex = baseTex, Spin = 42 },
+        -- 사방 입체 모서리 돌기 (원뿔 4개)
+        { Mesh = "Cone", Size = { 0.42, 0.42, 1.55 }, Z = 1.20, Rot = { 65, 45, 0 },   Color = c3, BaseTex = baseTex, Spin = 26 },
+        { Mesh = "Cone", Size = { 0.42, 0.42, 1.55 }, Z = 1.20, Rot = { 65, 135, 0 },  Color = c3, BaseTex = baseTex, Spin = 26 },
+        { Mesh = "Cone", Size = { 0.42, 0.42, 1.55 }, Z = 1.20, Rot = { 65, 225, 0 },  Color = c3, BaseTex = baseTex, Spin = 26 },
+        { Mesh = "Cone", Size = { 0.42, 0.42, 1.55 }, Z = 1.20, Rot = { 65, 315, 0 },  Color = c3, BaseTex = baseTex, Spin = 26 },
+    }
 end
 
 -- Flat = 2D 탑뷰 (위에서 보이는 모양), Stand = 3D (아군 쪽에서 보이는 모양)
@@ -87,18 +120,29 @@ Enemy.Layouts = {
             { Mesh = "Cube", Size = { 0.48, 0.48, 0.48 }, Z = 0.95, Rot = { 0, 0, 45 },  Color = Black },
         },
     },
-    boss  = { Flat = BossLayout(Black, 4, Spike),  Stand = BossLayout(Black, 4, Spike) },
-    final = { Flat = BossLayout(Violet, 8, Pale), Stand = BossLayout(Violet, 8, Pale) },
+    boss       = { Flat = BossLayout(Black, 4, Spike), Stand = BossLayout(Black, 4, Spike) },
+    boss_tex   = { Flat = BossLayout(White, 4, White, Boss01Tex), Stand = BossLayout(White, 4, White, Boss01Tex) },
+    boss_3d    = { Flat = Boss3DLayout(nil), Stand = Boss3DLayout(nil) },
+    boss_audio = { Flat = Boss3DLayout(Boss01Tex), Stand = Boss3DLayout(Boss01Tex) },
+    final      = { Flat = BossLayout(Violet, 8, Pale), Stand = BossLayout(Violet, 8, Pale) },
 }
 
--- 적 데이터 → 모양 (jrpg_battle MakeEnemyInstance와 같은 규칙: kind 없는 보스는 최종 보스)
+-- 적 데이터 → 모양 (보스 1=텍스처, 보스 2=3D 입체 도형, 보스 3=1+2 결합)
+local function BossKindFor(t)
+    local key = t and (t.bossException or t.unlockFeature)
+    if key == "texture" then return "boss_tex" end
+    if key == "3d"      then return "boss_3d" end
+    if key == "audio"   then return "boss_audio" end
+    return "boss"
+end
+
 local function KindOf(t)
     if not t then return "mob" end
     if t.isFinalBoss ~= nil then                       -- 전투 인스턴스: 전투 코드가 이미 정해 둔 값
-        return t.isFinalBoss and "final" or (t.isBoss and "boss" or "mob")
+        return t.isFinalBoss and "final" or (t.isBoss and BossKindFor(t) or "mob")
     end
     if t.kind == "final_boss" then return "final" end   -- 적 데이터 템플릿
-    if t.kind == "boss" then return "boss" end
+    if t.kind == "boss" then return BossKindFor(t) end
     if t.isBoss then return "final" end
     return "mob"
 end
@@ -132,11 +176,12 @@ Enemy.Models = {
                      Textures = { { Base = F .. "Boss_Slasher/Textures/Slasher_D.png", Normal = F .. "Boss_Slasher/Textures/Slasher_N.png" } } },
     Boss_Spider  = { Skeletal = "FBX/Mob_Spider/Mob_Spider.fbx.bin", Size = 3.4, Color = { 0.16, 0.15, 0.18 },
                      Textures = SpiderTextures, Clips = SpiderClips },
-    Boss_Lion    = { Skeletal = "FBX/Boss_Lion/Boss_Lion.fbx.bin", Size = 3.0 },
+    Boss_Lion    = { Skeletal = "FBX/Boss_Lion/Boss_Lion.fbx.bin", Size = 3.0,
+                     Aura = "Evo/Effects/BossAura/PS_BossParticleAura.particle" },
     Boss_Dragon  = { Static = "FBX/Boss_Dragon/Boss_Dragon_Static.fbx.bin", Size = 4.4 },
     Boss_Final   = { Static = "FBX/Boss_Final/Boss_Final_Static.fbx.bin", Size = 3.4 },
     -- 잡몹
-    Mob_Rat      = { Skeletal = "FBX/Mob_Rat/Mob_Rat.fbx.bin", Size = 1.4,
+    Mob_Rat      = { Skeletal = "FBX/Mob_Rat/Mob_Rat.fbx.bin", Size = 4.2,
                      Textures = { { Base = F .. "Mob_Rat/Textures/T_rat_A.png", Normal = F .. "Mob_Rat/Textures/T_rat_N.png" } } },
     Mob_Spider   = { Skeletal = "FBX/Mob_Spider/Mob_Spider.fbx.bin", Size = 1.6, Textures = SpiderTextures, Clips = SpiderClips },
     Mob_Enemy01  = { Static = "FBX/Mob_Enemy01/Mob_Enemy01_Static.fbx.bin", Size = 1.7 },
@@ -167,7 +212,7 @@ local MobPick = {}    -- 적 id → 모델 이름 (한 판 동안 같은 종류�
 local function ModelFor(t, kind)
     if kind == "final" then return Enemy.FinalModel end
     local id = tostring(t and t.id or "?")
-    if kind == "boss" then
+    if kind == "boss" or kind == "boss_tex" or kind == "boss_3d" or kind == "boss_audio" then
         local key = t and (t.bossException or t.unlockFeature)
         if key and Enemy.BossModels[key] then return Enemy.BossModels[key] end
         return Enemy.BossFallback[StringHash(id) % #Enemy.BossFallback + 1]
@@ -196,18 +241,20 @@ local function WantYaw(actor)
     return (GetTopDownYaw() - actor.Rotation.yaw) % 360
 end
 
-local function PlaceParts(entry)
+local function PlaceParts(entry, spinAngle)
     local layout = Enemy.Layouts[entry.Kind][entry.Mode]
     local yaw = WantYaw(entry.Actor)
     local s = entry.Scale
     local feet = entry.FeetPos or FVector(0, 0, 0)
+    local spin = spinAngle or 0
     for i, comp in ipairs(entry.Parts) do
         local p = layout[i]
         if p and comp:IsValid() then
             local info = MeshInfo[p.Mesh]
             entry.Actor:SetComponentRelativeScale(comp.Name, FVector(p.Size[1] * s / info.W, p.Size[2] * s / info.W, p.Size[3] * s / info.H))
             comp.Location = FVector(feet.x, feet.y, feet.z + p.Z * s)
-            comp.Rotation = FRotator(p.Rot[1], p.Rot[2] + yaw, p.Rot[3])
+            local extraYaw = p.Spin and (spin * p.Spin) or 0
+            comp.Rotation = FRotator(p.Rot[1], p.Rot[2] + yaw + extraYaw, p.Rot[3])
         end
     end
     entry.LockedYaw = yaw
@@ -377,6 +424,9 @@ function Enemy.Apply(actor, kind, scale, modelName)
 
     local layout = Enemy.Layouts[kind][entry.Mode]
     local created = false
+    if kind == "boss_tex" or kind == "boss_audio" then
+        Evo.SetAlwaysOn(actor.Name, "Texture")
+    end
     for i, p in ipairs(layout) do
         local comp = entry.Parts[i]
         if not (comp and comp:IsValid()) then
@@ -387,6 +437,12 @@ function Enemy.Apply(actor, kind, scale, modelName)
         elseif comp.StaticMesh ~= p.Mesh then
             comp.StaticMesh = p.Mesh
         end
+        if p.BaseTex then
+            for slot = 0, comp:GetNumMaterials() - 1 do
+                comp:SetMaterialTexture(slot, "BaseColorTexture", p.BaseTex)
+            end
+            Look.RescanComponent(actor, comp)
+        end
         Look.SetColor(actor, comp, p.Color[1], p.Color[2], p.Color[3])
     end
     PlaceParts(entry)
@@ -394,6 +450,26 @@ function Enemy.Apply(actor, kind, scale, modelName)
     if modelName and modelName ~= entry.Model then
         DressModel(entry, modelName)
         created = true
+    end
+
+    -- 보스 8(파티클 보스) 등 모델 전용 상시 오라 휘감기 (예외 기능 Particle 켜고 루프 재생)
+    local modelSpec = modelName and Enemy.Models[modelName] or nil
+    if modelSpec and modelSpec.Aura and actor.AddParticleSystemComponent then
+        Evo.SetAlwaysOn(actor.Name, "Particle")
+        local aura = entry.AuraComp
+        if not (aura and aura:IsValid()) then
+            aura = actor:AddParticleSystemComponent("EvoBossAura", modelSpec.Aura, true)
+            entry.AuraComp = aura
+        elseif aura.ParticleTemplate ~= modelSpec.Aura then
+            aura.ParticleTemplate = modelSpec.Aura
+        end
+        local feet = entry.FeetPos or FVector(0, 0, 0)
+        aura.Location = FVector(feet.x, feet.y, feet.z)
+        aura.Visible = true
+        aura:ActivateParticle(true)
+    elseif entry.AuraComp and entry.AuraComp:IsValid() then
+        entry.AuraComp.Visible = false
+        entry.AuraComp:DeactivateParticle()
     end
 
     if created then
@@ -443,14 +519,21 @@ local function Sync(actor, t, scale)
     end
 end
 
+local BattleMod
 local function BattleEnemies()
-    local B = package.loaded["jrpg_battle"]
-    local state = type(B) == "table" and B.GetBattleState and B.GetBattleState() or nil
+    if BattleMod == nil then
+        local ok, B = pcall(require, "jrpg_battle")
+        BattleMod = (ok and type(B) == "table") and B or false
+    end
+    local state = BattleMod and BattleMod.GetBattleState and BattleMod.GetBattleState() or nil
     return state and state.enemies or nil
 end
 
 local function TickEntry(entry)
     if entry.LockedYaw and math.abs(entry.LockedYaw - WantYaw(entry.Actor)) > 0.25 then PlaceParts(entry) end
+    if entry.AuraComp and entry.AuraComp:IsValid() and entry.AuraComp.Visible then
+        entry.AuraComp.Rotation = FRotator(0, (Clock * 110) % 360, 0)
+    end
     if not entry.Model then return end
     if entry.Fit then
         if (entry.FitWait or 0) > 0 then entry.FitWait = entry.FitWait - 1 else FitModel(entry) end
@@ -490,6 +573,9 @@ function Enemy.Tick(dt)
     end
     for key, entry in pairs(Dressed) do
         if entry.Actor:IsValid() then
+            if (entry.Kind == "boss_3d" or entry.Kind == "boss_audio") and not Evo.HasFor(entry.Actor, "StaticMesh") then
+                pcall(PlaceParts, entry, Clock)
+            end
             local ok, err = pcall(TickEntry, entry)
             if not ok and not entry.TickFailed then
                 entry.TickFailed = true
