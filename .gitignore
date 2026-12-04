@@ -447,15 +447,13 @@ editor.ini
 # Bake 결과 (실행 시 자동 생성, 원본을 수정하면 지우고 다시 실행)
 *.obj.bin
 
-AGENTS.md
-CLAUDE.md
-
 # 빌드 결과 exe가 루트 등에 커밋되지 않게 한다. premake 실행 파일만 예외
 *.exe
 !Setup/Build/premake5.exe
 /Docs/Runtime/ParticleSystem.md
 Tools/SnowMountain/build_snow_mountain.py
-/Tools
+/Tools/*
+!/Tools/Agent/
 /Docs/Runtime/UI/JRPG_BattleUI_Timer_Random.md
 
 # 기본 프로젝트의 생성 파일 (에디터 패키징 결과 Build/Package, 썸네일 Saved/AutoScreenshot.png)
