@@ -20,7 +20,9 @@
 
 ## Textures & Fonts
 
-- **UI Textures** (`HitoriProject/Content/UI/JRPG/Textures/`): 10 `T_UI_*.png` files (`T_UI_ApDiamond`, `T_UI_ApPipOff`, `T_UI_ApPipOn`, `T_UI_BossBarFrame`, `T_UI_ChargeIcon`, `T_UI_CommandBg`, `T_UI_PartyCardActive`, `T_UI_PartyCardBg`, `T_UI_TopLeftCrest`, `T_UI_TurnPillBg`) + portraits (`T_Portrait_*.png`).
+- **UI Textures** (`HitoriProject/Content/UI/JRPG/Textures/`):
+  - 10 `T_UI_*.png` files (`T_UI_ApDiamond`, `T_UI_ApPipOff`, `T_UI_ApPipOn`, `T_UI_BossBarFrame`, `T_UI_ChargeIcon`, `T_UI_CommandBg`, `T_UI_PartyCardActive`, `T_UI_PartyCardBg`, `T_UI_TopLeftCrest`, `T_UI_TurnPillBg`) — retouched to chamfered tech/blueprint styling (`UI-05`); also reused across non-battle Tier 1/2 screen skins (`JRPG_FieldHUD`, `JRPG_Dialogue`, `JRPG_Title`, `JRPG_Pause`).
+  - 6 active hero portraits (`T_Portrait_junwon.png`, `T_Portrait_seongmin.png`, `T_Portrait_jonggon.png`, `T_Portrait_seokwon.png`, `T_Portrait_seunghyun.png`, `T_Portrait_jeonghwan.png`). Legacy prototype portraits removed.
 - **Fonts**:
   - `HitoriProject/Content/Fonts/Galmuri11.json` + `.png` (SIL OFL 1.1, MTSDF 1708x1708, 2,526 glyphs) — Tier 0/1 pixel font.
   - `EngineResources/Fonts/Pretendard.json` + `.png` — Tier 2 high-res font.

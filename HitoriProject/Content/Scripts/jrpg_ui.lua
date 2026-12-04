@@ -1243,6 +1243,110 @@ AddSkin("CommandPanel", "T_UI_CommandBg.png", { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0
 -- Tier 2에서만 보이는 장식 (모두 Visibility 3 표시 전용이라 Opacity로 제어)
 local TIER2_DECOR = { "TopLeftCrest" }
 
+-- 비전투 화면(FieldHUD, Dialogue, Title, Pause) 티어별 스타일 테이블
+-- 각 항목: { widgetKey, childName, tex = { t0, t1, t2 }, col = { [0]=..., [1]=..., [2]=... } }
+-- tex 생략 시 색상만 전환한다 (UBorder/UImage/UButton/UTextBlock 공통 SetColor 지원).
+local NON_BATTLE_SKINS = {
+    -- JRPG_FieldHUD.widget
+    { w = "FieldHUD", name = "ZonePanel",         tex = { "", "", "" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.92 }, [1] = { 0.06, 0.11, 0.18, 0.90 }, [2] = { 0.04, 0.07, 0.14, 0.84 } } },
+    { w = "FieldHUD", name = "StatsPanel",        tex = { "", "", "" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.92 }, [1] = { 0.06, 0.11, 0.18, 0.90 }, [2] = { 0.04, 0.07, 0.14, 0.84 } } },
+    { w = "FieldHUD", name = "ToastPanel",        tex = { "", "", "" },
+      col = { [0] = { 0.10, 0.10, 0.11, 0.94 }, [1] = { 0.08, 0.16, 0.26, 0.92 }, [2] = { 0.08, 0.12, 0.24, 0.92 } } },
+    { w = "FieldHUD", name = "FieldPartyBg",      tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.07, 0.07, 0.08, 0.92 }, [1] = { 0.78, 0.90, 1.00, 0.90 }, [2] = { 1.00, 1.00, 1.00, 0.94 } } },
+    { w = "FieldHUD", name = "ZoneTitle",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 1.00, 0.86, 0.42, 1.00 } } },
+    { w = "FieldHUD", name = "FieldPartyHeader",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.62, 0.92, 1.00, 1.00 }, [2] = { 1.00, 0.88, 0.45, 1.00 } } },
+    { w = "FieldHUD", name = "ToastText",
+      col = { [0] = { 0.90, 0.90, 0.92, 1.00 }, [1] = { 0.70, 0.95, 1.00, 1.00 }, [2] = { 1.00, 0.92, 0.45, 1.00 } } },
+    { w = "FieldHUD", name = "BtnFieldChar1",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.94 }, [1] = { 0.11, 0.20, 0.30, 0.92 }, [2] = { 0.12, 0.18, 0.32, 0.92 } } },
+    { w = "FieldHUD", name = "BtnFieldChar2",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.94 }, [1] = { 0.11, 0.20, 0.30, 0.92 }, [2] = { 0.12, 0.18, 0.32, 0.92 } } },
+    { w = "FieldHUD", name = "BtnFieldChar3",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.94 }, [1] = { 0.11, 0.20, 0.30, 0.92 }, [2] = { 0.12, 0.18, 0.32, 0.92 } } },
+    { w = "FieldHUD", name = "BtnInteract",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.94 }, [1] = { 0.12, 0.28, 0.40, 0.94 }, [2] = { 0.14, 0.24, 0.42, 0.94 } } },
+    { w = "FieldHUD", name = "BtnHelp",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.90 }, [2] = { 0.10, 0.14, 0.24, 0.90 } } },
+    { w = "FieldHUD", name = "BtnBossWarp",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.92 }, [1] = { 0.24, 0.14, 0.18, 0.90 }, [2] = { 0.32, 0.10, 0.14, 0.90 } } },
+
+    -- JRPG_Dialogue.widget
+    { w = "Dialogue", name = "CinemaTopBar",      tex = { "", "", "" },
+      col = { [0] = { 0.06, 0.06, 0.07, 0.92 }, [1] = { 0.04, 0.08, 0.13, 0.90 }, [2] = { 0.02, 0.03, 0.07, 0.88 } } },
+    { w = "Dialogue", name = "DialogueBox",       tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.07, 0.07, 0.08, 0.94 }, [1] = { 0.78, 0.90, 1.00, 0.92 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Dialogue", name = "NamePlate",         tex = { "", "", "" },
+      col = { [0] = { 0.12, 0.12, 0.13, 0.96 }, [1] = { 0.09, 0.18, 0.28, 0.96 }, [2] = { 0.08, 0.12, 0.24, 0.98 } } },
+    { w = "Dialogue", name = "DialogueTopLine",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.95, 0.76, 0.28, 1.00 } } },
+    { w = "Dialogue", name = "SceneBanner",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.96, 0.82, 0.42, 1.00 } } },
+    { w = "Dialogue", name = "SpeakerName",
+      col = { [0] = { 0.92, 0.92, 0.94, 1.00 }, [1] = { 0.62, 0.92, 1.00, 1.00 }, [2] = { 1.00, 0.88, 0.42, 1.00 } } },
+    { w = "Dialogue", name = "NextPrompt",
+      col = { [0] = { 0.82, 0.82, 0.84, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.96, 0.82, 0.38, 1.00 } } },
+    { w = "Dialogue", name = "BtnSkip",
+      col = { [0] = { 0.16, 0.16, 0.18, 0.92 }, [1] = { 0.14, 0.20, 0.28, 0.92 }, [2] = { 0.18, 0.16, 0.24, 0.92 } } },
+
+    -- JRPG_Title.widget
+    { w = "Title",    name = "TitlePanelBg",      tex = { "", TEX_DIR .. "T_UI_CommandBg.png", TEX_DIR .. "T_UI_CommandBg.png" },
+      col = { [0] = { 0.07, 0.07, 0.08, 0.92 }, [1] = { 0.82, 0.92, 1.00, 0.92 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Title",    name = "TitleBadgeBg",      tex = { "", "", "" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.88 }, [1] = { 0.06, 0.12, 0.20, 0.84 }, [2] = { 0.05, 0.08, 0.15, 0.78 } } },
+    { w = "Title",    name = "TitleGoldBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.96, 0.74, 0.24, 1.00 } } },
+    { w = "Title",    name = "TitleKicker",
+      col = { [0] = { 0.84, 0.84, 0.86, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.96, 0.78, 0.34, 1.00 } } },
+    { w = "Title",    name = "TitleSub",
+      col = { [0] = { 0.78, 0.78, 0.80, 1.00 }, [1] = { 0.68, 0.92, 1.00, 1.00 }, [2] = { 0.72, 0.86, 1.00, 1.00 } } },
+    { w = "Title",    name = "TitleBestScore",
+      col = { [0] = { 0.84, 0.84, 0.86, 1.00 }, [1] = { 0.62, 0.92, 1.00, 1.00 }, [2] = { 0.95, 0.84, 0.46, 1.00 } } },
+    { w = "Title",    name = "BtnNewGame",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.94 }, [1] = { 0.12, 0.28, 0.42, 0.94 }, [2] = { 0.14, 0.24, 0.44, 0.94 } } },
+    { w = "Title",    name = "BtnContinue",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.11, 0.20, 0.28, 0.92 }, [2] = { 0.13, 0.17, 0.24, 0.92 } } },
+    { w = "Title",    name = "BtnHowToPlay",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.11, 0.14, 0.22, 0.92 } } },
+    { w = "Title",    name = "BtnCredits",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.11, 0.14, 0.22, 0.92 } } },
+    { w = "Title",    name = "BtnQuit",
+      col = { [0] = { 0.16, 0.16, 0.18, 0.90 }, [1] = { 0.20, 0.14, 0.18, 0.90 }, [2] = { 0.24, 0.11, 0.14, 0.90 } } },
+
+    -- JRPG_Pause.widget
+    { w = "Pause",    name = "PauseCard",         tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.96 }, [1] = { 0.80, 0.90, 1.00, 0.95 }, [2] = { 1.00, 1.00, 1.00, 0.98 } } },
+    { w = "Pause",    name = "PauseTopBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.92, 0.78, 0.42, 1.00 } } },
+    { w = "Pause",    name = "PauseTitle",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.60, 0.92, 1.00, 1.00 }, [2] = { 0.96, 0.88, 0.62, 1.00 } } },
+    { w = "Pause",    name = "BtnResume",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.94 }, [1] = { 0.12, 0.24, 0.34, 0.94 }, [2] = { 0.14, 0.19, 0.27, 0.94 } } },
+    { w = "Pause",    name = "BtnPauseTitle",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.12, 0.15, 0.21, 0.92 } } },
+    { w = "Pause",    name = "BtnPauseQuit",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.16, 0.14, 0.20, 0.92 }, [2] = { 0.14, 0.13, 0.17, 0.92 } } },
+}
+
+local function ApplyNonBattleSkins(tier)
+    for _, s in ipairs(NON_BATTLE_SKINS) do
+        local root = W[s.w]
+        if root and root:IsValid() then
+            if s.tex then
+                SetChildTexture(root, s.name, s.tex[tier + 1] or "")
+            end
+            local c = s.col and s.col[tier]
+            if c then
+                SetChildColor(root, s.name, c[1], c[2], c[3], c[4])
+            end
+        end
+    end
+end
+
 function M.StageToUITier(stage)
     stage = math.floor(stage or 0)
     if stage <= 0 then return 0 end
@@ -1302,6 +1406,7 @@ function M.ApplyUIEvolution(stage, force)
     CurrentUITier = tier
     ApplyFonts(tier)
     ApplyBattleSkin(tier)
+    ApplyNonBattleSkins(tier)
     return tier
 end
 
