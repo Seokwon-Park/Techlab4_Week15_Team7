@@ -18,6 +18,7 @@
 --   Look.RefreshAll()             전부 다시 칠한다 (단계가 바뀌면 자동)
 --   Look.AddComponent(actor, comp)        실행 중에 붙인 컴포넌트도 칠하기 대상에 넣는다
 --   Look.SetColor(actor, comp, r, g, b)   그 컴포넌트의 원래 색을 바꾼다 (직업 색)
+--   Look.RescanComponent(actor, comp)     메시를 바꾼 컴포넌트의 슬롯을 새로 읽는다
 -- ============================================================================
 
 local Evo = require("jrpg_evolution")
@@ -128,6 +129,18 @@ function Look.AddComponent(actor, comp)
     local e = Entry(actor)
     for _, s in ipairs(e.Slots) do
         if s.Comp:IsValid() and s.Comp.Name == comp.Name then return end
+    end
+    ScanComponent(comp, e.Slots)
+    Paint(e)
+end
+
+-- 메시를 바꾼 컴포넌트(SkeletalMesh 교체)의 슬롯을 지우고 새 메시로 다시 읽는다. 슬롯 수·텍스처가 달라지기 때문
+function Look.RescanComponent(actor, comp)
+    if not (actor and actor:IsValid() and comp and comp:IsValid()) then return end
+    local e = Entry(actor)
+    for i = #e.Slots, 1, -1 do
+        local s = e.Slots[i]
+        if not s.Comp:IsValid() or s.Comp.Name == comp.Name then table.remove(e.Slots, i) end
     end
     ScanComponent(comp, e.Slots)
     Paint(e)
