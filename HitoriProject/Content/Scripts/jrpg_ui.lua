@@ -707,12 +707,23 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildVisible(W.Battle, "TurnQueueTxt" .. qIdx, true)
         SetChildText(W.Battle, "TurnQueueTxt" .. qIdx, badgeTxt)
         SetChildVisible(W.Battle, "TurnQueueActive" .. qIdx, isCurrent)
+        if (CurrentUITier or 1) >= 1 then
+            SetChildTexture(W.Battle, "TurnQueueBg" .. qIdx,
+                isCurrent and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
+        end
+        local qAlpha = isCurrent and 1.0 or ((m.hp <= 0 or m.acted) and 0.52 or math.max(0.72, 0.92 - (qIdx - 1) * 0.04))
+        SetChildOpacity(W.Battle, "TurnQueueBg" .. qIdx, qAlpha)
     end
     if not TurnOrderExternal then
         SetChildVisible(W.Battle, "TurnQueueBg4", true)
         SetChildVisible(W.Battle, "TurnQueueTxt4", true)
         SetChildText(W.Battle, "TurnQueueTxt4", isEnemyTurn and "▶ 적 턴" or "적 대기")
         SetChildVisible(W.Battle, "TurnQueueActive4", isEnemyTurn)
+        if (CurrentUITier or 1) >= 1 then
+            SetChildTexture(W.Battle, "TurnQueueBg4",
+                isEnemyTurn and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
+        end
+        SetChildOpacity(W.Battle, "TurnQueueBg4", isEnemyTurn and 1.0 or 0.78)
         for extraIdx = 5, 6 do
             SetChildVisible(W.Battle, "TurnQueueBg" .. extraIdx, false)
             SetChildVisible(W.Battle, "TurnQueueActive" .. extraIdx, false)
@@ -741,10 +752,17 @@ function M.RefreshBattle(Battle, active, turnOrder)
     SetChildText(W.Battle, "LogLine1", Battle.log1 or "")
     SetChildText(W.Battle, "LogLine2", Battle.log2 or "")
 
-    -- 4. Bottom-Right Party Cards (HP 중심, 공용 AP는 SharedApPanel로 통합)
+    -- 4. Bottom-Left Party Cards (현재 턴 아군 강조 + 대기 아군 미세 디밍)
     for i = 1, 3 do
         local m = Run.party[i]
         local isCurrent = (not isIntro) and (not isEnemyTurn) and (i == Battle.activeSlot) and (m.hp > 0)
+        local cardAlpha = (m.hp <= 0) and 0.45 or ((isCurrent or isIntro) and 1.0 or 0.78)
+        SetChildOpacity(W.Battle, "PartyCardBg" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyName" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyStatus" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyHpText" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyHpBar" .. i, cardAlpha)
+
         SetChildText(W.Battle, "PartyName" .. i, m.name)
         local hc = M.GetHeroColor(m.id)
         SetChildColor(W.Battle, "PartyName" .. i, hc[1], hc[2], hc[3], 1.0)
@@ -752,7 +770,11 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildVisible(W.Battle, "PartyActiveBar" .. i, isCurrent)
 
         for _, hid in ipairs(PartyData.HERO_PORTRAIT_IDS) do
-            SetChildVisible(W.Battle, "Portrait" .. i .. "_" .. hid, m.id == hid)
+            local pName = "Portrait" .. i .. "_" .. hid
+            SetChildVisible(W.Battle, pName, m.id == hid)
+            if m.id == hid then
+                SetChildOpacity(W.Battle, pName, cardAlpha)
+            end
         end
 
         local statusStr
@@ -929,6 +951,12 @@ function M.RefreshTurnOrder(entries, activeIdx)
             SetChildColor(W.Battle, txt, c[1] * dim, c[2] * dim, c[3] * dim, 1.0)
             SetChildColor(W.Battle, act, c[1], c[2], c[3], 1.0)
             SetChildVisible(W.Battle, act, isActive)
+            if (CurrentUITier or 1) >= 1 then
+                SetChildTexture(W.Battle, bg,
+                    isActive and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
+            end
+            local pillAlpha = isActive and 1.0 or ((en.state == "dead" or en.state == "done") and 0.52 or math.max(0.72, 0.92 - (q - 1) * 0.04))
+            SetChildOpacity(W.Battle, bg, pillAlpha)
         else
             SetChildVisible(W.Battle, act, false)
         end
@@ -1233,12 +1261,16 @@ end
 for q = 1, 6 do
     AddSkin("TurnQueueBg" .. q, "T_UI_TurnPillBg.png", { 1, 1, 1, 0.88 }, { 0.10, 0.11, 0.14, 0.92 })
 end
-for i = 1, 3 do
-    AddSkin("PartyCardBg" .. i,    "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
-    -- 카드 전체를 덮는 강조 이미지라 Tier 0 단색은 옅게 (글자가 묻히지 않게)
-    AddSkin("PartyActiveBar" .. i, "T_UI_PartyCardActive.png", { 1, 1, 1, 0.96 }, { 0.94, 0.78, 0.34, 0.22 })
-end
-AddSkin("CommandPanel", "T_UI_CommandBg.png", { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0.10, 0.94 })  -- UBorder
+    for i = 1, 3 do
+        AddSkin("PartyCardBg" .. i,    "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
+        -- 카드 전체를 덮는 강조 이미지라 Tier 0 단색은 옅게 (글자가 묻히지 않게)
+        AddSkin("PartyActiveBar" .. i, "T_UI_PartyCardActive.png", { 1, 1, 1, 0.96 }, { 0.94, 0.78, 0.34, 0.22 })
+        AddSkin("SwapCardBg" .. i,     "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
+        AddSkin("EnemySlot" .. i,      "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.92 }, { 0.08, 0.09, 0.12, 0.92 })
+        AddSkin("EnemySelected" .. i,  "T_UI_PartyCardActive.png", { 0.95, 0.87, 0.69, 1.00 }, { 0.94, 0.78, 0.34, 0.25 })
+    end
+    AddSkin("CommandPanel", "T_UI_CommandBg.png",   { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0.10, 0.94 })  -- UBorder
+    AddSkin("QteKeyBg",     "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
 
 -- Tier 2에서만 보이는 장식 (모두 Visibility 3 표시 전용이라 Opacity로 제어)
 local TIER2_DECOR = { "TopLeftCrest" }
