@@ -61,8 +61,13 @@
 - `Evo.Has(feature)` → `"Texture" | "3D" | "Audio" | "StaticMesh" | "Animation" | "Light" | "Shadow" | "Particle" | "Terrain"`
 - 전투와 파티 코드는 `S.GetEvoStage()`, `S.HasEvoFeature(key)`로 묻는다. `key`는 적 데이터의 소문자 이름(`"3d"`, `"anim"` 등)이고, `jrpg_main`이 B의 이름으로 바꿔 잇는다
 - 새 게임을 시작하면 `jrpg_main`이 단계를 0으로 되돌린다
-- 보스를 이겼을 때 단계를 올리는 코드는 아직 없다 (`Battle.Ended`의 `unlockEvo` 참고)
-- 적의 `bossException`은 전투 규칙에만 쓴다. `Evo.SetAlwaysOn`에는 아직 잇지 않았다
+- 보스를 이기고 필드로 돌아오면 `jrpg_main`이 그 적의 `unlockFeature` 단계로 올린다. 이미 얻은 기능이면 그대로 둔다. `"final_boss"`는 엔딩으로 가므로 올리지 않는다
+- 전투를 시작하면 적의 `bossException`을 그 적의 전투 액터(`BattleEnemy`, `BattleEnemy_2`, `BattleEnemy_3`)에 `Evo.SetAlwaysOn`으로 건다. 다음 전투를 시작할 때 지운다
+  - `"texture"`, `"static_mesh"`, `"anim"`, `"light"`, `"shadow"`, `"particle"`: 씬에 `EvoDirector`가 있으면 보스만 그 모습으로 보인다. `"particle"`은 `BattleVFX_Enemy`에도 건다
+  - `"3d"`: 액터별로 켜는 기능이 없다. 보스가 입체로 보이게 하는 것은 콘텐츠로 만든다
+  - `"audio"`: 소리는 액터를 구분하지 않는다. 씬에서 `FX.AllowBoss3Sounds(keys)`로 보스 소리를 허용한다
+  - `"terrain"`: 보스 주변 지형 액터에 씬에서 직접 `Evo.SetAlwaysOn(이름, "Terrain")`을 건다
+  - 필드에 서 있는 보스 액터는 전투가 건드리지 않는다. 씬에서 직접 건다
 
 ---
 
@@ -75,7 +80,13 @@
   - `"VERTICAL"` = `{ "UP", "CENTER", "DOWN" }` (`A/D` 회피 또는 쳐내기)
   - `"ALL_CELLS"` = `{ "UP", "DOWN", "LEFT", "CENTER", "RIGHT" }` (쳐내기 전용)
 - `telegraph`: `"grid"`, `"pattern"`, `"audio"`, `"weapon"`, `"windup"`, `"feint"`, `"flash"`, `"shadow"`, `"particle"`
+  - 전투가 직접 보여 주는 것과 필요한 기능: `"audio"`(`audio`, 타격 220ms 전 예고음), `"feint"`(`anim`, 가짜 돌진), `"flash"`(`light`, 타격 280ms 전 번쩍임), `"shadow"`(`shadow`, 4.2m 뛰어올랐다가 타격 시각에 착지)
+  - 기능을 얻지 못했고 `bossException`도 아니면 예고 없이 보통 공격으로 나온다
+  - `"pattern"`(`texture`)과 `"weapon"`(`static_mesh`)은 안내 문구만 나온다. 무늬와 무기 모양은 적의 에셋으로 보여 준다
+  - `"windup"`과 `"particle"`은 전투 코드가 쓰지 않는다. 낙하 공격의 바닥 그림자 크기도 전투 코드가 바꾸지 않는다
 - `element`: `"none"`(기본), `"fire"`(회피만 가능), `"electric"`(쳐내기만 가능)
+  - `particle`을 얻었거나 `bossException = "particle"`인 적만 속성이 적용된다. 아니면 `"none"`으로 다룬다
+  - `"fire"`는 `"ALL_CELLS"`와 함께 쓰지 않는다. 회피할 칸도 없고 쳐낼 수도 없다
 - `targetRule` (패턴마다): `"random"`(기본), `"lowest_hp"`, `"all_allies"`(파티 전체)
   - 도발 중이면 `"random"`과 `"lowest_hp"`는 도발한 탱커를 노린다. `"all_allies"`에는 도발이 듣지 않는다
 - `patternSelect` (적마다): `"cycle"`(순서대로, 기본), `"random"`, `"hp_phase"`
@@ -121,7 +132,7 @@ s2_boss = {
     stage      = 2,
     isBoss     = true,
     enemies    = { "s2_boss_3d" },  -- 1~3마리
-    tutorialId = "tut_s2_boss_3d",
+    tutorialId = "dodge_3d",        -- jrpg_text.lua의 TUTORIAL_LINES 키
     introMsg   = "2D 세상에서 혼자 입체로 회전하는 적이 나타났다!",
 }
 ```
@@ -129,7 +140,10 @@ s2_boss = {
 - `ENCOUNTER_DB`도 `ENEMY_DB`처럼 `jrpg_data_enemy.lua`가 반환하는 테이블에 넣는다
 - `Battle.Start(id)`는 `ENCOUNTER_DB`에서 먼저 찾고, 없으면 `ENEMY_DB`의 적 하나로 시작한다
 - `ENEMY_DB`에 없는 적 ID는 로그를 남기고 건너뛴다
-- `tutorialId`는 아직 전투 코드가 읽지 않는다
+- `tutorialId`: 전투가 시작될 때 `TUTORIAL_LINES[tutorialId]` 한 줄을 띄운다. 조우 이름이 아니라 기믹 이름(`"dodge_3d"`, `"audio_cue"`, `"shadow_cue"`, `"element"` 등)을 쓴다
+  - 한 번 띄우면 `Tutorial.Seen.<tutorialId>` 게임 값을 1로 저장하고 다시 띄우지 않는다. 같은 ID를 여러 조우에 넣어도 처음 한 번만 나온다
+  - 새 게임을 시작하면 `jrpg_main`이 이 값을 지운다. 체크포인트를 되돌릴 때는 이 값을 되돌리지 않아야 재도전에서 다시 나오지 않는다
+  - `TUTORIAL_LINES`에 없는 ID는 로그만 남긴다
 
 ---
 
@@ -139,7 +153,7 @@ s2_boss = {
 
 | 이벤트명 | 발생 시점 | Payload | 관련 위젯 |
 |---|---|---|---|
-| `Battle.Started` | 전투 진입 | `{ encounterId, isBoss, enemyCount }` | `JRPG_Battle` |
+| `Battle.Started` | 전투 진입 | `{ encounterId, isBoss, enemyCount, tutorialId }` | `JRPG_Battle` |
 | `Battle.TurnStarted` | 턴 시작 | `{ side, slotIdx, actorId, turnQueue, round }` | `TurnOrderPanel`, `TurnQueueBg1..6` |
 | `Battle.ApChanged` | 공용 AP 변동 | `{ ap, maxAp, delta, reason }` | `SharedApPanel`, `SharedApPip1..5_On` |
 | `Battle.TargetChanged` | 대상 적 변경 (쓰러져서 자동으로 바뀔 때 포함) | `{ enemyIdx }` | `EnemySelected1..3` |
@@ -157,7 +171,7 @@ s2_boss = {
 - `result`: `"DODGE"`, `"PARRY"`, `"HIT"`. `DefenseJudge.damage`는 예정 피해이고, 실제로 깎인 값은 `DamageApplied.amount`다
 - `cells`: `{ LEFT = true, CENTER = true, ... }`
 - `buffs`: 지금 걸린 효과 전체 목록 `{ id, turns, slotIdx }`. `id`는 `"soft_skill"`, `"taunt"`, `"paladin"`, `"enemy_blind"`이고, `slotIdx`는 `taunt`와 `paladin`에만 있다
-- `outcome`: `"VICTORY"`, `"DEFEAT"`. `unlockEvo`는 승리했을 때 적의 `unlockFeature`(없으면 `nil`)이고, 전투는 진화 단계를 직접 올리지 않는다
+- `outcome`: `"VICTORY"`, `"DEFEAT"`. `unlockEvo`는 승리했을 때 적의 `unlockFeature`(없으면 `nil`)이고, 단계는 이 이벤트가 아니라 필드로 돌아온 뒤에 오른다 (1.6)
 - `stats`: 이번 전투의 `{ rounds, parry, dodge, damageTaken }`
 
 ---
