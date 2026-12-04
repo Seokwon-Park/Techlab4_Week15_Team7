@@ -37,5 +37,6 @@
 ## Key Engine C++ Binding Files (`Source/Runtime/`)
 
 - `Source/Runtime/Script/LuaBindings.cpp` — Core Lua bindings (`PlaySound2D`, `OpenLevel`, `SetGameValue`/`GetGameValue`, `Widget` runtime setters, coroutines).
+- `Source/Runtime/Script/LuaBindingsInput.cpp` — Input, time, and camera bindings (`StartHitStop`, `StartCameraFade`, `StartCameraShake`) and the screen shatter effect (`StartScreenShatter`, `StopScreenShatter`, `IsScreenShattering`; renderer in `Render/PostProcess/ScreenShatterRenderer.*`).
 - `Source/Runtime/Script/LuaScriptManager.cpp` / `.h` — Engine `require()` loader and `FScopedOwner`.
 - `Source/Runtime/UI/Image.h`, `Border.h`, `TextBlock.h`, `ProgressBar.h`, `Button.h`, `Slider.h`, `Widget.h` — UI widget classes and `EUIVisibility`.
