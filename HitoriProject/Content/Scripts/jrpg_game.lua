@@ -18,25 +18,11 @@
 -- ============================================================================
 
 -- ============================================================================
--- 0. MODULES (require가 없는 엔진이라 직접 불러온다. 모듈은 테이블을 반환해야 한다)
+-- 0. MODULES
 -- ============================================================================
-local LoadedModules, LoadingModules = {}, {}
-function Import(name)
-    if LoadedModules[name] then return LoadedModules[name] end
-    if LoadingModules[name] then error("Import 순환: " .. name, 2) end
-    local chunk, err = loadfile("Content/Scripts/" .. name .. ".lua", "t", _ENV)
-    if not chunk then error("Import 실패: " .. tostring(err), 2) end
-    LoadingModules[name] = true
-    local module = chunk()
-    LoadingModules[name] = nil
-    if type(module) ~= "table" then error("Import: 테이블을 반환해야 함: " .. name, 2) end
-    LoadedModules[name] = module
-    return module
-end
-
-local PartyData = Import("jrpg_data_party")
-local EnemyData = Import("jrpg_data_enemy")
-local Text      = Import("jrpg_text")
+local PartyData = require("jrpg_data_party")
+local EnemyData = require("jrpg_data_enemy")
+local Text      = require("jrpg_text")
 
 -- ============================================================================
 -- 1. DATA TABLES
