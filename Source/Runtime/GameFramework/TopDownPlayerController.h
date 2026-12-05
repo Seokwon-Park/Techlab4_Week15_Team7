@@ -25,6 +25,9 @@ public:
 	// 우클릭 지점 이동을 켜고 끈다. JRPG는 Lua SetClickMoveEnabled(false)로 끈다 (EVO-02)
 	bool bClickMoveEnabled = true;
 
+	// 마우스 시점 회전(휠 드래그·JRPG 숄더뷰 자유 시점)을 켜고 끈다. JRPG는 대화·도움말·진화 연출 중 Lua SetCameraLookEnabled(false) (EVO-03)
+	bool bCameraLookEnabled = true;
+
 protected:
 	void SetupInputComponent() override;
 

@@ -10,6 +10,11 @@ local Judge       = require("jrpg_battle_judge")
 local View        = require("jrpg_battle_present")
 local BattleCam   = require("jrpg_battle_camera")   -- 카메라 샷은 B 모듈이 전투 틀 기준으로 계산
 local Action      = require("jrpg_action")          -- B 동작 모듈 (약속 9: 진화 단계에 따라 트윈/애님 자동 선택)
+local AnimSet     = require("jrpg_evo_animset")     -- 승리 모션이 끝났는지 (EVO-03)
+
+-- 승리 후 필드 복귀까지: 최소 VictoryMinWait초(배너), 승리 모션이 끝날 때까지 기다리되 VictoryMaxWait초를 넘기지 않는다
+local VictoryMinWait = 1.75
+local VictoryMaxWait = 7.0
 
 local M = {}
 
@@ -1050,13 +1055,22 @@ end
 CheckPostDamageFlow = function(allowSummonFollowup)
     if AreAllEnemiesDead() then
         Battle.subState = "VICTORY"
-        Battle.stateTimer = 1.75
+        Battle.stateTimer = VictoryMinWait
+        Battle.victoryElapsed = 0
+        Battle.victoryActors = {}
         for _, e in ipairs(Battle.enemies or {}) do
             SetBattleAnim(GetEnemyActor(e), "IsDead", true)
         end
         for i = 1, 3 do
-            if Run.party[i].hp > 0 then SetBattleAnim(GetSlotActor(i), "IsVictory", true) end
+            if Run.party[i].hp > 0 then
+                local actor = GetSlotActor(i)
+                AnimSet.ResetVictory(actor)
+                SetBattleAnim(actor, "IsVictory", true)
+                table.insert(Battle.victoryActors, actor)
+            end
         end
+        -- 마지막 공격자 뒤 샷에 머물지 않고, 파티 앞으로 돌아 나와 승리 포즈를 정면에서 본다
+        BattleCam.VictoryShot(Battle.victoryActors)
         local isBoss = Battle.isBoss
         SafePlayVFX(Actors.BattleVFX_Enemy, BattleEnemyBasePos + FVector(0, 0, 1.6), 2.5)
         StartCameraShake(isBoss and 1.2 or 0.45)
@@ -2114,6 +2128,8 @@ end
 
 -- 기획서 5.1 / AGENTS.md 4장: 레벨업·골드 없음. 쓰러진 아군 HP=1 복귀, 보스 격파 시 전원 완전 회복
 local function FinishBattleVictory()
+    if Battle.subState == "EVO_REVEAL" or Battle.subState == "DONE" then return end
+    Battle.subState = "DONE"
     local encounterId = Battle.encounterId or "goblin"
     local primary = Battle.enemies and Battle.enemies[1]
     local isBoss = Battle.isBoss
@@ -2123,8 +2139,6 @@ local function FinishBattleVictory()
     SyncSummonActorVisual()
     for i = 1, 3 do ResetAction(GetSlotActor(i)) end
     for _, e in ipairs(Battle.enemies or {}) do ResetAction(GetEnemyActor(e)) end
-    View.Leave(true)
-    BattleCam.Exit()
 
     if encounterId == "tutorial" then
         Run.tutorialDone = true
@@ -2144,6 +2158,8 @@ local function FinishBattleVictory()
         end)
     end
     if Battle.isFinalBoss then
+        View.Leave(true)
+        BattleCam.Exit()
         M.Flow.EnterEndingCutscene()
     else
         ForEachAllHeroes(function(m)
@@ -2151,6 +2167,31 @@ local function FinishBattleVictory()
                 m.hp = 1
             end
         end)
+        if Battle.unlockEvo and M.Flow.PlayBossEvolution then
+            Battle.subState = "EVO_REVEAL"
+            local stats = {
+                rounds = Battle.round,
+                parry  = (Run.parryCount or 0) - (Battle.statBase and Battle.statBase.parry or 0),
+                dodge  = (Run.dodgeCount or 0) - (Battle.statBase and Battle.statBase.dodge or 0),
+            }
+            local frame = BattleCam.GetFrame()
+            local started = M.Flow.PlayBossEvolution(Battle.unlockEvo, {
+                bossName = primary and primary.name or "보스",
+                stats = stats,
+                -- 연출 카메라에서 돌아올 때 전투 카메라로 (결과 요약까지는 아직 전투 화면)
+                returnTarget = frame and frame.Camera or nil,
+                onField = function()
+                    View.Leave(true)
+                    BattleCam.Exit()
+                    M.Flow.EnterField(false)
+                    Run.encounterCooldown = 1.5
+                end,
+            })
+            if started then return end
+            Battle.subState = "DONE"
+        end
+        View.Leave(true)
+        BattleCam.Exit()
         M.Flow.EnterField(false)
         if encounterId == "tutorial" then
             ShowToast("튜토리얼 승리! 동쪽 안개의 초원으로 나아가세요!", 4.0)
@@ -2913,8 +2954,15 @@ function M.Tick(dt, pressed)
 
     elseif Battle.subState == "VICTORY" then
         Battle.stateTimer = Battle.stateTimer - dt
+        Battle.victoryElapsed = (Battle.victoryElapsed or 0) + dt
         if Battle.stateTimer <= 0 then
-            FinishBattleVictory()
+            local allDone = true
+            for _, actor in ipairs(Battle.victoryActors or {}) do
+                if not AnimSet.IsVictoryDone(actor) then allDone = false break end
+            end
+            if allDone or Battle.victoryElapsed >= VictoryMaxWait then
+                FinishBattleVictory()
+            end
         end
 
     elseif Battle.subState == "DEFEAT" then

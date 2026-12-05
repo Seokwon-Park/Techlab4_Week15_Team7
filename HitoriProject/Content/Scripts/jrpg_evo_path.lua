@@ -190,4 +190,119 @@ function Path.Show(featureId, done)
     end)
 end
 
+-- ── 엔딩 월드 파노라마 카메라 (최종 보스 격파 → 엔딩 컷신 / 스태프롤) ───
+-- 씬 배치 규칙 (선택):
+--   EvoEndingCam_1, _2 …  파노라마 경유 카메라(ACameraActor). 2대 이상이면 순서대로 순회 비행
+--   EvoEndingFocus        자동 오르빗 중심점 (없으면 플레이어 위치 또는 원점)
+--   구동 카메라 우선순위: EvoEndingCam -> TitleCamera -> EvoPathCam
+--   (TitleCamera는 파노라마가 끝나면 jrpg_main의 타이틀 오르빗이 이어받으므로 화면이 멈춘 채로 남지 않는다)
+
+Path.PanoramaRadius    = 22.0   -- 자동 파노라마 반경 (m)
+Path.PanoramaHeight    = 11.0   -- 자동 파노라마 기본 높이 (m)
+Path.PanoramaSpeedDeg  = 9.0    -- 자동 파노라마 초당 회전 각도 (deg/s)
+Path.PanoramaLegTime   = 4.5    -- 경유점 1구간 비행 시간 (초)
+
+local PanoramaToken = 0
+local PanoramaActive = false
+
+local function EndingWaypoints()
+    local list = {}
+    for _, a in ipairs(GetAllActors()) do
+        local n = a.Name:match("^EvoEndingCam_(%d+)$")
+        if n then table.insert(list, { a = a, n = tonumber(n) }) end
+    end
+    table.sort(list, function(x, y) return x.n < y.n end)
+    local out = {}
+    for i, t in ipairs(list) do out[i] = t.a end
+    return out
+end
+
+function Path.IsEndingPanoramaActive()
+    return PanoramaActive
+end
+
+function Path.StopEndingPanorama()
+    PanoramaToken = PanoramaToken + 1
+    PanoramaActive = false
+end
+
+function Path.StartEndingPanorama(opts)
+    opts = opts or {}
+    Path.StopEndingPanorama()
+
+    local cam = GetActorByName("EvoEndingCam")
+        or GetActorByName("TitleCamera")
+        or GetActorByName("EvoPathCam")
+    if not (cam and cam:IsValid()) then
+        print("[EvoPath] 엔딩 파노라마용 카메라가 없다 (EvoEndingCam / TitleCamera / EvoPathCam)")
+        return false
+    end
+
+    local waypoints = EndingWaypoints()
+    local focusActor = GetActorByName("EvoEndingFocus") or GetPlayerPawn()
+    local center = (focusActor and focusActor:IsValid()) and focusActor.Location or V(0, 0, 0)
+
+    PanoramaToken = PanoramaToken + 1
+    local myToken = PanoramaToken
+    PanoramaActive = true
+
+    local radius = opts.Radius or Path.PanoramaRadius
+    local height = opts.Height or Path.PanoramaHeight
+    local speedRad = math.rad(opts.SpeedDeg or Path.PanoramaSpeedDeg)
+    local blendIn = opts.BlendTime or 1.2
+
+    if #waypoints >= 2 then
+        cam.Location = waypoints[1].Location
+        cam.Rotation = waypoints[1].Rotation
+    else
+        local startPos = V(center.x + radius, center.y, center.z + height)
+        Aim(cam, startPos, V(center.x, center.y, center.z + 1.5))
+    end
+    SetViewTargetWithBlend(cam, blendIn, "EaseInOut", 2.0)
+
+    StartCoroutine(function()
+        local elapsed = 0
+        if #waypoints >= 2 then
+            local idx = 1
+            while PanoramaToken == myToken do
+                if not cam:IsValid() then break end
+                local nextIdx = (idx % #waypoints) + 1
+                local fromA, toA = waypoints[idx], waypoints[nextIdx]
+                if not (fromA:IsValid() and toA:IsValid()) then break end
+                local fromPos, toPos = fromA.Location, toA.Location
+                local fromLook = fromPos + Forward(fromA.Rotation) * 12.0
+                local toLook   = toPos + Forward(toA.Rotation) * 12.0
+                local legT = 0
+                local legDur = opts.LegTime or Path.PanoramaLegTime
+                while legT < legDur and PanoramaToken == myToken do
+                    if not cam:IsValid() then break end
+                    local k = EaseInOut(math.min(legT / legDur, 1.0))
+                    Aim(cam, Lerp(fromPos, toPos, k), Lerp(fromLook, toLook, k))
+                    wait_frame()
+                    legT = legT + GetDeltaTime()
+                end
+                idx = nextIdx
+            end
+        else
+            while PanoramaToken == myToken do
+                if not cam:IsValid() then break end
+                local angle = elapsed * speedRad
+                local bob = math.sin(elapsed * 0.45) * 1.8
+                local pos = V(
+                    center.x + math.cos(angle) * radius,
+                    center.y + math.sin(angle) * radius,
+                    center.z + height + bob
+                )
+                Aim(cam, pos, V(center.x, center.y, center.z + 1.5))
+                wait_frame()
+                elapsed = elapsed + GetDeltaTime()
+            end
+        end
+        if PanoramaToken == myToken then
+            PanoramaActive = false
+        end
+    end)
+    return true
+end
+
 return Path
