@@ -4,8 +4,8 @@ local M = {}
 
 -- 오리지널 합성 효과음 (AUDIO-01: 임시 음원 Hit/AE86/Footstep 교체). step = 메뉴 이동, chime = 결정
 M.SOUNDS = {
-    hit   = "Content/Sounds/SFX/SFX_Hit.wav",
-    heavy = "Content/Sounds/SFX/SFX_HitHeavy.wav",
+    hit   = "Content/Sounds/SFX/SFX_HitImpact.wav",   -- AUDIO-04: 적·아군 공용 피격음 (구 SFX_Hit.wav)
+    heavy = "Content/Sounds/SFX/SFX_HitImpact.wav",   -- AUDIO-04: 호출부가 피치를 낮춰 무겁게 튼다 (구 SFX_HitHeavy.wav)
     step  = "Content/Sounds/SFX/SFX_UI_Focus.wav",
     chime = "Content/Sounds/SFX/SFX_UI_Click.wav",
 }

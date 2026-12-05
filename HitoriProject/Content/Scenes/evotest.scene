@@ -499,7 +499,7 @@
                                                                                                                                        "Z":  1.0
                                                                                                                                    }
                                                                                                                      },
-                                                                                                       "VolumeMultiplier":  0.0,
+                                                                                                       "VolumeMultiplier":  0.22,
                                                                                                        "bAllowSpatialization":  false,
                                                                                                        "bAutoActivate":  false,
                                                                                                        "bHiddenInGame":  true,
