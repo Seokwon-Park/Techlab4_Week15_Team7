@@ -234,9 +234,10 @@ Handlers["Battle.DamageApplied"] = function(p)
         if enemy then
             if p.source == "LIGHTNING_STRIKE" then
                 VFX.PlayLightningMagic(enemy, { scale = 1.25 })
+            elseif p.source == "ICE_SPEAR" then
+                VFX.PlayIceMagic(enemy)          -- 얼음 창 3발이 원뿔 모양으로 꽂힌 뒤 파편으로 터진다
             elseif p.source == "SKILL" then
-                VFX.PlayFireMagic(enemy)
-                VFX.PlayLightningMagic(enemy, { scale = 0.95 })
+                VFX.PlayFireMagic(enemy, { scale = 1.35 })   -- 폭발 (주문 캐스팅)
             else
                 VFX.PlayFireMagic(enemy)
             end

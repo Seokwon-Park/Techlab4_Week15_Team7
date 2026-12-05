@@ -88,6 +88,12 @@ local SKILL_CONFIG = {
         perHitMult     = 0.70,    -- 적중 1회당 기본 배율 (PERFECT x1.5 / GOOD x1.2, MISS 불발)
         isAoe          = true,    -- 살아있는 적 전원 타격
     },
+    -- 마법사 3번 마법: 얼음 (다른 공격과 같은 마름모 타이밍 1회, 맞히면 얼음 창 3발 + 파편 폭발)
+    iceSpear = {
+        apCost         = 2,
+        mult           = 1.8,     -- ATK 배율 (PERFECT x1.5 / GOOD x1.2를 곱한다, MISS 불발)
+        isAoe          = false,   -- 고른 적 1명
+    },
     -- 6.5 강화 (성기사) — 기획서 3.4 진화 단계에 따라 효과 누적
     paladinBuff = {
         durationRounds  = 2,
@@ -186,7 +192,8 @@ local ROSTER_TEMPLATE = {
         passive = "ARCANE_QTE",
         evadeBonus = 0.0,
         dodgeMult = 1.0,
-        skillName = "주문 캐스팅",
+        skillMenu = true,         -- [2] 스킬을 누르면 폭발 / 낙뢰 / 얼음 중에서 고른다
+        skillName = "폭발",
         skillDesc = "3초 내 W/A/S/D 10개 순서 입력 (키당 ATK x0.4)",
         skillCost = 18,
         apCost = 2,
@@ -198,6 +205,12 @@ local ROSTER_TEMPLATE = {
         skill2ApCost = 3,
         skill2Type = "LIGHTNING_STRIKE",
         skill2Mult = 0.70,
+        skill3Name = "얼음",
+        skill3Desc = "타이밍에 맞춰 얼음 창 3발을 꽂아 터뜨린다 (ATK x1.8)",
+        skill3ApCost = 2,
+        skill3Type = "ICE_SPEAR",
+        skill3Mult = 1.8,
+        melee = true,   -- 기본 공격 때 적 앞으로 다가가 지팡이로 근접 공격 (마법 스킬은 제자리 원거리 시전)
     },
     -- Reserve 2: 백승현 코치님 (사제 · 서포터)
     {
