@@ -13,7 +13,7 @@
 --
 -- 씬은 고치지 않는다. 실행 중에 적 액터에 "EvoEnemy_<n>" 스태틱 메시 컴포넌트를 붙인다.
 --   전투  BattleEnemy / BattleEnemy_2 / BattleEnemy_3  ← jrpg_battle의 Battle.enemies[1~3] (읽기만)
---   필드  ENEMY_DB[].actorName 액터 (Enemy_Goblin 등)   ← jrpg_data_enemy (읽기만)
+--   필드  ENCOUNTER_DB[].actorName 액터 (Enemy_Goblin 등) ← jrpg_data_enemy (읽기만, 모습은 조우의 대표 적)
 --
 --   Enemy.InitScene()            씬 시작 때 한 번 (디렉터가 부른다)
 --   Enemy.Tick(dt)               매 프레임 (디렉터가 부른다). 자리의 적이 바뀌거나 2D↔3D가 바뀌면 다시 입힌다
@@ -482,13 +482,37 @@ end
 -- ── 자리 ↔ 적 (A의 전투 상태, C의 적 데이터를 읽기만 한다) ──
 Enemy.BattleSlots = { "BattleEnemy", "BattleEnemy_2", "BattleEnemy_3" }
 
-local EnemyDB
+-- 필드 적 액터 → 적 템플릿. 액터 이름은 조우(ENCOUNTER_DB)에 있고, 모습은 그 조우의 대표 적(보스가 있으면 보스)을 따른다.
+-- 적 템플릿에 actorName이 직접 있으면 그것도 쓴다 (STAGE-03 전 데이터 호환)
+local FieldEnemies
 local function DB()
-    if EnemyDB == nil then
+    if FieldEnemies == nil then
+        FieldEnemies = {}
         local ok, D = pcall(require, "jrpg_data_enemy")
-        EnemyDB = (ok and type(D) == "table" and D.ENEMY_DB) or false
+        if ok and type(D) == "table" and type(D.ENEMY_DB) == "table" then
+            local seen = {}
+            for _, enc in pairs(D.ENCOUNTER_DB or {}) do
+                if enc.actorName and not seen[enc.actorName] then
+                    local pick
+                    for _, id in ipairs(enc.enemies or {}) do
+                        local t = D.ENEMY_DB[id]
+                        if t and (not pick or (t.kind ~= "mob" and pick.kind == "mob")) then pick = t end
+                    end
+                    if pick then
+                        seen[enc.actorName] = true
+                        table.insert(FieldEnemies, { ActorName = enc.actorName, Template = pick })
+                    end
+                end
+            end
+            for _, t in pairs(D.ENEMY_DB) do
+                if t.actorName and not seen[t.actorName] then
+                    seen[t.actorName] = true
+                    table.insert(FieldEnemies, { ActorName = t.actorName, Template = t })
+                end
+            end
+        end
     end
-    return EnemyDB or nil
+    return FieldEnemies
 end
 
 local Actors, Missing = {}, {}
@@ -565,11 +589,8 @@ function Enemy.Tick(dt)
             end
         end
     end
-    local db = DB()
-    if db then
-        for _, t in pairs(db) do
-            if t.actorName then Sync(ActorNamed(t.actorName), t, 1) end
-        end
+    for _, f in ipairs(DB()) do
+        Sync(ActorNamed(f.ActorName), f.Template, 1)
     end
     for key, entry in pairs(Dressed) do
         if entry.Actor:IsValid() then
