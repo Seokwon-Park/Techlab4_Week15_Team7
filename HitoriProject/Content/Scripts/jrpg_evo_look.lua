@@ -19,6 +19,7 @@
 --   Look.AddComponent(actor, comp)        실행 중에 붙인 컴포넌트도 칠하기 대상에 넣는다
 --   Look.SetColor(actor, comp, r, g, b)   그 컴포넌트의 원래 색을 바꾼다 (직업 색)
 --   Look.RescanComponent(actor, comp)     메시를 바꾼 컴포넌트의 슬롯을 새로 읽는다
+--   Look.RescanActor(actor)               액터 전체를 새로 읽는다 (컴포넌트를 한꺼번에 붙인 뒤)
 -- ============================================================================
 
 local Evo = require("jrpg_evolution")
@@ -156,6 +157,13 @@ function Look.AddComponent(actor, comp)
     end
     ScanComponent(comp, e.Slots)
     Paint(e)
+end
+
+-- 이 액터를 처음부터 다시 읽고 칠한다 (실행 중에 컴포넌트를 한꺼번에 많이 붙인 뒤 한 번만. EVO-09 아레나)
+function Look.RescanActor(actor)
+    if not (actor and actor:IsValid()) then return end
+    Actors[actor.UUID] = nil
+    Paint(Entry(actor))
 end
 
 -- 메시를 바꾼 컴포넌트(SkeletalMesh 교체)의 슬롯을 지우고 새 메시로 다시 읽는다. 슬롯 수·텍스처가 달라지기 때문
