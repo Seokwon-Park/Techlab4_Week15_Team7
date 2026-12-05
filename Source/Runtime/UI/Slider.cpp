@@ -18,6 +18,11 @@ void USlider::SetValue(float InValue)
 	Value = V;
 }
 
+void USlider::SetTrailPercent(float InPercent)
+{
+	TrailPercent = std::clamp(InPercent, 0.0f, 1.0f);
+}
+
 void USlider::SetValueFromX(float X)
 {
 	// 손잡이 중심이 움직이는 구간: 양 끝에서 손잡이 반만큼 안쪽
@@ -56,6 +61,17 @@ void USlider::Paint(FUIDrawList& DrawList, float ParentOpacity) const
 	FLinearColor Bar = BarColor;
 	Bar.A *= Opacity;
 	DrawList.AddRect(FUIRect{ CachedRect.X, MidY - Thick * 0.5f, CachedRect.W, Thick }, Bar);
+
+	// 칩 데미지 잔상 바 (TrailPercent > T일 때 채움 바 뒤쪽에 그린다)
+	const float TrailT = std::clamp(TrailPercent, 0.0f, 1.0f);
+	if (TrailT > T)
+	{
+		const float TrailX = CachedRect.X + Half + (CachedRect.W - Half * 2.0f) * TrailT;
+		FLinearColor TColor = TrailColor;
+		TColor.A *= Opacity;
+		DrawList.AddRect(FUIRect{ CachedRect.X, MidY - Thick * 0.5f, TrailX - CachedRect.X, Thick }, TColor);
+	}
+
 	FLinearColor Fill = FillColor;
 	Fill.A *= Opacity;
 	DrawList.AddRect(FUIRect{ CachedRect.X, MidY - Thick * 0.5f, HandleX - CachedRect.X, Thick }, Fill);

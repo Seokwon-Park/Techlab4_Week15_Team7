@@ -18,6 +18,11 @@ public:
 	void SetValue(float InValue);
 	float GetValue() const { return Value; }
 
+	// 선택형 칩 데미지 잔상 (기본 0 = 미사용, 0~1 정규화 비율)
+	void SetTrailPercent(float InPercent);
+	float GetTrailPercent() const { return TrailPercent; }
+	void SetTrailColor(const FLinearColor& InColor) { TrailColor = InColor; }
+
 	// 마우스로 값이 바뀌었을 때 불린다 (SetValue로는 불리지 않는다).
 	std::function<void(float)> OnValueChanged;
 
@@ -53,4 +58,6 @@ private:
 
 	bool bHovered = false;
 	bool bDragging = false;
+	float TrailPercent = 0.0f;
+	FLinearColor TrailColor = FLinearColor(0.95f, 0.87f, 0.69f, 0.85f);
 };
