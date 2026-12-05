@@ -55,7 +55,7 @@ Boss N already possesses Feature N before the player unlocks it. Evolution toggl
 - **Tier 0** (`Evo.Stage == 0`): Solid monochrome boxes (`TexturePath = ""`), Korean pixel font (`Galmuri11`), no portraits/decorations (class color squares), muted.
 - **Tier 1** (`Evo.Stage 1..4`): Basic `T_UI_*` frames, portraits/gauges visible, pixel font maintained; UI click/focus/turn SFX unlock at `Evo.Stage >= 3`.
 - **Tier 2** (`Evo.Stage 5..9`): High-res font (`Pretendard`), full ornate panels, crests, and highlights.
-- **Audio Gate**: Complete silence during Stages 1-3 before unlocking Audio (Stage 3 Boss defeat), except Boss 3's exception sounds. No commercial audio; free-license or original sounds only. Coach voice cloning/real-name memes require prior consent before presentation.
+- **Audio Gate & 3-Tier Audio Evolution**: Complete silence during Stages 1-3 (`Evo.Stage < 3`) before unlocking Audio (Stage 3 Boss defeat), except Boss 3's exception sounds. Once unlocked (`AUDIO-05`), both BGM and standard SFX evolve across 3 tiers: **Tier 1 (`Evo.Stage 3..5`)** 8-bit chiptune -> **Tier 2 (`Evo.Stage 6..8`)** 16-bit/FM synth -> **Tier 3 (`Evo.Stage 9+` / Final Boss & Ending)** completed full arrangement (details in [Audio](Audio.md#6-three-tier-audio-evolution-audio-05)). No commercial audio; free-license or original sounds only. Coach voice cloning/real-name memes require prior consent before presentation.
 
 ## 5. Boss Evolution Reveal Sequence
 
