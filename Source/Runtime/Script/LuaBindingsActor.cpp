@@ -24,6 +24,7 @@
 #include "Engine/World.h"
 #include "Engine/Level.h"
 #include "Asset/AssetManager.h"
+#include "Engine/Classes/Sound/SoundWave.h"
 #include "Animation/AnimSequence.h"
 #include "Collision/HitResult.h"
 #include "Collision/Ray.h"
@@ -170,6 +171,21 @@ namespace LuaBindingsDetail
 			{
 				for (UActorComponent* Component : Deref(Ref).GetComponents())
 					if (UAudioComponent* Audio = Cast<UAudioComponent>(Component)) { Audio->Stop(); return; }
+			},
+			// [GameJam3 D] 첫 AudioComponent의 소리를 바꾼다 (BGM 전환, AUDIO-01). 재생 중이면 멈추므로 PlayAudio를 다시 부른다.
+			// 경로는 PlaySound2D와 같다. 소리를 못 찾거나 AudioComponent가 없으면 false
+			"SetAudioSound", [](const FLuaActorRef& Ref, const FString& Path) -> bool
+			{
+				USoundWave* Sound = UAssetManager::Get().LoadSound(Path);
+				if (!Sound) return false;
+				for (UActorComponent* Component : Deref(Ref).GetComponents())
+					if (UAudioComponent* Audio = Cast<UAudioComponent>(Component))
+					{
+						Audio->Stop();
+						Audio->SetSound(Sound);
+						return true;
+					}
+				return false;
 			},
 			"UUID", sol::property([](const FLuaActorRef& Ref) { return Ref.UUID; }),
 			"IsValid", [](const FLuaActorRef& Ref) { return Ref.Get() != nullptr; },
