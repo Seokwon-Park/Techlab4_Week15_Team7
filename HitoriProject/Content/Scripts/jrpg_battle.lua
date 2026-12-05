@@ -545,7 +545,12 @@ local function BuildEncounterEnemies(encounterId)
         end
     end
     if #specs == 0 then
-        local base = EnemyData.ENEMY_DB[encounterId] or EnemyData.ENEMY_DB.goblin
+        -- 모르는 id는 1스테이지 잡몹으로 대신한다 (STAGE-03에서 프로토타입 goblin 적이 빠졌다)
+        local base = EnemyData.ENEMY_DB[encounterId] or EnemyData.ENEMY_DB.goblin or EnemyData.ENEMY_DB.s1_mob_wire
+        if not base then
+            print(string.format("[JRPG] 조우 '%s'에 쓸 적 데이터가 없습니다", tostring(encounterId)))
+            base = { id = "unknown", name = "적" }
+        end
         if encounterId == "goblin" then
             table.insert(specs, { tmpl = base, name = "정글 고블린 A", hpMult = 0.65, spd = 13 })
             table.insert(specs, { tmpl = base, name = "정글 고블린 B", hpMult = 0.65, spd = 11 })
@@ -560,9 +565,20 @@ local function BuildEncounterEnemies(encounterId)
 
     local count = math.max(1, math.min(3, #specs))
     local positions = ENEMY_FORMATION_POS[count] or ENEMY_FORMATION_POS[1]
+    -- 같은 적이 둘 이상이면 이름 뒤에 A/B/C를 붙여 대상을 구분한다
+    local sameCount, sameSeen = {}, {}
+    for i = 1, count do
+        local id = specs[i].tmpl.id or "?"
+        sameCount[id] = (sameCount[id] or 0) + 1
+    end
     local list = {}
     for i = 1, count do
         local sp = specs[i]
+        local id = sp.tmpl.id or "?"
+        if not sp.name and sameCount[id] > 1 then
+            sameSeen[id] = (sameSeen[id] or 0) + 1
+            sp.name = (sp.tmpl.name or "적") .. " " .. string.char(64 + sameSeen[id])
+        end
         local actor = Actors[ENEMY_ACTORS[i]]
         local e = MakeEnemyInstance(i, sp.tmpl, sp.name, sp.hpMult, sp.spd, positions[i], actor)
         table.insert(list, e)
@@ -2133,7 +2149,9 @@ local function FinishBattleVictory()
     local encounterId = Battle.encounterId or "goblin"
     local primary = Battle.enemies and Battle.enemies[1]
     local isBoss = Battle.isBoss
-    local tmpl = EnemyData.ENEMY_DB[encounterId] or primary
+    -- 필드 액터 이름은 조우(ENCOUNTER_DB)에 있다. 없으면 예전처럼 적 템플릿에서 찾는다 (STAGE-03)
+    local encounter = EnemyData.ENCOUNTER_DB and EnemyData.ENCOUNTER_DB[encounterId]
+    local tmpl = (encounter and encounter.actorName and encounter) or EnemyData.ENEMY_DB[encounterId] or primary
 
     Battle.summonTurns = 0
     SyncSummonActorVisual()
@@ -2212,7 +2230,7 @@ function M.OnPartySlotClicked(slotIdx)
     if Battle.activeSlot == slotIdx then OpenReserveSwapMenu() end
 end
 
--- 디버그: 전투 즉시 승리 ([F8])
+-- 디버그: 전투 즉시 승리 ([F5])
 function M.DebugForceWin()
     if S.State ~= "BATTLE" or not Battle.enemies then return end
     if Battle.subState == "VICTORY" or Battle.subState == "DEFEAT" then return end
@@ -2248,7 +2266,7 @@ end
 function M.Start(enemyId)
     local encounterId = enemyId or "goblin"
     local encounter = EnemyData.ENCOUNTER_DB and EnemyData.ENCOUNTER_DB[encounterId]
-    local template = encounter or EnemyData.ENEMY_DB[encounterId] or EnemyData.ENEMY_DB.goblin
+    local template = encounter or EnemyData.ENEMY_DB[encounterId] or {}
     S.State = "BATTLE"
     S.InputLock = 0.25
     Run.lastBattleId = encounterId
