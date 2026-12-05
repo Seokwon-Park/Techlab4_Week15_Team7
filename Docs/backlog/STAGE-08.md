@@ -1,9 +1,9 @@
 ---
 id: STAGE-08
 title: Single-World Jungle Campus Main Gameplay Integration
-status: Waiting
-assignee: Unassigned
-branch:
+status: In Progress
+assignee: 황성민
+branch: feature/stage-08
 area: STAGE
 depends_on: []
 created: 2026-12-06
