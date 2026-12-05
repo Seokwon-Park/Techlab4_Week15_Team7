@@ -1013,6 +1013,7 @@ local function ApplyDamageToEnemy(enemy, dmg, sourceLabel)
         isHeal = false,
         isCounter = (sourceLabel == "PARRY_COUNTER"),
         isDead = (enemy.hp <= 0),
+        source = sourceLabel,
     })
     if enemy.hp <= 0 then
         SetBattleAnim(GetEnemyActor(enemy), "IsDead", true)
@@ -1113,7 +1114,7 @@ local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpel
         AdvanceTurn()
         return
     end
-    local isSkill = (Battle.pendingAction == "SKILL")
+    local isSkill = (Battle.pendingAction == "SKILL" or Battle.pendingAction == "LIGHTNING_STRIKE")
     local effAtk = GetHeroEffectiveAtk(active)
     local baseDmg = customBaseDmg or (isSkill and math.floor(effAtk * active.skillMult) or effAtk)
     local variance = math.random(-2, 3)
@@ -1135,8 +1136,11 @@ local function ExecutePlayerDamage(mult, gradeLabel, customBaseDmg, isRangedSpel
     SetBattleAnim(GetSlotActor(Battle.activeSlot), isSkill and "DoSkill" or "DoAttack", true)
     BattleCam.Shot("Attack")
 
+    local actionTitle = (Battle.pendingAction == "LIGHTNING_STRIKE")
+        and (active.skill2Name or "낙뢰")
+        or (isSkill and active.skillName or "공격")
     Battle.log1 = string.format("[%s] %s! %s에게 %d 데미지!",
-        active.name, isSkill and active.skillName or "공격", targetEnemy.name, finalDmg)
+        active.name, actionTitle, targetEnemy.name, finalDmg)
     Battle.log2 = string.format("판정: %s  |  공용 AP: %d/%d", gradeLabel, Battle.ap or 0, Battle.maxAp or 5)
     SetBattleBanner(active.name .. " · " .. gradeLabel .. string.format(" (-%d)", finalDmg), 1.15)
     RefreshBattleUI()
@@ -1330,6 +1334,31 @@ function M.TriggerCommand(cmd)
             return
         end
         AddBattleAP(-apCost, "SKILL2")
+        if active.skill2Type == "LIGHTNING_STRIKE" then
+            local lCfg = SKILL_CFG.lightningStrike or {}
+            Battle.pendingAction = "LIGHTNING_STRIKE"
+            Battle.subState = "TIMING_INPUT"
+            Battle.timingPos = 0.05
+            Battle.lightningHits = 0
+            Battle.lightningSuccess = 0
+            Battle.lightningMaxHits = lCfg.maxHits or 3
+            Battle.lightningTotalDmg = 0
+            local goodMs = BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * (hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0))
+            Battle.timingSpeed = DiamondTimingSpeed(goodMs)
+            S.InputLock = 0.16
+            SetChildVisible(W.Battle, "CommandPanel", false)
+            SetChildVisible(W.Battle, "TimingPanel", Run.debugJudgeWindow and true or false)
+            SetTimingZoneVisual(false)
+            SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", true)
+            BattleCam.Shot("Cast")
+            SetChildText(W.Battle, "TimingPrompt",
+                string.format("[낙뢰 1/%d] 번개가 떨어질 타이밍에 [SPACE / 클릭]!", Battle.lightningMaxHits))
+            SetChildText(W.Battle, "TimingResult",
+                string.format("적중할 때마다 적 전원에게 번개 낙하! (총 %d회)", Battle.lightningMaxHits))
+            SafePlaySound(SOUNDS.chime, 0.72, 1.35)
+            View.AttackTimingStart()
+            return
+        end
         ExecutePartyHealSkill(active, active.skill2Mult or 0.40, active.skill2Name)
 
     elseif cmd == "SKILL" then
@@ -1449,6 +1478,7 @@ function M.TriggerCommand(cmd)
             S.InputLock = 0.10
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "QtePanel", true)
+            UI.ResetMageSequence()
             SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", true)
             BattleCam.Shot("Cast")
             Battle.qteHitMult = mCfg.perKeyMult or 0.40
@@ -1551,10 +1581,14 @@ local function AdvanceTimingNeedle(realDt)
             string.format("정밀사격 x%.1f", Battle.snipeTier and Battle.snipeTier.mult or 2.0), Battle.activeSlot)
     else
         outerMs = BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * softMult)
+        local diamondSub = (Battle.pendingAction == "BERSERK_COMBO") and "광폭 연타 첫 타"
+            or ((Battle.pendingAction == "LIGHTNING_STRIKE")
+                and string.format("낙뢰 %d/%d타", (Battle.lightningHits or 0) + 1, Battle.lightningMaxHits or 3)
+                or "공격 타이밍")
         View.NeedleTwoZones(offsetMs,
             BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackPerfectMs * softMult),
             outerMs, edgeMs,
-            true, "SPACE", (Battle.pendingAction == "BERSERK_COMBO") and "광폭 연타 첫 타" or "공격 타이밍", Battle.activeSlot)
+            true, "SPACE", diamondSub, Battle.activeSlot)
     end
     return offsetMs > outerMs + 30.0 or Battle.timingPos >= 0.98
 end
@@ -1628,6 +1662,58 @@ local function ConfirmTimingInput(timedOut)
             return
         end
         StartBerserkRhythm(dealt, grade)
+        return
+    end
+
+    -- 마법사 2번 마법 낙뢰: 타이밍 바에 맞춰 누를 때마다 즉시 번개 낙하 (기본 3회)
+    if Battle.pendingAction == "LIGHTNING_STRIKE" then
+        local active = GetActiveHero()
+        local targetEnemy = GetSelectedEnemy()
+        local lCfg = SKILL_CFG.lightningStrike or {}
+        local maxHits = Battle.lightningMaxHits or lCfg.maxHits or 3
+        Battle.lightningHits = (Battle.lightningHits or 0) + 1
+
+        if grade ~= "MISS" and targetEnemy then
+            Battle.lightningSuccess = (Battle.lightningSuccess or 0) + 1
+            local perHitMult = (active and active.skill2Mult) or lCfg.perHitMult or 0.70
+            local baseDmg = math.max(1, math.floor(GetHeroEffectiveAtk(active) * perHitMult * mult + 0.5))
+            local dealt = ApplyHeroDamageWithBuffs(
+                Battle.activeSlot, targetEnemy, baseDmg, "LIGHTNING_STRIKE", lCfg.isAoe ~= false
+            )
+            Battle.lightningTotalDmg = (Battle.lightningTotalDmg or 0) + dealt
+            SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoSkill", true)
+            SafePlayVFX(Actors.BattleVFX_Enemy, GetEnemyPos(targetEnemy) + FVector(0, 0, 1.55), 1.8)
+            View.AttackImpact(Battle, grade, targetEnemy.idx)
+            SetBattleBanner(string.format("낙뢰 %d/%d타 %s (-%d)!", Battle.lightningHits, maxHits, grade, dealt), 0.75)
+        else
+            SafePlaySound(SOUNDS.step, 0.5, 0.7)
+            SetBattleBanner(string.format("낙뢰 %d/%d타 MISS! (불발)", Battle.lightningHits, maxHits), 0.65)
+        end
+        RefreshBattleUI()
+
+        if AreAllEnemiesDead() or Battle.lightningHits >= maxHits then
+            active.acted = true
+            Run.totalTurns = Run.totalTurns + 1
+            SetChildVisible(W.Battle, "TimingPanel", false)
+            SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", false)
+            Battle.log1 = string.format("[%s] 낙뢰 완료! (%d/%d 적중 · 총 %d DMG)",
+                active.name, Battle.lightningSuccess or 0, maxHits, Battle.lightningTotalDmg or 0)
+            Battle.log2 = string.format("공용 AP: %d/%d", Battle.ap or 0, Battle.maxAp or 5)
+            SetBattleBanner(string.format("낙뢰 완료! %d/%d 적중 · 총 %d DMG",
+                Battle.lightningSuccess or 0, maxHits, Battle.lightningTotalDmg or 0), 1.1)
+            RefreshBattleUI()
+            CheckPostDamageFlow(false)
+            return
+        end
+
+        -- 다음 낙뢰 타수 준비 (마름모 타이밍바 새 바퀴 + 새 위치)
+        Battle.timingPos = 0.05
+        S.InputLock = 0.14
+        SetChildText(W.Battle, "TimingPrompt",
+            string.format("[낙뢰 %d/%d] 번개가 떨어질 타이밍에 [SPACE / 클릭]!", Battle.lightningHits + 1, maxHits))
+        SetChildText(W.Battle, "TimingResult",
+            string.format("누적 피해: %d  |  적중: %d / %d", Battle.lightningTotalDmg or 0, Battle.lightningSuccess or 0, maxHits))
+        View.AttackTimingStart()
         return
     end
 
@@ -2289,6 +2375,7 @@ end
 -- 매 프레임 Tick
 -- ============================================================================
 function M.Tick(dt, pressed)
+    View.TickStage2D(RealDt(dt), Battle)
     if Battle.bannerTimer and Battle.bannerTimer > 0 then
         Battle.bannerTimer = Battle.bannerTimer - dt
         if Battle.bannerTimer <= 0 then
@@ -2612,7 +2699,8 @@ function M.Tick(dt, pressed)
                     Battle.activeSlot,
                     targetEnemy,
                     Battle.pendingDamage,
-                    Battle.pendingIsSkill and "SKILL" or "ATTACK",
+                    (Battle.pendingAction == "LIGHTNING_STRIKE") and "LIGHTNING_STRIKE"
+                        or (Battle.pendingIsSkill and "SKILL" or "ATTACK"),
                     Battle.pendingForceAoe or false
                 )
             end

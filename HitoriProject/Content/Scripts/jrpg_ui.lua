@@ -80,8 +80,9 @@ function M.CreateWidgets()
     W.Result   = CreateWidget("Content/UI/JRPG/JRPG_Result.widget")
     W.GameOver = CreateWidget("Content/UI/JRPG/JRPG_GameOver.widget")
     W.Pause        = CreateWidget("Content/UI/JRPG/JRPG_Pause.widget")
-    W.Notice       = CreateWidget("Content/UI/JRPG/JRPG_Notice.widget")
-    W.Transition2D = CreateWidget("Content/UI/JRPG/JRPG_Transition2D.widget")
+    W.Notice        = CreateWidget("Content/UI/JRPG/JRPG_Notice.widget")
+    W.Transition2D  = CreateWidget("Content/UI/JRPG/JRPG_Transition2D.widget")
+    W.Battle2DStage = CreateWidget("Content/UI/JRPG/JRPG_Battle2DStage.widget")
     M.ApplyUIEvolution(GetGameValue("Evo.Stage", 0), true)
     -- 진화 단계가 바뀌면 UI 티어·안내 배너·효과음이 자동으로 따라가게 연결
     local P = Present()
@@ -106,6 +107,7 @@ function M.DestroyWidgets()
     SpiralPlaying = false
     DiamondActive = false
     DiamondPressAnim = nil
+    if M.ResetMageSequence then M.ResetMageSequence() end
     EnemyModeIsBoss = true
     TurnOrderExternal = false
     LastEnemies = nil
@@ -1280,6 +1282,8 @@ local function TickDiamondPressAnim(dt)
     end
 end
 
+local TickMageQteAnim
+
 function M.TickBattleOverlays(dt)
     if JudgeTimer > 0 then
         JudgeTimer = JudgeTimer - dt
@@ -1295,6 +1299,7 @@ function M.TickBattleOverlays(dt)
         end
     end
     TickDiamondPressAnim(dt)
+    if TickMageQteAnim then TickMageQteAnim(dt) end
 end
 
 -- ---------------------------------------------------------------- 직업 기술 UI
@@ -1327,23 +1332,172 @@ function M.RefreshArcherCharge(active, stageIdx, chargeRatio, mult)
         string.format("차징 %d단계  ·  판정 칸 %d%%  ·  x%.1f", stage, CHARGE_ZONE_PCT[stage], mult or CHARGE_MULT[stage]))
 end
 
+-- 마법사 주문 캐스팅: 앞 키를 누르면 커지며 알파 0으로 사라지고, 뒤 키들이 부드럽게 앞으로 밀려온다
+local MAGE_SLOT_MAX       = 10
+local MAGE_FRONT_X        = -215.0
+local MAGE_STEP_X         = 66.0
+local MAGE_FRONT_BG       = 74.0
+local MAGE_QUEUE_BG       = 54.0
+local MAGE_FRONT_FONT     = 36.0
+local MAGE_QUEUE_FONT     = 24.0
+local MAGE_PRESS_DUR      = 0.28
+local MAGE_PRESS_SCALE    = 1.90
+local MAGE_SLIDE_SPEED    = 18.0
+
+local MageQte = {
+    active = false,
+    count = 0,
+    currentIdx = 1,
+    slots = {},
+}
+
+function M.ResetMageSequence()
+    MageQte.active = false
+    MageQte.count = 0
+    MageQte.currentIdx = 1
+    MageQte.slots = {}
+    if W.Battle and W.Battle:IsValid() then
+        for i = 1, MAGE_SLOT_MAX do
+            SetChildVisible(W.Battle, "QteSlot_" .. i, false)
+        end
+    end
+end
+
+local function ApplyMageSlot(i, x, y, bgSize, fontSize, opacity, r, g, b, tr, tg, tb)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local slotW = W.Battle:Find("QteSlot_" .. i)
+    if not slotW then return end
+    slotW.Visible = (opacity > 0.01)
+    if not slotW.Visible then return end
+    pcall(function() slotW:SetPosition(x, y) end)
+    slotW.Opacity = math.max(0.0, math.min(1.0, opacity))
+
+    local bg = W.Battle:Find("QteSlotBg_" .. i)
+    if bg then
+        pcall(function() bg:SetOffsets(0.0, 0.0, bgSize, bgSize) end)
+        pcall(function() bg:SetColor(r, g, b, 0.96) end)
+    end
+    local txt = W.Battle:Find("QteSlotTxt_" .. i)
+    if txt then
+        pcall(function() txt:SetFontSize(fontSize) end)
+        pcall(function() txt:SetOffsets(0.0, 0.0, bgSize, bgSize) end)
+        pcall(function() txt:SetColor(tr, tg, tb, 1.0) end)
+    end
+end
+
+TickMageQteAnim = function(dt)
+    if not MageQte.active then return end
+    if not (W.Battle and W.Battle:IsValid()) then
+        MageQte.active = false
+        return
+    end
+    local qtePanel = W.Battle:Find("QtePanel")
+    if qtePanel and not qtePanel.Visible then
+        M.ResetMageSequence()
+        return
+    end
+
+    local lerpT = math.min(1.0, 1.0 - math.exp(-MAGE_SLIDE_SPEED * math.max(0.0, dt)))
+    local curIdx = MageQte.currentIdx
+
+    for i = 1, MageQte.count do
+        local st = MageQte.slots[i]
+        if st then
+            if st.pressElapsed ~= nil then
+                st.pressElapsed = st.pressElapsed + dt
+                local t = math.min(1.0, st.pressElapsed / MAGE_PRESS_DUR)
+                if t >= 1.0 then
+                    SetChildVisible(W.Battle, "QteSlot_" .. i, false)
+                else
+                    local easeOut = 1.0 - (1.0 - t) * (1.0 - t)
+                    local scale = 1.0 + (MAGE_PRESS_SCALE - 1.0) * easeOut
+                    local bg = MAGE_FRONT_BG * scale
+                    local fs = MAGE_FRONT_FONT * scale
+                    local alpha = math.max(0.0, 1.0 - t)
+                    local y = -14.0 * easeOut
+                    ApplyMageSlot(i, st.x, y, bg, fs, alpha, 1.0, 0.92, 0.42, 1.0, 0.96, 0.60)
+                end
+            else
+                local rel = i - curIdx
+                local targetX = MAGE_FRONT_X + rel * MAGE_STEP_X
+                local targetBg = (rel == 0) and MAGE_FRONT_BG or MAGE_QUEUE_BG
+                local targetFs = (rel == 0) and MAGE_FRONT_FONT or MAGE_QUEUE_FONT
+
+                st.x = st.x + (targetX - st.x) * lerpT
+                st.bgSize = st.bgSize + (targetBg - st.bgSize) * lerpT
+                st.fontSize = st.fontSize + (targetFs - st.fontSize) * lerpT
+
+                local baseAlpha = (rel == 0) and 1.0 or 0.84
+                if st.x > 270.0 then
+                    baseAlpha = baseAlpha * math.max(0.0, 1.0 - (st.x - 270.0) / 70.0)
+                end
+
+                if rel == 0 then
+                    ApplyMageSlot(i, st.x, 0.0, st.bgSize, st.fontSize, baseAlpha, 1.0, 0.92, 0.44, 1.0, 0.95, 0.48)
+                else
+                    ApplyMageSlot(i, st.x, 0.0, st.bgSize, st.fontSize, baseAlpha, 0.78, 0.84, 1.0, 0.88, 0.92, 1.0)
+                end
+            end
+        end
+    end
+end
+
 -- 마법사 주문 캐스팅: keys = { "W", "A", ... }, currentIdx = 다음에 입력할 번호 (#keys + 1 이면 완료)
 function M.RefreshMageSequence(keys, currentIdx, remainSec, totalSec)
     keys = keys or {}
     currentIdx = currentIdx or 1
-    local parts = {}
-    for i, k in ipairs(keys) do
-        if i < currentIdx then
-            parts[i] = "-"
-        elseif i == currentIdx then
-            parts[i] = "[" .. k .. "]"
-        else
-            parts[i] = k
+    local count = math.min(MAGE_SLOT_MAX, #keys)
+
+    -- 새 캐스팅 시작 시 슬롯 초기 배치
+    if (not MageQte.active) or currentIdx < MageQte.currentIdx or count ~= MageQte.count then
+        MageQte.active = true
+        MageQte.count = count
+        MageQte.currentIdx = currentIdx
+        MageQte.slots = {}
+
+        -- 기존 정적 텍스트/단일 키캡은 숨기고 애니메이션 키 스트립을 표시
+        SetChildVisible(W.Battle, "QteSeqText", false)
+        SetChildVisible(W.Battle, "QteKeyBg", false)
+        SetChildVisible(W.Battle, "QteKeyText", false)
+
+        for i = 1, MAGE_SLOT_MAX do
+            if i <= count then
+                local rel = i - currentIdx
+                local initX = MAGE_FRONT_X + rel * MAGE_STEP_X
+                local initBg = (rel == 0) and MAGE_FRONT_BG or MAGE_QUEUE_BG
+                local initFs = (rel == 0) and MAGE_FRONT_FONT or MAGE_QUEUE_FONT
+                MageQte.slots[i] = {
+                    x = initX,
+                    bgSize = initBg,
+                    fontSize = initFs,
+                    pressElapsed = (i < currentIdx) and MAGE_PRESS_DUR or nil,
+                }
+                SetChildText(W.Battle, "QteSlotTxt_" .. i, tostring(keys[i]))
+                local baseAlpha = (rel == 0) and 1.0 or 0.84
+                if initX > 270.0 then
+                    baseAlpha = baseAlpha * math.max(0.0, 1.0 - (initX - 270.0) / 70.0)
+                end
+                if i < currentIdx then
+                    SetChildVisible(W.Battle, "QteSlot_" .. i, false)
+                elseif rel == 0 then
+                    ApplyMageSlot(i, initX, 0.0, initBg, initFs, baseAlpha, 1.0, 0.92, 0.44, 1.0, 0.95, 0.48)
+                else
+                    ApplyMageSlot(i, initX, 0.0, initBg, initFs, baseAlpha, 0.78, 0.84, 1.0, 0.88, 0.92, 1.0)
+                end
+            else
+                SetChildVisible(W.Battle, "QteSlot_" .. i, false)
+            end
         end
+    elseif currentIdx > MageQte.currentIdx then
+        -- 방금 입력한 키를 확대·페이드아웃 상태로 전환
+        for k = MageQte.currentIdx, math.min(count, currentIdx - 1) do
+            if MageQte.slots[k] and MageQte.slots[k].pressElapsed == nil then
+                MageQte.slots[k].pressElapsed = 0.0
+            end
+        end
+        MageQte.currentIdx = currentIdx
     end
-    SetChildText(W.Battle, "QteSeqText", table.concat(parts, "  "))
-    local cur = keys[currentIdx]
-    SetChildText(W.Battle, "QteKeyText", cur and string.format("[ %s ]", cur) or "완료")
+
     local remain = math.max(0.0, remainSec or 0.0)
     SetChildSlider(W.Battle, "QteTimerBar", remain / math.max(0.1, totalSec or 3.0))
     SetChildText(W.Battle, "QteTimerText", string.format("남은 시간 : %.1fs", remain))
@@ -1422,6 +1576,7 @@ function M.ResetBattleOverlays()
     end
     M.HideDodgeGrid()
     M.HideDiamondTiming()
+    M.ResetMageSequence()
     JudgeTimer = 0.0
     SetChildShown(W.Battle, "JudgePopupText", false)
     for _, side in ipairs({ "Ally", "Enemy" }) do
