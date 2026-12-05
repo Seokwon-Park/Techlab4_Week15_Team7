@@ -101,8 +101,11 @@ public:
 	void SetWorld(UWorld* InWorld);
 
 	void SetCameraComponent(UCameraComponent* InCameraComponent);
-	// 이 뷰포트가 실제로 그리고 마우스 Ray를 만드는 카메라. 첫 CalcSceneView 전에는 null일 수 있다.
+	// 플레이어 카메라 컴포넌트. 화면은 카메라 매니저 시점(뷰 타깃, 블렌드, 탑뷰, 흔들림)으로 그리므로
+	// 판정에는 아래 GetLastViewContext를 먼저 쓴다. 첫 CalcSceneView 전에는 null일 수 있다.
 	UCameraComponent* GetCameraComponent() const { return CameraComponent; }
+	// 마지막으로 그린 게임 시점. 마우스 Ray와 빌보드 판정이 화면과 같은 시점을 쓰도록 한다. 아직 그리지 않았으면 null.
+	const FViewContext* GetLastViewContext() const { return bHasLastViewProjection ? &LastViewContext : nullptr; }
 
 	void Reset();
 
@@ -140,7 +143,10 @@ private:
 	int32 UIMouseY = 0;
 	FVector2 InputMouseDelta{};
 
-	FMatrix LastViewProjection = FMatrix::Identity;   // CalcSceneView가 마지막으로 만든 행렬 (ProjectWorldToScreen01용)
+	// CalcSceneView가 마지막으로 만든 시점 (ProjectWorldToScreen01, ScreenToWorldRay, 빌보드 판정용)
+	void StoreLastView(const FSceneView& View);
+	FMatrix LastViewProjection = FMatrix::Identity;
+	FViewContext LastViewContext{};
 	bool bHasLastViewProjection = false;
 
 	UWorld* World = nullptr;

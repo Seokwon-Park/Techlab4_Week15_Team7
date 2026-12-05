@@ -72,8 +72,13 @@ bool RayIntersectsTriangleEdges(const FRay& Ray, const FVector& V0, const FVecto
     FVectorRegister RayVector = VectorSIMD::LoadFloat3(&Ray.Direction.X);
     const FVectorRegister rayCrossVec = VectorSIMD::Cross3(RayVector, edge2);
     float det = VectorSIMD::Dot(rayCrossVec, edge1);
-    if (fabs(det) < epsilon)
-    {   // 내적의 결과가 0에 가까우면 180도. 평행한 관계
+    // det는 Ray 방향·두 변 길이의 곱에 비례하므로 그 곱에 대한 비율로 평행을 판정한다.
+    // 고정 기준이면 작은 삼각형이나 크게 키운 메시(로컬 Ray가 짧아짐)에서 맞아도 놓친다.
+    constexpr float ParallelSinSq = 1e-12f;   // sin(사잇각) 1e-6 이하면 평행
+    const float LengthProductSq = VectorSIMD::Dot(RayVector, RayVector)
+        * VectorSIMD::Dot(edge1, edge1) * VectorSIMD::Dot(edge2, edge2);
+    if (det * det <= ParallelSinSq * LengthProductSq)
+    {   // Ray가 삼각형 면과 거의 나란하다 (또는 넓이가 0인 삼각형)
         return false;
     }
 

@@ -930,12 +930,14 @@ bool UWorld::LineTraceSingle(const FRay& WorldRay, FHitResult& OutHit,
 	SCOPE_CYCLE_COUNTER_ALWAYS(EditorStats::STAT_PickingTime_Name);
 	OutHit = FHitResult();
 	float NearestT = std::numeric_limits<float>::max();
+	// 게임 월드는 게임에서 숨긴(bHiddenInGame) 것도 맞히지 않는다. 에디터 월드는 에디터 표시만 본다.
+	const bool bGameView = IsGameWorld();
 
 	const auto TraceComponent = [&](FPrimitiveSceneProxy* Proxy, float& InOutNearestT)
 		{
 			if (UStaticMesh* Mesh = Proxy ? Proxy->GetMesh() : nullptr)
 			{
-				if (!Proxy->IsVisible())
+				if (!Proxy->IsShown(bGameView))
 					return false;
 
 				const FMatrix& WorldToLocal = Proxy->GetWorldToLocal();
@@ -957,7 +959,7 @@ bool UWorld::LineTraceSingle(const FRay& WorldRay, FHitResult& OutHit,
 
 			UPrimitiveComponent* Component = Proxy ? Proxy->GetComponent() : nullptr;
 
-			if (!Component || !Component->IsVisible())
+			if (!Component || !Component->IsShown(bGameView))
 				return false;
 
 			if (UBillboardComponent* Billboard = Cast<UBillboardComponent>(Component))

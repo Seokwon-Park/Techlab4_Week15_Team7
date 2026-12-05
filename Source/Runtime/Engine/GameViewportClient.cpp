@@ -111,8 +111,7 @@ bool FGameViewportClient::ScreenToWorldRay(
 	const uint32 Width = GetWidth();
 	const uint32 Height = GetHeight();
 
-	if (!CameraComponent ||
-		Rect.Width <= 0.0f || Rect.Height <= 0.0f ||
+	if (Rect.Width <= 0.0f || Rect.Height <= 0.0f ||
 		Width == 0 || Height == 0)
 	{
 		return false;
@@ -120,6 +119,36 @@ bool FGameViewportClient::ScreenToWorldRay(
 
 	if (X < 0.0f || Y < 0.0f ||
 		X >= Rect.Width || Y >= Rect.Height)
+	{
+		return false;
+	}
+
+	// 화면에 그린 시점(카메라 매니저의 뷰 타깃, 블렌드, 탑뷰, 흔들림, 현재 화면비)으로 역투영한다.
+	if (bHasLastViewProjection)
+	{
+		const float NdcX = 2.0f * X / Rect.Width - 1.0f;
+		const float NdcY = 1.0f - 2.0f * Y / Rect.Height;
+		const FMatrix InvViewProjection = LastViewProjection.Inverse();
+		FVector4 NearPoint = FVector4(NdcX, NdcY, 0.0f, 1.0f) * InvViewProjection;
+		FVector4 FarPoint = FVector4(NdcX, NdcY, 1.0f, 1.0f) * InvViewProjection;
+		if (std::abs(NearPoint.W) > 1.e-8f && std::abs(FarPoint.W) > 1.e-8f)
+		{
+			NearPoint /= NearPoint.W;
+			FarPoint /= FarPoint.W;
+			const FVector Near(NearPoint.X, NearPoint.Y, NearPoint.Z);
+			const FVector Far(FarPoint.X, FarPoint.Y, FarPoint.Z);
+			const FVector Direction = Far - Near;
+			if (Direction.Dot(Direction) > 1.e-12f)
+			{
+				// 원근은 모든 Ray가 카메라 위치에서 시작한다 (DeProjection과 같다)
+				OutRay->Origin = LastViewContext.bOrthographic ? Near : LastViewContext.CameraPosition;
+				OutRay->Direction = Direction.Normalized();
+				return true;
+			}
+		}
+	}
+
+	if (!CameraComponent)
 	{
 		return false;
 	}
@@ -240,8 +269,7 @@ FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
 				OutView.VignetteIntensity = D.VignetteIntensity;
 			}
 
-			LastViewProjection = OutView.ViewProjectionMatrix;
-			bHasLastViewProjection = true;
+			StoreLastView(OutView);
 			return OutView;
 		}
 	}
@@ -298,9 +326,15 @@ FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
 		OutView.VignetteIntensity = D.VignetteIntensity;
 	}
 
-	LastViewProjection = OutView.ViewProjectionMatrix;
-	bHasLastViewProjection = true;
+	StoreLastView(OutView);
 	return OutView;
+}
+
+void FGameViewportClient::StoreLastView(const FSceneView& View)
+{
+	LastViewProjection = View.ViewProjectionMatrix;
+	LastViewContext = View.ToViewContext();
+	bHasLastViewProjection = true;
 }
 
 bool FGameViewportClient::ProjectWorldToScreen01(const FVector& WorldPos, FVector2& OutScreen01) const
