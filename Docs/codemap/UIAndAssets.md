@@ -7,9 +7,10 @@
 | Widget | Purpose | Key Named Elements |
 |---|---|---|
 | `JRPG_Battle.widget` | Main battle HUD (192 named) | `SharedApPanel`/`SharedApNum`/`SharedApPip1..5_*`, `MultiEnemyPanel`/`EnemySlot1..3`, `TurnQueueBg/Active/Txt1..6`, `DodgeGridPanel`/`DodgeCell_*`, `JudgePopupText`, `DamageNum_{Ally,Enemy}1..3`, `TimingPanel` (`Rhythm*`, `ChargeBar`, `ChargeZone_0..3`), `QtePanel` (`QteSeqText`), `CommandPanel`, `SwapPanel` |
-| `JRPG_Pause.widget` | Pause menu (`Esc` in Field/Battle; Resume / Title / Quit, driven by `UI.RefreshPauseMenu(cursor)`) | `PauseDim`, `PauseCard`, `BtnResume`, `BtnPauseTitle`, `BtnPauseQuit` |
+| `JRPG_Pause.widget` | Pause menu (`Esc` in Field/Battle; Resume / Settings / Title / Quit, driven by `UI.RefreshPauseMenu(cursor)`, `UI.PAUSE_OPTION_COUNT = 4`) | `PauseDim`, `PauseCard`, `BtnResume`, `BtnPauseSettings`, `LblPauseSettings`, `BtnPauseTitle`, `BtnPauseQuit` |
+| `JRPG_Settings.widget` | Settings card (viewport Z 48, above Pause, below Help; opened from Title and Pause; UI-13). Rows 1..4 are mouse sensitivity and master / music / effects volume | `SettingsCard`, `LblSetting1..4`, `SliderSetting1..4`, `ValSetting1..4`, `SettingsAudioNote`, `BtnSettingsBack`, `SettingsHint` |
 | `JRPG_Notice.widget` | Global notice overlay | `TutorialPanel`/`TutorialText`, `NoticeBannerPanel`/`NoticeKicker`/`NoticeTitle`/`NoticeSub` |
-| `JRPG_Title.widget` | Title menu (5 buttons) | `BtnNewGame`, `BtnContinue`, `BtnHowToPlay`, `BtnCredits`, `BtnQuit`, `TitleBestScore` |
+| `JRPG_Title.widget` | Title menu (6 buttons; Settings sits between Continue and How to Play, `UI.TITLE_SETTINGS_IDX = 6`) | `BtnNewGame`, `BtnContinue`, `BtnSettings`, `LblSettings`, `BtnHowToPlay`, `BtnCredits`, `BtnQuit`, `TitleBestScore` |
 | `JRPG_FieldHUD.widget` | Field HUD | `ZoneTitle`, `ObjectiveText`, `TimerText`, `EvoKillsText`, `CheckpointText`, `FieldHpText/Bar1..3`, `ToastPanel` |
 | `JRPG_Result.widget` | Battle/Run result | `StatTime`, `StatParry`, `StatDodge`, `StatDamage`, `StatPerfect`, `TotalScore`, `RankLetter`, `RankTitle` |
 | `JRPG_Dialogue.widget` | Story/NPC dialogue | `SceneBanner`, `SpeakerName`, `DialogueLine1..2`, `BtnSkip`, `BtnAdvance` |

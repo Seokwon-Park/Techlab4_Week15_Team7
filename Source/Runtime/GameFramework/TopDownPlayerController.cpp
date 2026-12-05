@@ -52,7 +52,7 @@ void ATopDownPlayerController::OnCameraRotate(const FInputActionValue& Value)
 		return;
 	const bool bFreeLook = !bClickMoveEnabled && !bShowMouseCursor;
 	if (bFreeLook || IsKeyDown(static_cast<int32>(EKeyCode::MButton)))
-		AddYawInput(Value.Get<FVector2>().X);
+		AddYawInput(Value.Get<FVector2>().X * CameraLookSensitivity);
 }
 
 bool ATopDownPlayerController::GetHitResultUnderCursor(FHitResult& OutHit) const
