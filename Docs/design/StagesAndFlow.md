@@ -48,7 +48,7 @@ Within a stage, Lua session state suffices; across stage level loads, persist vi
 
 ## 4. Non-Goals (Section 20)
 
-Explicitly out of scope: items, inventory, shops, equipment, level-ups, file save/load, branching dialogue, multiple endings, cars/vehicles, fleeing, ambush/preemptive strikes, in-battle resurrection, settings menu (volume/rebind).
+Explicitly out of scope: items, inventory, shops, equipment, level-ups, file save/load, branching dialogue, multiple endings, cars/vehicles, fleeing, ambush/preemptive strikes, in-battle resurrection, key rebinding. (A minimal settings menu for volume and mouse sensitivity is in scope since UI-13; see [Decisions-Resolved](../plan/Decisions-Resolved.md).)
 
 ## 5. Story Trigger Keys & Ending Graduation Sequence
 

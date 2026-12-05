@@ -3,6 +3,7 @@
 #include "Audio/AudioPlatformMiniaudio.h"
 #include "Components/AudioComponent.h"
 #include "Engine/Classes/Sound/SoundWave.h"
+#include <algorithm>
 #include <cmath>
 
 bool FAudioDevice::Init()
@@ -75,6 +76,20 @@ void FAudioDevice::SetEvoAudioAllowed(USoundBase* Sound, bool bAllowed)
 	else if (!bAllowed && Index >= 0) AllowedSounds.RemoveAt(Index);
 }
 
+void FAudioDevice::SetUserVolume(EUserVolume Channel, float Volume)
+{
+	const int32 Index = static_cast<int32>(Channel);
+	if (Index < 0 || Index >= static_cast<int32>(EUserVolume::Count)) return;
+	UserVolumes[Index] = std::isfinite(Volume) ? std::clamp(Volume, 0.0f, 1.0f) : 1.0f;
+}
+
+float FAudioDevice::GetUserVolume(EUserVolume Channel) const
+{
+	const int32 Index = static_cast<int32>(Channel);
+	if (Index < 0 || Index >= static_cast<int32>(EUserVolume::Count)) return 1.0f;
+	return UserVolumes[Index];
+}
+
 void FAudioDevice::StopSoundsUsingResource(USoundWave* SoundWave)
 {
 	for (int32 Index = ActiveSounds.Num() - 1; Index >= 0; --Index)
@@ -123,6 +138,10 @@ FMixerSourceParams FAudioDevice::ComputeSourceParams(const FActiveSound& ActiveS
 	Params.Pitch = ActiveSound.PitchMultiplier;
 	Params.bLooping = ActiveSound.bLooping;
 	Params.bPaused = !bGameTicking && !ActiveSound.bIsUISound;
+
+	// 설정 메뉴 볼륨 (UI-13): 컴포넌트 소리 = Music, fire-and-forget = Effects
+	const EUserVolume Channel = ActiveSound.AudioComponentID != 0 ? EUserVolume::Music : EUserVolume::Effects;
+	Params.Volume *= GetUserVolume(EUserVolume::Master) * GetUserVolume(Channel);
 
 	// 진화 음소거 게이트 (보스 3 예외 사운드는 통과)
 	if (GateWorld && ActiveSound.World == GateWorld && GateGain < 1.0f && AllowedSounds.Find(ActiveSound.Sound) < 0)
