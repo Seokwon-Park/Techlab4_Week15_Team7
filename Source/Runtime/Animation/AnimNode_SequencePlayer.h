@@ -14,13 +14,17 @@ struct FAnimNode_SequencePlayer : public FAnimNode_Base
 	float CurrentTime = 0.0f;
 	float PrevTime = 0.0f;
 	float PlayRate = 1.0f;
+	// 상태에 들어올 때 이 시간(초)부터 재생한다. 점프 클립의 웅크리는 준비 동작 같은 앞부분을 건너뛸 때 쓴다
+	float StartTime = 0.0f;
 
 	bool bLooping = false;
 
-	// 상태 재진입(bResetOnEntry) 시 처음부터 다시 재생한다
+	// 상태 재진입(bResetOnEntry) 시 처음(StartTime)부터 다시 재생한다
 	void Initialize(const FAnimationInitializeContext& Context) override
 	{
-		CurrentTime = PrevTime = 0.0f;
+		const UAnimDataModel* Model = Sequence ? Sequence->GetDataModel() : nullptr;
+		const float Length = Model ? Model->GetPlayLength() : 0.0f;
+		CurrentTime = PrevTime = (StartTime > 0.0f && Length > 0.0f) ? std::fmin(StartTime, Length) : 0.0f;
 	}
 
 	// 루프가 아닌 시퀀스가 끝까지 재생됐는지

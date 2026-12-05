@@ -20,6 +20,8 @@ public:
 	virtual void AddControllerYawInput(float Value) override {}
 	virtual void AddControllerPitchInput(float Value) override {}
 	virtual void BeginPlay() override;
+	// 필드 걷기/질주 속도를 Shift 상태에 맞춰 MaxWalkSpeed에 넣는다 (SprintSpeed > 0일 때만)
+	virtual void Tick(float DeltaTime) override;
 	// Super(IA_Move / IA_Look) 위에 IA_Jump(Space), IA_Attack(LMB)을 추가한다
 	virtual void SetupPlayerInputComponent(UEnhancedInputComponent* PlayerInputComponent) override;
 
@@ -42,6 +44,11 @@ public:
 	bool bDemoActionsEnabled = true;
 	// 점프 입력을 받을지. JRPG는 대화·전투 중에 Lua SetJumpEnabled(false)로 끈다
 	bool bJumpEnabled = true;
+	// 필드 이동 속도 (cm/s). 기본은 걷기, Shift를 누르는 동안 질주. SprintSpeed가 0이면 끈다 (MaxWalkSpeed 그대로)
+	// JRPG는 Lua SetFieldMoveSpeeds(walk, sprint)로 넣는다 (EVO-07)
+	float WalkSpeed = 0.0f;
+	float SprintSpeed = 0.0f;
+	bool IsSprinting() const { return bSprinting; }
 
 	USpringArmComponent* SpringArmComponent = nullptr;
 	UCameraComponent* CameraComponent = nullptr;
@@ -63,4 +70,5 @@ protected:
 
 private:
 	void StartTestNavMove();
+	bool bSprinting = false;
 };

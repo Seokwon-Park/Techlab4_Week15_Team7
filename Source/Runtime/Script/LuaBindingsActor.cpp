@@ -456,6 +456,22 @@ namespace LuaBindingsDetail
 				}
 				return false;
 			},
+			// AMyCharacter 필드 이동 속도 (cm/s): 기본 걷기, Shift 동안 질주. sprint <= 0이면 끈다 (EVO-07)
+			"SetFieldMoveSpeeds", [](const FLuaActorRef& Ref, float Walk, float Sprint) -> bool
+			{
+				if (auto* MyChar = Cast<AMyCharacter>(&Deref(Ref)))
+				{
+					MyChar->WalkSpeed = Walk;
+					MyChar->SprintSpeed = Sprint;
+					return true;
+				}
+				return false;
+			},
+			"IsSprinting", [](const FLuaActorRef& Ref) -> bool
+			{
+				auto* MyChar = Cast<AMyCharacter>(&Deref(Ref));
+				return MyChar && MyChar->IsSprinting();
+			},
 			"RequestMoveTo", [](const FLuaActorRef& Ref, const FVector& Goal) -> bool
 			{
 				auto* Character = Cast<ACharacter>(&Deref(Ref));
@@ -809,6 +825,27 @@ namespace LuaBindingsDetail
 			{
 				auto* Mesh = Cast<UMeshComponent>(&Deref(Ref));
 				return Mesh ? Mesh->GetMaterialSlotName(Slot) : FString();
+			},
+			// 스켈레탈 메시의 머티리얼 슬롯 하나를 숨긴다/보인다 (메시에 붙은 활·화살 같은 소품용, EVO-07)
+			"SetMaterialSlotHidden", [](const FLuaComponentRef& Ref, int32 Slot, bool bHidden) -> bool
+			{
+				auto* Skinned = Cast<USkinnedMeshComponent>(&Deref(Ref));
+				if (!Skinned) return false;
+				Skinned->SetMaterialSlotHidden(Slot, bHidden);
+				return true;
+			},
+			// 본 자세 보정 (EVO-07): comp:SetBoneLean("mixamorig:Spine", 앞으로 숙임 도, 오른쪽 기울임 도). 0, 0이면 지운다
+			"SetBoneLean", [](const FLuaComponentRef& Ref, const FString& BoneName, float Forward, sol::optional<float> Side) -> bool
+			{
+				auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref));
+				if (!Skeletal) return false;
+				Skeletal->SetBoneLean(BoneName, Forward, Side.value_or(0.0f));
+				return Skeletal->FindBoneIndex(BoneName) >= 0;
+			},
+			"ClearBoneLeans", [](const FLuaComponentRef& Ref)
+			{
+				if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))
+					Skeletal->ClearBoneLeans();
 			},
 			"GetMaterialTexture", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name) -> sol::optional<FString>
 			{

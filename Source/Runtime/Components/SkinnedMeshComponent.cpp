@@ -122,6 +122,18 @@ void USkinnedMeshComponent::SetGPUSkinningEnabled(bool bEnable)
 	FStatRegistry::Reset();
 }
 
+void USkinnedMeshComponent::SetMaterialSlotHidden(int32 SlotIndex, bool bHidden)
+{
+	if (SlotIndex < 0 || IsMaterialSlotHidden(SlotIndex) == bHidden) return;
+	if (SlotIndex >= HiddenMaterialSlots.Num())
+	{
+		if (!bHidden) return;
+		while (HiddenMaterialSlots.Num() <= SlotIndex) HiddenMaterialSlots.Add(0);
+	}
+	HiddenMaterialSlots[SlotIndex] = bHidden ? 1 : 0;
+	MarkRenderStateDirty();
+}
+
 void USkinnedMeshComponent::SetDebugWeightBone(int32 BoneIndex)
 {
 	if (DebugWeightBone == BoneIndex) return;
