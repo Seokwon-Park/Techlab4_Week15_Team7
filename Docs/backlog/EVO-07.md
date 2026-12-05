@@ -1,9 +1,9 @@
 ---
 id: EVO-07
 title: Field Character Movement Polish (Diagonal Anim, Jump, Walk/Sprint, Cloth)
-status: Waiting
+status: In Progress
 assignee: 김종곤
-branch:
+branch: feature/evo-07
 area: EVO
 depends_on: [EVO-02]
 created: 2026-12-05
