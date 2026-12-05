@@ -230,7 +230,7 @@ s2_boss = {
 | 이벤트명 | 발생 시점 | Payload | 관련 위젯 |
 |---|---|---|---|
 | `Battle.Started` | 전투 진입 | `{ encounterId, isBoss, enemyCount, tutorialId }` | `JRPG_Battle` |
-| `Battle.TurnStarted` | 턴 시작 | `{ side, slotIdx, actorId, turnQueue, round }` | `TurnOrderPanel`, `TurnQueueBg1..6` |
+| `Battle.TurnStarted` | 턴 시작 | `{ side, slotIdx, actorId, turnQueue, round }` | `TurnOrderPanel`, `TurnQueueBg1..7` |
 | `Battle.ApChanged` | 공용 AP 변동 | `{ ap, maxAp, delta, reason }` | `SharedApPanel`, `SharedApPip1..5_On` |
 | `Battle.TargetChanged` | 대상 적 변경 (쓰러져서 자동으로 바뀔 때 포함) | `{ enemyIdx }` | `EnemySelected1..3` |
 | `Battle.AttackJudge` | 타이밍 바 판정 (기본 공격, 광폭 연타 첫 타, 정밀사격) | `{ slotIdx, enemyIdx, action, grade, offsetMs, mult, apGain }` | `JudgePopupText` |

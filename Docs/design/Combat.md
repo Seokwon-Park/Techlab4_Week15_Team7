@@ -23,7 +23,7 @@
 
 ## 2. Turn Order, Actions & Shared AP
 
-- **Turn Order**: Each round sorts all living active allies (up to 3) + all enemies (1-3) by `SPD` descending; ties favor allies. Displayed in top-left turn bar (up to 6 slots).
+- **Turn Order**: Each round sorts all living active allies (up to 3) + all enemies (1-3) by `SPD` descending; ties favor allies, then lower slot index. Displayed in the top-left turn queue (**7 slots**, decided 2026-12-06): slot 1 is the unit acting now, followed by the rest of this round in its fixed order, then predicted next rounds (all living units re-sorted by their current `SPD`, same tie rule) repeated until the 7 slots are full, so a unit can appear more than once. A unit that finishes its turn leaves the top and reappears at its predicted next-round position; KO units are removed. Acting units are not dimmed or marked done.
 - **Actions**: `[1]` Attack (pick target -> ~1s timing bar -> `Space`), `[2]` Class Skill (consumes AP), `[3]` Priest 2nd Skill, `[5 / Q]` Swap. Melee moves to target and returns; ranged attacks in place.
 - **Shared Party AP**: Starts at **1** every battle (not carried across battles), max **5**. Attack `Perfect` gives `+1`, Parry gives `+1`. No per-hero MP, no Guard command, no items/potions.
 

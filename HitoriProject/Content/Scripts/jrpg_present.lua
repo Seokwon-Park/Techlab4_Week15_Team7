@@ -15,7 +15,7 @@
 --   Present.OnBattleStart({ isBoss = true, storyKey = 적 id }) 전투 시작: 오버레이 초기화, 보스/잡몹 UI, BGM, battle_<id> 스토리
 --   Present.OnBattleEnd(victory)                               전투 종료: 연출 해제, 필드 BGM
 --   Present.OnEnemiesChanged(enemies, selectedIdx)             잡몹 슬롯 갱신 { {name, hp, maxHp, intent}, ... }
---   Present.OnTurnOrderChanged(entries, activeIdx)             턴 순서 6칸 { {name, heroId | isEnemy, state, spd}, ... }
+--   Present.OnTurnOrderChanged(entries, activeIdx)             턴 순서 7칸 { {key, name, heroId | isEnemy, portrait?, spd}, ... } (맨 위가 지금 턴)
 --   Present.OnAttackTimingStart() / OnAttackTimingEnd()        공격 타이밍 바 열림/닫힘 (첫 공격 튜토리얼, 슬로모)
 --   Present.OnAttackJudge(grade, opts)                         내 공격 판정
 --       grade: "PERFECT" | "GOOD" | "MISS" (A의 기존 라벨 "★ PERFECT!! (x1.5) ★", "GREAT!" 등도 그대로 받는다)
@@ -366,6 +366,7 @@ function P.OnDefenseJudge(result, opts)
     UI.HideDodgeGrid(true)   -- 연타 사이에는 격자만 끄고 좌측 하단 키 가이드는 남긴다
     if r == "DODGE" or r == "PARRY" then
         UI.ShowJudgePopup(r)
+        UI.PlayDefenseBurst(r)   -- 타이밍 링 자리에서 퍼지며 사라지는 효과
         FX.OnDefenseJudge(r, opts.defender, opts.attacker)
     else
         FX.PlaySfx("hit")
