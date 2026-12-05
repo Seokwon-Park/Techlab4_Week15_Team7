@@ -11,9 +11,10 @@ The UI targets a high-contrast, painterly-geometric turn-based RPG presentation 
 - **Color Palette**:
   - Base scrim: Deep ink / midnight slate (`#0B0E14` to `#141923` with `0.65-0.88` alpha gradients).
   - Primary accent: Warm antique gold / champagne (`#D8B979`, `#F2DFB0`) for active focus, hairline dividers, and keycap frames.
+  - Command menu exception (`UI-12`): the character-side `CommandPanel` uses a green-and-black brush accent (green keycap chips and hover tint) instead of gold; all other HUD groups keep the gold accent.
   - Primary text: Soft ivory (`#F4EFE6`); secondary/muted text: Cool mist gray (`#9AA4B2`).
   - Class identity accents: Follow [Evolution.md](Evolution.md) Section 3 (`Orange`, `Blue`, `Green`, `Purple`, `White`, `Yellow`).
-  - **Hard Constraint — Red Reservation**: Red is strictly reserved for danger warnings (attacked cells in the 5-cell dodge grid and critical danger telegraphs). Never use red for hero accents, HP bars, or generic button hover states.
+  - **Hard Constraint — Red Reservation**: Red is strictly reserved for danger warnings (attacked cells in the 5-cell dodge grid and critical danger telegraphs). Never use red for hero accents, HP bars, or generic button hover states. This includes the `UI-12` overhead HP bars: remaining HP uses the faction color (hero class color for allies, neutral `M.ENEMY_COLOR` for enemies) and the damage drain trail uses bright gold (decided 2026-12-05).
 - **Typography**:
   - Maintain strict hierarchy: Display/Rank/Damage (`40-72pt`) > Section Headers & Active Turn (`22-28pt`) > Command Labels & Dialogue (`18-22pt`) > Micro Labels & Keycaps (`12-15pt`).
   - All visible text must use only glyphs present in `HitoriProject/Content/Fonts/Galmuri11.json` (Tier 0/1) and `EngineResources/Fonts/Pretendard.json` (Tier 2).
@@ -38,14 +39,17 @@ Every screen retains a single `.widget` file (`Single-Widget Evolution` rule in 
 - **Top-Center — Slim Enemy / Boss Header**:
   - Single Boss mode: Ultra-slim full-width HP bar (`T_UI_BossBarFrame`) with serif-feel/clean uppercase title above and numeric HP / phase tag right-aligned.
   - Multi-Enemy mode (`MultiEnemyPanel`): Compact horizontal strip of slim cards with clear active-target diamond marker.
-- **Bottom-Left — Party Status Cards**:
+- **Bottom-Right — Party Status Cards** (moved from bottom-left in `UI-09`):
   - 3-slot horizontal row of translucent dark-gradient cards (`T_UI_PartyCardBg` / `T_UI_PartyCardActive`).
   - **Active Actor Hierarchy**: Currently acting hero's card shifts upward (or displays an elevated gold frame + higher opacity), while inactive teammates dim slightly (`Opacity ~0.78`).
   - Each card shows portrait crop, class color strip, slim HP gauge, and status tag.
   - Shared AP (`SharedApPanel`): Positioned directly beside/above the active card with a central diamond numeral (`T_UI_ApDiamond`) and 5 diamond pips (`T_UI_ApPipOn` / `T_UI_ApPipOff`).
-- **Bottom-Right — Staggered Command Menu**:
-  - Diagonal/stepped vertical stack of primary actions (Attack, Skill, Guard/Swap, Item) anchored to the lower-right open space (`CommandPanel`).
-  - Each action row pairs an angled translucent plate (`T_UI_CommandBg`), an explicit keycap badge (`[1]`-`[4]` or `[Q]/[W]/[E]/[R]` per final keymap), and high-contrast label.
+- **Character-Side Command Menu** (`UI-12`):
+  - Diagonal/stepped vertical stack of primary actions (Attack, Skill, Guard/Swap, Item) in `CommandPanel`, which follows the active hero each frame: placed to the hero's right (the `EVO-02` shoulder-view open space), flipped to the left when there is no room, and clamped so it never covers the bottom-right party HUD (`M.COMMAND_FOLLOW`, `M.HUD_SAFE` in `jrpg_ui.lua`).
+  - Each action row pairs a slanted green-and-black brush plate (`T_UI_CmdBrushPlate`) with a green keycap chip, an explicit keycap badge (`[1]`-`[4]` or `[Q]/[W]/[E]/[R]` per final keymap), and high-contrast label; a black brush swash with green splatter (`CmdBrushSwash` / `T_UI_CmdBrushSwash`) sits behind the stack. Tier 0 keeps flat solid plates and hides the swash; the brush textures apply from Tier 1 (texture unlock).
+- **Overhead HP Bars & Damage Numbers** (`UI-12`):
+  - Every living ally and enemy shows a slim world-anchored HP plate (`Overhead_<Ally|Enemy><N>`: bar + remaining HP number) above its head, in both the 2D side view (Stages 0-1) and 3D battles. The bottom party HUD stays unchanged.
+  - Hits keep a bright gold trail that holds briefly and drains to the new value; `DamageNum_*` pops above the same plate and follows the unit.
   - Selecting Skill or Swap expands a clean secondary panel with AP cost diamonds and brief 1-line description without covering the active character.
 - **Center / Contextual Overlays**:
   - Timing bar (`TimingPanel`) and QTE prompts (`QtePanel`) float near the action focus with thin high-contrast markers and zero heavy background boxes.
