@@ -24,12 +24,13 @@ void UBorder::PostEditChangeProperty(const FProperty& Property)
 void UBorder::SetGeometry(const FUIRect& InRect, float InScale)
 {
 	UWidget::SetGeometry(InRect, InScale);   // 자식은 Padding 안쪽 영역 기준으로 배치한다
+	const float S = CachedScale;
 	FUIRect Inner;
-	Inner.X = CachedRect.X + Padding.X * InScale;
-	Inner.Y = CachedRect.Y + Padding.Y * InScale;
-	Inner.W = std::max(0.0f, CachedRect.W - (Padding.X + Padding.Z) * InScale);
-	Inner.H = std::max(0.0f, CachedRect.H - (Padding.Y + Padding.W) * InScale);
-	const FUIGeometry Content{ Inner, InScale };
+	Inner.X = CachedRect.X + Padding.X * S;
+	Inner.Y = CachedRect.Y + Padding.Y * S;
+	Inner.W = std::max(0.0f, CachedRect.W - (Padding.X + Padding.Z) * S);
+	Inner.H = std::max(0.0f, CachedRect.H - (Padding.Y + Padding.W) * S);
+	const FUIGeometry Content{ Inner, S };
 	for (UWidget* Child : Children)
 		if (!Child->IsCollapsed())
 			Child->Arrange(Content);

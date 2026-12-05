@@ -248,7 +248,7 @@
                                 "AttenuationFalloffDistance": 3600,
                                 "AttenuationInnerRadius": 400,
                                 "PitchMultiplier": 1,
-                                "SoundPath": "Content/Sounds/Dejavu.mp3",
+                                "SoundPath": "",
                                 "Transform": {
                                     "Location": {
                                         "X": 0,
@@ -266,7 +266,7 @@
                                         "Z": 1
                                     }
                                 },
-                                "VolumeMultiplier": 0.22,
+                                "VolumeMultiplier": 0,
                                 "bAllowSpatialization": false,
                                 "bAutoActivate": false,
                                 "bHiddenInGame": true,

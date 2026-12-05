@@ -78,7 +78,7 @@ void UPanelWidget::Serialize(FStructuredArchive::FRecord Record)
 void UPanelWidget::SetGeometry(const FUIRect& InRect, float InScale)
 {
 	Super::SetGeometry(InRect, InScale);
-	const FUIGeometry Mine{ CachedRect, InScale };
+	const FUIGeometry Mine{ CachedRect, CachedScale };
 	for (UWidget* Child : Children)
 		if (!Child->IsCollapsed())
 			Child->Arrange(Mine);
@@ -121,9 +121,10 @@ void UVerticalBox::SetGeometry(const FUIRect& InRect, float InScale)
 	for (UWidget* Child : Children)
 	{
 		if (Child->IsCollapsed()) continue;
-		const float H = Child->GetDesiredSize().Y * InScale;
-		Child->SetGeometry(FUIRect{ CachedRect.X, Y, CachedRect.W, H }, InScale);
-		Y += H + Spacing * InScale;
+		// CachedScale = InScale × 이 위젯의 RenderScale. 상자를 줄이면 안의 자식도 같이 줄어든다 (UI-09)
+		const float H = Child->GetDesiredSize().Y * CachedScale;
+		Child->SetGeometry(FUIRect{ CachedRect.X, Y, CachedRect.W, H }, CachedScale);
+		Y += H + Spacing * CachedScale;
 	}
 }
 
@@ -151,9 +152,10 @@ void UHorizontalBox::SetGeometry(const FUIRect& InRect, float InScale)
 	for (UWidget* Child : Children)
 	{
 		if (Child->IsCollapsed()) continue;
-		const float W = Child->GetDesiredSize().X * InScale;
-		Child->SetGeometry(FUIRect{ X, CachedRect.Y, W, CachedRect.H }, InScale);
-		X += W + Spacing * InScale;
+		// CachedScale = InScale × 이 위젯의 RenderScale (UI-09)
+		const float W = Child->GetDesiredSize().X * CachedScale;
+		Child->SetGeometry(FUIRect{ X, CachedRect.Y, W, CachedRect.H }, CachedScale);
+		X += W + Spacing * CachedScale;
 	}
 }
 
@@ -178,7 +180,7 @@ void UOverlay::SetGeometry(const FUIRect& InRect, float InScale)
 	UWidget::SetGeometry(InRect, InScale);
 	for (UWidget* Child : Children)
 		if (!Child->IsCollapsed())
-			Child->SetGeometry(CachedRect, InScale);
+			Child->SetGeometry(CachedRect, CachedScale);   // RenderScale까지 반영된 배율 (UI-09)
 }
 
 FVector2 UOverlay::GetDesiredSize() const
