@@ -5,7 +5,7 @@
 ## 1. Core Loop & Stage Structure
 
 - **Target Playtime**: 30-40 minutes total (3-4 minutes per stage).
-- **Stage Layout**: 9 stages + Final Boss. Each stage is a single `.scene` containing both the field and the battle arena (camera and actors move to the battle arena on encounter; level transitions happen only between stages).
+- **Stage Layout**: 9 stages + Final Boss hosted in a **Single-World Jungle Campus** `.scene` (`STAGE-08`, migrated from `codex/jungle-campus-survey`) containing both the playable campus field and the exterior `BattleArenaAnchor` (`STAGE-07`). Progression uses live `Evo.SetStage()` transitions (Primitive `_Shape`/`_Tex` for `Stage 0..3` -> Detailed Campus `_Mesh` for `Stage 4..9`, plus `jrpg_evo_*.lua` feature toggles and stage-scoped visibility/collision/trigger groups) so boss-defeat evolution cinematics play without `OpenLevel()` load-time breaks. *(Fallback: 2-scene hybrid splitting `Stage 1..4` Primitive and `Stage 5..9 + Final` Detailed Campus only if single-scene memory/load profiling exceeds acceptable limits.)*
 - **Encounters per Stage**: 2-3 mob encounters (1-3 enemies each; 1 new mob type + reused earlier types) + 1 Boss (1 enemy). Defeated mobs stay removed.
 - **Tutorials**: Play once on first encounter with a new mechanic (one-line prompt + slow-mo key cue; skipped on retry).
 - **Field Rules**:
