@@ -3,10 +3,19 @@
 -- JRPG_Battle.widget(ZOrder 15) 아래 레이어(ZOrder 10)에 2D 전장 화면을 그린다.
 --   - 진화 0단계(텍스처 해금 전): 단색 기하 도형 + 직업/적 텍스트 태그 (레트로 플랫 2D)
 --   - 진화 1단계(텍스처 해금 후): 초상화(T_Portrait_*.png) + 적 문양 텍스처 + 색감 강화
-local S  = require("jrpg_session")
-local UI = require("jrpg_ui")
+local S         = require("jrpg_session")
+local UI        = require("jrpg_ui")
+local PartyData = require("jrpg_data_party")
 
 local M = {}
+
+local function IsMeleeHeroId(heroId)
+    if not heroId or not PartyData or not PartyData.ROSTER_TEMPLATE then return true end
+    for _, tpl in ipairs(PartyData.ROSTER_TEMPLATE) do
+        if tpl.id == heroId then return tpl.melee == true end
+    end
+    return true
+end
 
 local STAGE_Z = 10
 
@@ -24,43 +33,75 @@ local ENEMY_MULTI_POS = {
 
 local ENEMY_SINGLE_POS = { 1460.0, 485.0 }
 
--- 직업별 단색(0단계) / 테두리(1단계) 색상
+-- 직업별 단색(0단계) / 테두리 색상 (jrpg_data_party.lua 기준)
 local JOB_COLORS = {
     junwon    = { 0.85, 0.30, 0.24 }, -- 바바리안
-    seokwon   = { 0.28, 0.72, 0.42 }, -- 활 딜러
-    jeonghwan = { 0.45, 0.36, 0.88 }, -- 마법사
-    jonggon   = { 0.92, 0.76, 0.26 }, -- 성기사
+    seongmin  = { 0.36, 0.56, 0.86 }, -- 회피 탱커
+    jonggon   = { 0.28, 0.72, 0.42 }, -- 활 딜러
+    seokwon   = { 0.45, 0.36, 0.88 }, -- 마법사
     seunghyun = { 0.32, 0.78, 0.88 }, -- 사제
-    seongmin  = { 0.36, 0.56, 0.86 }, -- 탱커
+    jeonghwan = { 0.92, 0.76, 0.26 }, -- 성기사
 }
 
 local JOB_SHORT_TAG = {
     junwon    = "전사",
-    seokwon   = "궁수",
-    jeonghwan = "마법",
-    jonggon   = "성기",
-    seunghyun = "사제",
     seongmin  = "탱커",
+    jonggon   = "궁수",
+    seokwon   = "마법",
+    seunghyun = "사제",
+    jeonghwan = "성기",
 }
 
-local PORTRAIT_PATH = {
-    junwon    = "Content/UI/JRPG/Textures/T_Portrait_junwon.png",
-    seokwon   = "Content/UI/JRPG/Textures/T_Portrait_seokwon.png",
-    jeonghwan = "Content/UI/JRPG/Textures/T_Portrait_jeonghwan.png",
-    jonggon   = "Content/UI/JRPG/Textures/T_Portrait_jonggon.png",
-    seunghyun = "Content/UI/JRPG/Textures/T_Portrait_seunghyun.png",
-    seongmin  = "Content/UI/JRPG/Textures/T_Portrait_seongmin.png",
+local SPRITE_FRAMES = {
+    junwon = {
+        idle1  = "Content/UI/JRPG/Sprites/T_Sprite2D_junwon_idle1.png",
+        idle2  = "Content/UI/JRPG/Sprites/T_Sprite2D_junwon_idle2.png",
+        attack = "Content/UI/JRPG/Sprites/T_Sprite2D_junwon_attack.png",
+        hit    = "Content/UI/JRPG/Sprites/T_Sprite2D_junwon_hit.png",
+    },
+    seongmin = {
+        idle1  = "Content/UI/JRPG/Sprites/T_Sprite2D_seongmin_idle1.png",
+        idle2  = "Content/UI/JRPG/Sprites/T_Sprite2D_seongmin_idle2.png",
+        attack = "Content/UI/JRPG/Sprites/T_Sprite2D_seongmin_attack.png",
+        hit    = "Content/UI/JRPG/Sprites/T_Sprite2D_seongmin_hit.png",
+    },
+    jonggon = {
+        idle1  = "Content/UI/JRPG/Sprites/T_Sprite2D_jonggon_idle1.png",
+        idle2  = "Content/UI/JRPG/Sprites/T_Sprite2D_jonggon_idle2.png",
+        attack = "Content/UI/JRPG/Sprites/T_Sprite2D_jonggon_attack.png",
+        hit    = "Content/UI/JRPG/Sprites/T_Sprite2D_jonggon_hit.png",
+    },
+    seokwon = {
+        idle1  = "Content/UI/JRPG/Sprites/T_Sprite2D_seokwon_idle1.png",
+        idle2  = "Content/UI/JRPG/Sprites/T_Sprite2D_seokwon_idle2.png",
+        attack = "Content/UI/JRPG/Sprites/T_Sprite2D_seokwon_attack.png",
+        hit    = "Content/UI/JRPG/Sprites/T_Sprite2D_seokwon_hit.png",
+    },
+    seunghyun = {
+        idle1  = "Content/UI/JRPG/Sprites/T_Sprite2D_seunghyun_idle1.png",
+        idle2  = "Content/UI/JRPG/Sprites/T_Sprite2D_seunghyun_idle2.png",
+        attack = "Content/UI/JRPG/Sprites/T_Sprite2D_seunghyun_attack.png",
+        hit    = "Content/UI/JRPG/Sprites/T_Sprite2D_seunghyun_hit.png",
+    },
+    jeonghwan = {
+        idle1  = "Content/UI/JRPG/Sprites/T_Sprite2D_jeonghwan_idle1.png",
+        idle2  = "Content/UI/JRPG/Sprites/T_Sprite2D_jeonghwan_idle2.png",
+        attack = "Content/UI/JRPG/Sprites/T_Sprite2D_jeonghwan_attack.png",
+        hit    = "Content/UI/JRPG/Sprites/T_Sprite2D_jeonghwan_hit.png",
+    },
 }
 
 local Active = false
 local Elapsed = 0.0
 local LastTextureUnlocked = nil
 local LastBattleRef = nil
+local LastHeroSpritePath = {}
 
 -- 슬롯별 2D 연출 상태
 local HeroAnim = {}
 local EnemyAnim = {}
 local SlashFx = nil
+local ProjectileFx = nil
 local GuardFx = nil
 local HitFlash = nil
 
@@ -70,8 +111,27 @@ local function ResetSlotAnims()
         EnemyAnim[i] = { lunge = 0.0, lungeDur = 0.30, lungeTargetX = 0.0, lungeTargetY = 0.0, shake = 0.0, flash = 0.0 }
     end
     SlashFx = nil
+    ProjectileFx = nil
     GuardFx = nil
     HitFlash = nil
+    LastHeroSpritePath = {}
+end
+
+local function PickHeroSpritePath(heroId, alive, anim, slotIdx)
+    local frames = SPRITE_FRAMES[heroId]
+    if not frames then return nil end
+    if not alive then
+        return frames.hit
+    end
+    if anim then
+        if anim.flash > 0 or anim.shake > 0 then
+            return frames.hit
+        elseif anim.lunge > 0 then
+            return frames.attack
+        end
+    end
+    local phase = math.floor((Elapsed + slotIdx * 0.17) / 0.42) % 2
+    return (phase == 0) and frames.idle1 or frames.idle2
 end
 
 local function StageWidget()
@@ -133,6 +193,7 @@ local function SyncUnits(root, Battle)
     local isPlayerTurn = Battle and (Battle.subState == "PLAYER_CHOICE" or Battle.subState == "TIMING_INPUT"
         or Battle.subState == "BERSERK_RHYTHM" or Battle.subState == "SNIPE_CHARGE"
         or Battle.subState == "SNIPE_AIM" or Battle.subState == "MAGE_QTE"
+        or Battle.subState == "SKILL_MENU"
         or Battle.subState == "PALADIN_BUFF_TARGET" or Battle.subState == "PLAYER_ACTION")
 
     for i = 1, 3 do
@@ -148,24 +209,43 @@ local function SyncUnits(root, Battle)
             UI.SetChildVisible(root, "Hero2D_TurnArrow_" .. i, isAct)
 
             local anim = HeroAnim[i]
-            if anim and anim.flash > 0 then
-                UI.SetChildColor(root, "Hero2D_Frame_" .. i, 1.0, 0.28, 0.28, 1.0)
-            elseif isAct then
-                UI.SetChildColor(root, "Hero2D_Frame_" .. i, 1.0, 0.90, 0.35, 1.0)
-            else
-                UI.SetChildColor(root, "Hero2D_Frame_" .. i, col[1], col[2], col[3], alive and 0.92 or 0.35)
-            end
+            local spritePath = hasTex and PickHeroSpritePath(hero.id, alive, anim, i) or nil
 
-            if hasTex and PORTRAIT_PATH[hero.id] then
-                UI.SetChildVisible(root, "Hero2D_Portrait_" .. i, true)
-                UI.SetChildTexture(root, "Hero2D_Portrait_" .. i, PORTRAIT_PATH[hero.id])
+            if spritePath then
+                -- 진화 1단계(텍스처 해금): 사각 프레임 없이 도트 캐릭터 스프라이트 직접 표시 + 프레임 애니메이션
+                UI.SetChildVisible(root, "Hero2D_Frame_" .. i, false)
+                UI.SetChildVisible(root, "Hero2D_Body_" .. i, false)
                 UI.SetChildVisible(root, "Hero2D_ShapeTag_" .. i, false)
-                UI.SetChildColor(root, "Hero2D_Body_" .. i, 0.08, 0.10, 0.16, 1.0)
+                UI.SetChildVisible(root, "Hero2D_Portrait_" .. i, true)
+                SetSize(root, "Hero2D_Portrait_" .. i, 0.0, -10.0, 148.0, 148.0)
+
+                if LastHeroSpritePath[i] ~= spritePath then
+                    LastHeroSpritePath[i] = spritePath
+                    UI.SetChildTexture(root, "Hero2D_Portrait_" .. i, spritePath)
+                end
+
+                if anim and anim.flash > 0 then
+                    UI.SetChildColor(root, "Hero2D_Portrait_" .. i, 1.0, 0.42, 0.42, 1.0)
+                else
+                    UI.SetChildColor(root, "Hero2D_Portrait_" .. i, 1.0, 1.0, 1.0, 1.0)
+                end
             else
+                -- 진화 0단계(텍스처 해금 전): 레트로 단색 기하 도형
+                LastHeroSpritePath[i] = nil
+                UI.SetChildVisible(root, "Hero2D_Frame_" .. i, true)
+                UI.SetChildVisible(root, "Hero2D_Body_" .. i, true)
                 UI.SetChildVisible(root, "Hero2D_Portrait_" .. i, false)
                 UI.SetChildVisible(root, "Hero2D_ShapeTag_" .. i, true)
                 UI.SetChildText(root, "Hero2D_ShapeTag_" .. i, JOB_SHORT_TAG[hero.id] or "영웅")
                 UI.SetChildColor(root, "Hero2D_Body_" .. i, col[1] * 0.72, col[2] * 0.72, col[3] * 0.72, 1.0)
+
+                if anim and anim.flash > 0 then
+                    UI.SetChildColor(root, "Hero2D_Frame_" .. i, 1.0, 0.28, 0.28, 1.0)
+                elseif isAct then
+                    UI.SetChildColor(root, "Hero2D_Frame_" .. i, 1.0, 0.90, 0.35, 1.0)
+                else
+                    UI.SetChildColor(root, "Hero2D_Frame_" .. i, col[1], col[2], col[3], alive and 0.92 or 0.35)
+                end
             end
 
             UI.SetChildOpacity(root, panelName, alive and 1.0 or 0.28)
@@ -244,6 +324,23 @@ local function TriggerSlash(x, y, col)
     }
 end
 
+local function TriggerProjectile(sx, sy, tx, ty, col, impactCol)
+    ProjectileFx = {
+        sx = sx, sy = sy,
+        tx = tx, ty = ty,
+        elapsed = 0.0, dur = 0.18,
+        col = col or { 0.45, 0.96, 0.55 },
+        impactCol = impactCol,
+    }
+end
+
+local RANGED_ACTIONS = {
+    ICE_SPEAR = true,
+    LIGHTNING_STRIKE = true,
+    MAGE_QTE = true,
+    SNIPE = true,
+}
+
 local function TriggerGuard(x, y)
     GuardFx = {
         x = x, y = y,
@@ -303,7 +400,7 @@ function M.OnEvent(eventName, payload, Battle)
         M.Enter(Battle)
         return
     elseif eventName == "Battle.Ended" then
-        M.Leave()
+        -- 승리/패배 연출이 끝난 뒤 View.Leave()에서 M.Leave()를 부르므로 여기서는 2D 무대를 유지한다
         return
     end
 
@@ -314,23 +411,48 @@ function M.OnEvent(eventName, payload, Battle)
     if eventName == "Battle.AttackJudge" then
         local slot = (payload and payload.slotIdx) or (Battle and Battle.activeSlot) or 1
         local eIdx = (payload and payload.enemyIdx) or (Battle and Battle.selectedEnemyIdx) or 1
+        local party = S.Run and S.Run.party or {}
+        local hero = party[slot]
+        local heroId = hero and hero.id or nil
+        local actionName = payload and payload.action or nil
+        local isRanged = (not IsMeleeHeroId(heroId)) or (actionName and RANGED_ACTIONS[actionName] == true)
+        local ex, ey = EnemyBasePos(Battle and Battle.enemies, eIdx)
+        local hBase = HERO_BASE_POS[slot] or HERO_BASE_POS[1]
+        local isMiss = (payload and payload.grade == "MISS")
+
         local hAnim = HeroAnim[slot]
         if hAnim then
-            local ex, ey = EnemyBasePos(Battle and Battle.enemies, eIdx)
-            local hBase = HERO_BASE_POS[slot] or HERO_BASE_POS[1]
-            local isMiss = (payload and payload.grade == "MISS")
-            hAnim.lunge = isMiss and 0.18 or 0.34
-            hAnim.lungeDur = hAnim.lunge
-            hAnim.lungeTargetX = isMiss and (hBase[1] + 95.0) or (ex - 165.0)
-            hAnim.lungeTargetY = isMiss and hBase[2] or ey
+            if isRanged then
+                -- 원거리(궁수·사제 및 마법 스킬): 적에게 다가가지 않고 제자리 반동 + 공격 도트 포즈
+                hAnim.lunge = isMiss and 0.18 or 0.30
+                hAnim.lungeDur = hAnim.lunge
+                hAnim.lungeTargetX = hBase[1] - 18.0
+                hAnim.lungeTargetY = hBase[2]
+            else
+                -- 근접(바바리안·탱커·성기사·마법사 지팡이 기본공격): 적 앞으로 돌진
+                hAnim.lunge = isMiss and 0.18 or 0.34
+                hAnim.lungeDur = hAnim.lunge
+                hAnim.lungeTargetX = isMiss and (hBase[1] + 95.0) or (ex - 165.0)
+                hAnim.lungeTargetY = isMiss and hBase[2] or ey
+            end
         end
+
+        local hitCol = nil
         if payload and payload.grade == "PERFECT" then
-            local ex, ey = EnemyBasePos(Battle and Battle.enemies, eIdx)
-            TriggerSlash(ex, ey, { 1.0, 0.92, 0.42 })
+            hitCol = { 1.0, 0.92, 0.42 }
             TriggerHitFlash(1.0, 0.96, 0.72, 0.20)
         elseif payload and payload.grade == "GOOD" then
-            local ex, ey = EnemyBasePos(Battle and Battle.enemies, eIdx)
-            TriggerSlash(ex, ey, { 0.58, 0.94, 1.0 })
+            hitCol = { 0.58, 0.94, 1.0 }
+        end
+
+        if isRanged then
+            local projCol = (heroId == "jonggon") and { 0.42, 0.98, 0.52 }
+                or (heroId == "seunghyun") and { 0.52, 0.94, 1.0 }
+                or { 0.66, 0.58, 1.0 }
+            local ty = isMiss and (ey - 75.0) or ey
+            TriggerProjectile(hBase[1] + 68.0, hBase[2] - 8.0, ex, ty, projCol, hitCol)
+        elseif hitCol then
+            TriggerSlash(ex, ey, hitCol)
         end
 
     elseif eventName == "Battle.DefenseJudge" then
@@ -383,6 +505,9 @@ function M.OnEvent(eventName, payload, Battle)
             if payload and payload.source == "LIGHTNING_STRIKE" then
                 TriggerSlash(ex, ey, { 0.60, 0.92, 1.0 })
                 TriggerHitFlash(0.70, 0.92, 1.0, 0.28)
+            elseif payload and payload.source == "ICE_SPEAR" then
+                TriggerSlash(ex, ey, { 0.72, 0.95, 1.0 })
+                TriggerHitFlash(0.80, 0.95, 1.0, 0.22)
             else
                 TriggerSlash(ex, ey, { 1.0, 0.95, 0.78 })
             end
@@ -416,6 +541,7 @@ function M.Tick(dt, Battle)
     local isPlayerTurn = Battle and (Battle.subState == "PLAYER_CHOICE" or Battle.subState == "TIMING_INPUT"
         or Battle.subState == "BERSERK_RHYTHM" or Battle.subState == "SNIPE_CHARGE"
         or Battle.subState == "SNIPE_AIM" or Battle.subState == "MAGE_QTE"
+        or Battle.subState == "SKILL_MENU"
         or Battle.subState == "PALADIN_BUFF_TARGET")
 
     -- 아군 2D 위치/애니메이션 갱신
@@ -505,8 +631,27 @@ function M.Tick(dt, Battle)
         end
     end
 
+    -- 2D 원거리 투사체 (궁수 화살 · 사제 성광 · 마법 스킬)
+    if ProjectileFx then
+        ProjectileFx.elapsed = ProjectileFx.elapsed + dt
+        if ProjectileFx.elapsed >= ProjectileFx.dur then
+            local fx = ProjectileFx
+            ProjectileFx = nil
+            if fx.impactCol then
+                TriggerSlash(fx.tx, fx.ty, fx.impactCol)
+            else
+                UI.SetChildVisible(root, "Stage2D_SlashFx", false)
+            end
+        else
+            local t = ProjectileFx.elapsed / ProjectileFx.dur
+            local px = ProjectileFx.sx + (ProjectileFx.tx - ProjectileFx.sx) * t
+            local py = ProjectileFx.sy + (ProjectileFx.ty - ProjectileFx.sy) * t
+            UI.SetChildVisible(root, "Stage2D_SlashFx", true)
+            SetSize(root, "Stage2D_SlashFx", px, py, 96.0, 10.0)
+            UI.SetChildColor(root, "Stage2D_SlashFx", ProjectileFx.col[1], ProjectileFx.col[2], ProjectileFx.col[3], 1.0)
+        end
     -- 2D 슬래시 이펙트
-    if SlashFx then
+    elseif SlashFx then
         SlashFx.elapsed = SlashFx.elapsed + dt
         if SlashFx.elapsed >= SlashFx.dur then
             SlashFx = nil

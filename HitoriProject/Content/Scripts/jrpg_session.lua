@@ -44,6 +44,13 @@ local function CloneHero(tpl)
         skill2ApCost = tpl.skill2ApCost or 3,
         skill2Type = tpl.skill2Type,
         skill2Mult = tpl.skill2Mult,
+        skillMenu = tpl.skillMenu,          -- true면 [2] 스킬이 skill / skill2 / skill3 선택 메뉴를 연다
+        skill3Name = tpl.skill3Name,
+        skill3Desc = tpl.skill3Desc,
+        skill3Cost = tpl.skill3Cost,
+        skill3ApCost = tpl.skill3ApCost,
+        skill3Type = tpl.skill3Type,
+        skill3Mult = tpl.skill3Mult,
         joinStage = tpl.joinStage or 0,
         joinedOverride = false,
         guarding = false,

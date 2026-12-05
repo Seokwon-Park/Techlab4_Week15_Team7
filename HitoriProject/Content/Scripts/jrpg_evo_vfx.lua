@@ -28,6 +28,7 @@ VFX.Templates = {
     FireMagic       = "Evo/Effects/FireMagic/PS_FireMagic.particle",
     ElectricMagic   = "Evo/Effects/ElectricMagic/PS_ElectricMagic.particle",
     LightningMagic  = "Evo/Effects/LightningMagic/PS_LightningMagic.particle",
+    IceMagic        = "Evo/Effects/IceMagic/PS_IceMagic.particle",
     HitImpact       = "Evo/Effects/HitImpact/PS_HitImpact.particle",
     Parry           = "Evo/Effects/Parry/PS_Parry.particle",
     Dodge           = "Evo/Effects/Dodge/PS_Dodge.particle",
@@ -150,6 +151,19 @@ function VFX.PlayLightningMagic(targetActor, opts)
         force    = opts and opts.force,
     }
     return VFX.Play("LightningMagic", targetActor, o)
+end
+
+-- 1b-3) 마법사 얼음 마법 (얼음 창 3발이 기울어진 방향으로 날아와 원뿔 모양으로 꽂힌 뒤 파편으로 터진다, 대상 발밑 기준)
+function VFX.PlayIceMagic(targetActor, opts)
+    local o = {
+        compName = "EvoVFX_IceMagic",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = (opts and opts.scale) or 1.0,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("IceMagic", targetActor, o)
 end
 
 -- 1c) 아군이 적에게 맞을 때 (붉은 타격 + 먹빛 터짐)
