@@ -137,6 +137,14 @@
 - Volume rows are locked (dimmed, value `-`, note shown in `SettingsAudioNote`) until `Evo.Has("Audio")` (Stage 3).
 - Input (`jrpg_main.lua`): `OpenSettings` / `CloseSettings` / `TickSettingsMenu`. `W`/`S` moves the row, `A`/`D` adjusts, `Esc` or `Backspace` closes, and `Enter`/`Space` on the back row closes. While settings is open, title and pause input is blocked. On Title, `SetEscapeHandledByGame` is `true` while settings is open so `Esc` closes it instead of ending PIE.
 
+### 1.10 BGM swap binding & `FX.PlayBgm` (`jrpg_fx.lua` / `jrpg_main.lua` Role D + A, C++ binding Role B, `AUDIO-01`)
+
+- Engine method (Role B, `Source/Runtime/Script/LuaBindingsActor.cpp`): `actor:SetAudioSound(path)` stops the actor's first `AudioComponent`, swaps its sound to `path` (same path format as `PlaySound2D`), and returns `false` if the sound or the component is missing. Call `actor:PlayAudio()` afterwards.
+- `FX.BGM_PATHS` (`jrpg_fx.lua`): `title`, `field`, `battle`, `boss`, `ending` mapped to `Content/Sounds/BGM/BGM_*.wav`.
+- `FX.SetBgmFallbackActor(actor)`: set by `jrpg_main.lua` `BeginPlay` to the director (`JRPG_GameDirector`, `BGM_Audio` component).
+- `FX.PlayBgm(key)`: if a scene actor named in `FX.BGM` exists, it plays that actor. Otherwise it swaps the fallback actor's sound to `FX.BGM_PATHS[key]` and plays it. No scene edits are required. `jrpg_main.lua` plays `title` on `EnterTitle`.
+- Mute rule is unchanged: all playback still passes through the evolution audio gate (`jrpg_evo_audio.lua`). BGM uses the `Music` user-volume channel (AudioComponent), and SFX uses `Effects`.
+
 ---
 
 ## 2. 적 · 조우 패턴 형식 (`jrpg_data_enemy.lua`, 소유: C)
