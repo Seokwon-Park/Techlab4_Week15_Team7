@@ -86,6 +86,14 @@ namespace LuaBindingsDetail
 			Context->GameViewport->SetEscapeHandledByGame(bHandled);
 			return true;
 		});
+		// 월드 위치 → 화면 비율 좌표. 반환: x, y (0~1, 왼쪽 위 0), 화면 앞이면 true (UI-14: 캐릭터 옆 위험 표시)
+		Lua.set_function("ProjectWorldToScreen", [](sol::this_environment Env, const FVector& WorldPos)
+		{
+			FGameViewportClient* Viewport = GameViewportFromWorld(WorldFromEnv(Env, "ProjectWorldToScreen"));
+			FVector2 Screen01{};
+			const bool bOk = Viewport && Viewport->ProjectWorldToScreen01(WorldPos, Screen01);
+			return std::make_tuple(Screen01.X, Screen01.Y, bOk);
+		});
 		Lua.set_function("IsKeyDown", [](const std::string& K) {
 			return FInputSystem::IsKeyDown(ToKeyCode(K));
 			});

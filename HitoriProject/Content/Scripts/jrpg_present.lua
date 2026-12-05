@@ -350,7 +350,7 @@ end
 function P.OnEnemyAttackWarning(cells, opts)
     opts = opts or {}
     local is3D = Is3D(opts)
-    UI.ShowDodgeGrid(cells, is3D, opts.prompt)
+    UI.ShowDodgeGrid(cells, is3D, opts.prompt, opts.hitElement)   -- hitElement: 키 가이드용 (element는 예고 VFX용이라 따로 둔다)
     FX.PlaySfx("attack_cue")
     if opts.element == "fire" or opts.element == "electric" then
         FX.PlayVfx(opts.element, opts.attacker or S.Actors.BattleEnemy, { sourceActor = opts.attacker })
@@ -363,7 +363,7 @@ end
 function P.OnDefenseJudge(result, opts)
     opts = opts or {}
     local r = string.upper(tostring(result or "HIT"))
-    UI.HideDodgeGrid()
+    UI.HideDodgeGrid(true)   -- 연타 사이에는 격자만 끄고 좌측 하단 키 가이드는 남긴다
     if r == "DODGE" or r == "PARRY" then
         UI.ShowJudgePopup(r)
         FX.OnDefenseJudge(r, opts.defender, opts.attacker)

@@ -14,6 +14,7 @@ enum class EProgressBarFillType : uint8
 	FillFromCenterVertical = 4,
 	TopToBottom = 5,
 	BottomToTop = 6,
+	RadialClockwise = 7,            // 도넛: 12시에서 시계방향으로 채운다 (UE에는 없는 확장)
 };
 
 // UE UProgressBar의 축소판. 배경 위에 Percent만큼 채움을 그린다.
@@ -40,6 +41,10 @@ public:
 
 	virtual void Paint(FUIDrawList& DrawList, float ParentOpacity) const override;
 
+private:
+	void PaintRadial(FUIDrawList& DrawList, float Opacity) const;
+
+public:
 	UPROPERTY(EditAnywhere)
 	float Percent = 1.0f;
 	UPROPERTY(EditAnywhere)
@@ -51,6 +56,9 @@ public:
 	// 디자인 해상도 기준 픽셀. 배경 안쪽으로 채움을 줄이는 여백이다.
 	UPROPERTY(EditAnywhere)
 	FVector2 BorderPadding = FVector2(2.0f, 2.0f);
+	// RadialClockwise 전용: 안쪽 반지름 / 바깥 반지름 (0 = 꽉 찬 원, 1에 가까울수록 얇은 링)
+	UPROPERTY(EditAnywhere)
+	float RadialInnerRatio = 0.62f;
 
 	// 런타임 전용 잔상 상태 (직렬화하지 않음)
 	float TrailPercent = 0.0f;
