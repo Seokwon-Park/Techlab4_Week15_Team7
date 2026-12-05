@@ -95,7 +95,12 @@ end
 -- 타이밍 바와 입력 잠금이 실제 시간으로 흐르므로 공격 슬로모를 켤 수 있다
 Present.EnableTimingSlowMo = true
 
+-- 타이틀 이어하기는 이 레벨에 저장된 체크포인트가 있을 때만 보인다 (UI-03)
+UI.ContinueAvailable = Field.HasContinueCheckpoint
+
 local BootTimer = 0.0
+local Paused = false
+local PauseCursor = 1
 local TitleOrbitAngle = 0.0
 local TitleCursor = 1
 local CreditsReturnState = "RESULT_RANK"
@@ -112,7 +117,7 @@ local WatchKeys = {
     "Up", "Down", "Left", "Right",
     "Enter", "Space", "Tab", "Backspace",
     "1", "2", "3", "4", "5",
-    "F1", "F6", "F7", "F8", "F9", "F10",
+    "F1", "F6", "F7", "F8", "F9", "F10", "Escape",
     "LeftMouseButton",
 }
 
@@ -135,7 +140,17 @@ end
 -- ============================================================================
 -- 화면 전환
 -- ============================================================================
-local EnterIntroCutscene, EnterStaffRoll, EnterResultScreen, EnterBootSplash
+local EnterIntroCutscene, EnterStaffRoll, EnterResultScreen, EnterBootSplash, EnterField
+
+-- 체크포인트를 되살리고 그 자리의 필드로 돌아간다. 되살릴 기록이 없으면 false
+local function ContinueFromTitle()
+    if not UI.ContinueAvailable() or not Field.RestoreContinueCheckpoint() then
+        UI.RefreshTitleMenu(1)
+        return false
+    end
+    EnterField(false)
+    return true
+end
 
 local function ActivateTitleOption(idx)
     if S.State ~= "TITLE" or S.HelpOpen or S.InputLock > 0 then return end
@@ -151,6 +166,8 @@ local function ActivateTitleOption(idx)
         EnterStaffRoll("TITLE")
     elseif idx == 4 then
         EnterBootSplash()
+    elseif idx == UI.TITLE_CONTINUE_IDX then
+        if not ContinueFromTitle() then TitleCursor = 1 end
     end
 end
 
@@ -182,7 +199,7 @@ local function EnterTitle()
     pcall(function() obj:PlayAudio() end)
 end
 
-local function EnterField(showWelcomeToast)
+EnterField = function(showWelcomeToast)
     -- 필드 BGM 액터가 있는 씬에서는 타이틀 음악을 끈다
     if GetActorByName(FX.BGM.field) then pcall(function() obj:StopAudio() end) end
     Present.OnFieldEnter()
@@ -323,6 +340,98 @@ Battle.Flow.UnlockEvo = UnlockEvo
 Battle.Flow.PlayBossEvolution = PlayBossEvolution
 
 -- ============================================================================
+-- 일시정지 (Esc, UI-03)
+-- ============================================================================
+-- 엔진에 일시정지가 없으므로 월드 시간 배율을 최소로 짧게 계속 걸어 둔다 (FX 슬로모와 같은 방식).
+-- 필드·전투 Tick도 부르지 않으니 전투 시계와 타이밍 판정도 멈춘다. 풀면 FX.Tick이 공격 슬로모를 다시 건다.
+local PAUSE_FREEZE_REFRESH = 0.10
+local PAUSE_FREEZE_DILATION = 0.0001
+
+local function FreezeWorld()
+    StartHitStop(PAUSE_FREEZE_REFRESH, PAUSE_FREEZE_DILATION)
+end
+
+-- 필드·전투 중, 진화 연출·화면 전환·도움말이 아닐 때만 연다
+local function CanPause()
+    return (S.State == "FIELD" or S.State == "BATTLE")
+        and not S.HelpOpen and S.InputLock <= 0
+        and not EvoCut.IsPlaying() and not UI.Is2DSpiralPlaying()
+end
+
+local function OpenPause()
+    Paused = true
+    PauseCursor = 1
+    -- 정지 동안 Tick이 플레이어를 이 자리에 묶는다 (필드에서는 지금 위치)
+    if S.State == "FIELD" and Actors.Player and Actors.Player:IsValid() then
+        Actors.Player:StopPathFollowing()
+        S.LockedPlayerPos = Actors.Player.Location
+    end
+    UI.TogglePause(true)
+    UI.RefreshPauseMenu(PauseCursor)
+    SetMouseCursorVisible(true)
+    FreezeWorld()
+    S.InputLock = 0.15
+    SafePlaySound(SOUNDS.step, 0.35, 1.25)
+end
+
+-- 정지를 풀고 메뉴를 닫는다. 화면은 그대로 (계속하기). 커서는 필드 규칙(3D면 숨김)으로 되돌린다.
+local function ClosePause()
+    if not Paused then return end
+    Paused = false
+    UI.TogglePause(false)
+    StartHitStop(0.0, 1.0)
+    SetMouseCursorVisible(not Evo.Has("3D"))
+    S.InputLock = 0.15
+end
+
+local function ResumeFromPause()
+    if not Paused then return end
+    ClosePause()
+    SafePlaySound(SOUNDS.step, 0.35, 0.9)
+end
+
+-- 진행 중이던 전투·필드를 버리고 나간다. 슬로모·확대도 함께 끈다.
+local function LeavePause(enter)
+    if not Paused then return end
+    ClosePause()
+    FX.Reset()
+    ResetRunState()
+    enter()
+end
+
+local function ActivatePauseOption(idx)
+    if not Paused or S.InputLock > 0 then return end
+    PauseCursor = idx
+    UI.RefreshPauseMenu(PauseCursor)
+    if idx == 1 then
+        ResumeFromPause()
+    elseif idx == 2 then
+        LeavePause(EnterTitle)
+    elseif idx == 3 then
+        LeavePause(EnterBootSplash)
+    end
+end
+
+-- 일시정지 중 한 프레임: 정지 유지, 메뉴 입력만 받는다
+local function TickPause(pressed)
+    FreezeWorld()
+    if S.InputLock > 0 then return end
+    if pressed["Escape"] then
+        ResumeFromPause()
+    elseif pressed["W"] or pressed["Up"] then
+        PauseCursor = ((PauseCursor - 2) % UI.PAUSE_OPTION_COUNT) + 1
+        UI.RefreshPauseMenu(PauseCursor)
+        SafePlaySound(SOUNDS.step, 0.35, 1.2)
+    elseif pressed["S"] or pressed["Down"] then
+        PauseCursor = (PauseCursor % UI.PAUSE_OPTION_COUNT) + 1
+        UI.RefreshPauseMenu(PauseCursor)
+        SafePlaySound(SOUNDS.step, 0.35, 1.0)
+    elseif pressed["Enter"] or pressed["Space"] then
+        ActivatePauseOption(PauseCursor)
+    end
+end
+
+-- ============================================================================
 -- 버튼 연결
 -- ============================================================================
 local function BindButtons()
@@ -336,6 +445,12 @@ local function BindButtons()
     BindButton(W.Title, "BtnHowToPlay", function() ActivateTitleOption(2) end)
     BindButton(W.Title, "BtnCredits",   function() ActivateTitleOption(3) end)
     BindButton(W.Title, "BtnQuit",      function() ActivateTitleOption(4) end)
+    BindButton(W.Title, "BtnContinue",  function() ActivateTitleOption(UI.TITLE_CONTINUE_IDX) end)
+
+    -- Pause
+    BindButton(W.Pause, "BtnResume",     function() ActivatePauseOption(1) end)
+    BindButton(W.Pause, "BtnPauseTitle", function() ActivatePauseOption(2) end)
+    BindButton(W.Pause, "BtnPauseQuit",  function() ActivatePauseOption(3) end)
 
     -- Dialogue
     BindButton(W.Dialogue, "BtnAdvance", function()
@@ -462,6 +577,11 @@ function BeginPlay()
 end
 
 function EndPlay()
+    if Paused then
+        Paused = false
+        StartHitStop(0.0, 1.0)
+    end
+    if type(SetEscapeHandledByGame) == "function" then pcall(SetEscapeHandledByGame, false) end
     UI.DestroyWidgets()
     pcall(function() obj:StopAudio() end)
 end
@@ -475,17 +595,39 @@ function Tick(dt)
         S.InputLock = S.InputLock - math.min(GetDeltaTime(), 0.05)   -- 슬로모 중에도 실제 시간으로 푼다
     end
 
-    if (S.State ~= "FIELD" or S.HelpOpen) and Actors.Player and Actors.Player:IsValid() then
+    -- Esc를 게임이 받을지 (UI-03). 부트·타이틀에서는 엔진 기본대로 Esc가 게임 종료이고,
+    -- 그 밖의 화면에서는 일시정지 키라 실수로 꺼지지 않는다. Shift+Esc는 언제나 종료다.
+    if type(SetEscapeHandledByGame) == "function" then
+        SetEscapeHandledByGame(S.State ~= "BOOT_SPLASH" and S.State ~= "TITLE")
+    end
+    -- 일시정지 중에 필드·전투가 아닌 화면으로 바뀌었으면(외부 연출 등) 정지를 푼다
+    if Paused and S.State ~= "FIELD" and S.State ~= "BATTLE" then ClosePause() end
+
+    if (S.State ~= "FIELD" or S.HelpOpen or Paused) and Actors.Player and Actors.Player:IsValid() then
         Actors.Player:StopPathFollowing()
         Actors.Player.Location = S.LockedPlayerPos
     end
     -- 점프(Space)는 필드 이동 중에만. 대화·도움말·전투·진화 연출(결과 요약의 Space 확인)에서 캐릭터 점프로 새지 않게 (EVO-02/03)
-    local fieldControl = S.State == "FIELD" and not S.HelpOpen and not EvoCut.IsJumpBlocked()
+    local fieldControl = S.State == "FIELD" and not S.HelpOpen and not Paused and not EvoCut.IsJumpBlocked()
     if Actors.Player and Actors.Player:IsValid() and Actors.Player.SetJumpEnabled then
         Actors.Player:SetJumpEnabled(fieldControl)
     end
     -- 마우스 시점 회전도 같은 조건: NPC·진화 스토리 대화(NPC_DIALOGUE), 도움말, 진화 연출 중에는 시점을 고정한다 (EVO-03)
     if type(SetCameraLookEnabled) == "function" then SetCameraLookEnabled(fieldControl) end
+
+    if Paused then
+        TickPause(pressed)
+        return
+    end
+    if pressed["Escape"] then
+        if S.HelpOpen and S.InputLock <= 0 then
+            UI.ToggleHelp(false)
+            return
+        elseif CanPause() then
+            OpenPause()
+            return
+        end
+    end
 
     if S.InputLock <= 0 and (pressed["F1"] or pressed["H"]) and S.State ~= "BOOT_SPLASH" then
         UI.ToggleHelp()
@@ -541,21 +683,27 @@ function Tick(dt)
 
     elseif S.State == "TITLE" then
         local nx, ny = Util.GetNormalizedMouse()
-        local hoveredIdx = Util.HitTestNormRects(UI.TITLE_BTN_RECTS, nx, ny)
+        local hoveredIdx = UI.HitTestTitle(nx, ny)
         if hoveredIdx and hoveredIdx ~= TitleCursor then
             TitleCursor = hoveredIdx
             UI.RefreshTitleMenu(TitleCursor)
         end
 
         if S.InputLock <= 0 then
+            -- 이어하기(5번)가 보이면 새 게임 바로 아래 칸으로 끼워 순서대로 움직인다
+            local order = UI.GetTitleOrder()
+            local pos = 1
+            for i, idx in ipairs(order) do
+                if idx == TitleCursor then pos = i break end
+            end
             if pressed["MouseClick"] and hoveredIdx then
                 ActivateTitleOption(hoveredIdx)
             elseif pressed["W"] or pressed["Up"] then
-                TitleCursor = ((TitleCursor - 2) % 4) + 1
+                TitleCursor = order[((pos - 2) % #order) + 1]
                 UI.RefreshTitleMenu(TitleCursor)
                 SafePlaySound(SOUNDS.step, 0.35, 1.2)
             elseif pressed["S"] or pressed["Down"] then
-                TitleCursor = (TitleCursor % 4) + 1
+                TitleCursor = order[(pos % #order) + 1]
                 UI.RefreshTitleMenu(TitleCursor)
                 SafePlaySound(SOUNDS.step, 0.35, 1.0)
             elseif pressed["Enter"] or pressed["Space"] then
