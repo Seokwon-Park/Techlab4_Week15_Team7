@@ -240,6 +240,8 @@ FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
 				OutView.VignetteIntensity = D.VignetteIntensity;
 			}
 
+			LastViewProjection = OutView.ViewProjectionMatrix;
+			bHasLastViewProjection = true;
 			return OutView;
 		}
 	}
@@ -296,8 +298,19 @@ FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
 		OutView.VignetteIntensity = D.VignetteIntensity;
 	}
 
-
+	LastViewProjection = OutView.ViewProjectionMatrix;
+	bHasLastViewProjection = true;
 	return OutView;
+}
+
+bool FGameViewportClient::ProjectWorldToScreen01(const FVector& WorldPos, FVector2& OutScreen01) const
+{
+	if (!bHasLastViewProjection) return false;
+	const FVector4 Clip = FVector4(WorldPos.X, WorldPos.Y, WorldPos.Z, 1.0f) * LastViewProjection;
+	if (Clip.W < 0.0001f) return false;   // 카메라 뒤
+	OutScreen01.X = (Clip.X / Clip.W) * 0.5f + 0.5f;
+	OutScreen01.Y = 1.0f - ((Clip.Y / Clip.W) * 0.5f + 0.5f);   // 화면은 아래로 갈수록 Y가 커진다
+	return true;
 }
 
 void FGameViewportClient::SetCameraComponent(UCameraComponent* InCameraComponent)
