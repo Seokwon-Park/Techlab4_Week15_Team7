@@ -27,6 +27,7 @@ local VFX = {}
 VFX.Templates = {
     FireMagic       = "Evo/Effects/FireMagic/PS_FireMagic.particle",
     ElectricMagic   = "Evo/Effects/ElectricMagic/PS_ElectricMagic.particle",
+    LightningMagic  = "Evo/Effects/LightningMagic/PS_LightningMagic.particle",
     HitImpact       = "Evo/Effects/HitImpact/PS_HitImpact.particle",
     Parry           = "Evo/Effects/Parry/PS_Parry.particle",
     Dodge           = "Evo/Effects/Dodge/PS_Dodge.particle",
@@ -132,6 +133,19 @@ function VFX.PlayElectricMagic(targetActor, opts)
         force    = opts and opts.force,
     }
     return VFX.Play("ElectricMagic", targetActor, o)
+end
+
+-- 1b-2) 마법사 낙뢰/번개 마법 파티클 (하늘에서 지면으로 내리꽂히는 굵은 낙뢰 + 지면 스파크)
+function VFX.PlayLightningMagic(targetActor, opts)
+    local o = {
+        compName = "EvoVFX_LightningMagic",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 0.0,
+        scale    = (opts and opts.scale) or 1.15,
+        force    = opts and opts.force,
+    }
+    return VFX.Play("LightningMagic", targetActor, o)
 end
 
 -- 1c) 일반 물리 타격 임팩트 (검/화살 적중 순간)

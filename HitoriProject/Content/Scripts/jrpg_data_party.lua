@@ -81,6 +81,13 @@ local SKILL_CONFIG = {
         perKeyMult     = 0.40,    -- 맞게 입력한 키 1개당 공격력 ×0.4
         isAoe          = false,   -- COMBAT-08 확정: 단일 대상 (AP 2로 조정)
     },
+    -- 마법사 2번 마법: 낙뢰 (타이밍바 3회 연속 광역 번개)
+    lightningStrike = {
+        apCost         = 3,
+        maxHits        = 3,       -- 타이밍바 3회 시도
+        perHitMult     = 0.70,    -- 적중 1회당 기본 배율 (PERFECT x1.5 / GOOD x1.2, MISS 불발)
+        isAoe          = true,    -- 살아있는 적 전원 타격
+    },
     -- 6.5 강화 (성기사) — 기획서 3.4 진화 단계에 따라 효과 누적
     paladinBuff = {
         durationRounds  = 2,
@@ -185,6 +192,12 @@ local ROSTER_TEMPLATE = {
         apCost = 2,
         skillType = "MAGE_QTE",
         skillMult = 0.40,
+        skill2Name = "낙뢰",
+        skill2Desc = "타이밍에 맞춰 3회 연속 광역 번개 낙하 (타당 ATK x0.7)",
+        skill2Cost = 20,
+        skill2ApCost = 3,
+        skill2Type = "LIGHTNING_STRIKE",
+        skill2Mult = 0.70,
     },
     -- Reserve 2: 백승현 코치님 (사제 · 서포터)
     {
