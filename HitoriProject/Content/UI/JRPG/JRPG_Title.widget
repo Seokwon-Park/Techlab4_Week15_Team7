@@ -215,9 +215,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.11,
-                        "Y": 0.39,
+                        "Y": 0.38,
                         "Z": 0.44,
-                        "W": 0.458
+                        "W": 0.442
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -293,9 +293,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.11,
-                        "Y": 0.47,
+                        "Y": 0.452,
                         "Z": 0.44,
-                        "W": 0.538
+                        "W": 0.514
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -306,6 +306,84 @@
                     "RenderOpacity": 1.0,
                     "Visibility": 0,
                     "WidgetName": "BtnContinue",
+                    "ZOrder": 5,
+                    "bAutoSize": false,
+                    "NormalColor": {
+                        "R": 0.08,
+                        "G": 0.1,
+                        "B": 0.15,
+                        "A": 0.9
+                    },
+                    "HoveredColor": {
+                        "R": 0.24,
+                        "G": 0.2,
+                        "B": 0.14,
+                        "A": 0.96
+                    },
+                    "PressedColor": {
+                        "R": 0.32,
+                        "G": 0.27,
+                        "B": 0.18,
+                        "A": 0.98
+                    }
+                }
+            },
+            {
+                "Class": "UButton",
+                "Children": [
+                    {
+                        "Class": "UTextBlock",
+                        "Properties": {
+                            "AlignmentX": 0.0,
+                            "AlignmentY": 0.0,
+                            "Anchors": {
+                                "X": 0.0,
+                                "Y": 0.0,
+                                "Z": 1.0,
+                                "W": 1.0
+                            },
+                            "Offsets": {
+                                "X": 12.0,
+                                "Y": 0.0,
+                                "Z": 12.0,
+                                "W": 0.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 3,
+                            "WidgetName": "LblSettings",
+                            "ZOrder": 1,
+                            "bAutoSize": false,
+                            "ColorAndOpacity": {
+                                "R": 0.98,
+                                "G": 0.98,
+                                "B": 1.0,
+                                "A": 1.0
+                            },
+                            "FontPath": "Engine/Fonts/Pretendard.json",
+                            "FontSize": 30.0,
+                            "Justification": 1,
+                            "Text": "   설정  (Settings)"
+                        }
+                    }
+                ],
+                "Properties": {
+                    "AlignmentX": 0.0,
+                    "AlignmentY": 0.0,
+                    "Anchors": {
+                        "X": 0.11,
+                        "Y": 0.524,
+                        "Z": 0.44,
+                        "W": 0.586
+                    },
+                    "Offsets": {
+                        "X": 0.0,
+                        "Y": 0.0,
+                        "Z": 0.0,
+                        "W": 0.0
+                    },
+                    "RenderOpacity": 1.0,
+                    "Visibility": 0,
+                    "WidgetName": "BtnSettings",
                     "ZOrder": 5,
                     "bAutoSize": false,
                     "NormalColor": {
@@ -371,9 +449,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.11,
-                        "Y": 0.55,
+                        "Y": 0.596,
                         "Z": 0.44,
-                        "W": 0.618
+                        "W": 0.658
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -449,9 +527,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.11,
-                        "Y": 0.63,
+                        "Y": 0.668,
                         "Z": 0.44,
-                        "W": 0.698
+                        "W": 0.73
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -527,9 +605,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.11,
-                        "Y": 0.71,
+                        "Y": 0.74,
                         "Z": 0.44,
-                        "W": 0.778
+                        "W": 0.802
                     },
                     "Offsets": {
                         "X": 0.0,
@@ -569,9 +647,9 @@
                     "AlignmentY": 0.0,
                     "Anchors": {
                         "X": 0.08,
-                        "Y": 0.79,
+                        "Y": 0.812,
                         "Z": 0.47,
-                        "W": 0.84
+                        "W": 0.852
                     },
                     "Offsets": {
                         "X": 0.0,

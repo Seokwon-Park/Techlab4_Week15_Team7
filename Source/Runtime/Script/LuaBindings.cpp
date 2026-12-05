@@ -97,6 +97,27 @@ namespace LuaBindingsDetail
 				FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr;
 				return Device ? Device->GetEvoAudioGateGain(World) : 1.0f;
 			});
+		// [GameJam3 D] 설정 메뉴 볼륨 (UI-13). Channel = "Master" | "Music" | "Effects", Volume 0~1.
+		// Music = AudioComponent 소리 (BGM 액터), Effects = PlaySound2D / PlaySoundAtLocation. 진화 게이트와 별개로 곱한다
+		auto ParseVolumeChannel = [](const std::string& Channel) -> FAudioDevice::EUserVolume
+			{
+				if (Channel == "Master") return FAudioDevice::EUserVolume::Master;
+				if (Channel == "Music") return FAudioDevice::EUserVolume::Music;
+				if (Channel == "Effects") return FAudioDevice::EUserVolume::Effects;
+				throw sol::error("Unknown volume channel: " + Channel + " (Master | Music | Effects)");
+			};
+		Lua.set_function("SetUserVolume", [ParseVolumeChannel](const std::string& Channel, float Volume)
+			{
+				const FAudioDevice::EUserVolume Parsed = ParseVolumeChannel(Channel);
+				if (FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr)
+					Device->SetUserVolume(Parsed, Volume);
+			});
+		Lua.set_function("GetUserVolume", [ParseVolumeChannel](const std::string& Channel)
+			{
+				const FAudioDevice::EUserVolume Parsed = ParseVolumeChannel(Channel);
+				FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr;
+				return Device ? Device->GetUserVolume(Parsed) : 1.0f;
+			});
 		// 음소거 중에도 들리는 사운드 (보스 3 예외). 경로는 PlaySound2D와 같다
 		Lua.set_function("SetSoundAllowed", [](const FString& Path, sol::optional<bool> bAllowed)
 			{
