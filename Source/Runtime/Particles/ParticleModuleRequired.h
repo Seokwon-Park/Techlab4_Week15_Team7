@@ -67,6 +67,11 @@ public:
 	UPROPERTY(EditAnywhere)
 	int32 SortMode = PSORTMODE_None;
 
+	// 스프라이트 정렬. 0 = 카메라를 보고 Rotation대로 돈다, 1 = 화면에 투영한 속도 방향으로 텍스처 가로(X)를 맞춘다
+	// (1이면 Size.X가 진행 방향 길이가 된다: SizeScaleBySpeed와 같이 쓰면 빠를수록 길게 늘어나는 불똥·빗줄기)
+	UPROPERTY(EditAnywhere)
+	int32 ScreenAlignment = 0;
+
 	// 렌더러가 쓸 머티리얼. Material이 없으면 SubUVMaterial을 복제해 파티클 PSO로 만든다 (저장 안 함)
 	UMaterialInterface* GetRenderMaterial();
 

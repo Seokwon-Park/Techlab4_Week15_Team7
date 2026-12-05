@@ -2,7 +2,7 @@
 -- test_b_particles.lua — EVO-04 파티클 테스트 씬 컨트롤러 (Test_B_Particles.scene)
 -- ============================================================================
 -- PIE 실행 후 숫자 키로 모든 파티클과 리본 이펙트를 바로 확인할 수 있다.
---   1 : 불속성 마법 공격 (EnemyDummy 위치)
+--   1 : 마법사 불덩이 → 적 불 폭발 (EVO-06)
 --   2 : 타격 쳐내기 물결 파동 (HeroDummy 정면)
 --   3 : 회피 하얀 잔상 + 리본 (HeroDummy가 옆으로 피했다 복귀)
 --   4 : 진화/레벨업 연출 (HeroDummy)
@@ -12,6 +12,9 @@
 --   8 : 마법사 보라 마법 호 리본
 --   9 : 사제 흰색 성광 호 리본
 --   0 : 성기사 노랑 성검 호 리본
+--   G : 검 베기 히트 (EVO-06)       C : 근접 콤보 (무기 리본 + 타격 순간 베기 히트)
+--   A : 화살 콤보 (적을 향한 화살 + 꿰뚫기 히트)   Q : 아군 피격 히트 (붉은 타격)
+--   M : 마법사 낙뢰 (스킬)            V : 궁수 차징 초록 오라 켜기/끄기
 --   Space : 전체 자동 순차 쇼케이스
 --   R : HeroDummy 위치 초기화
 -- ============================================================================
@@ -23,6 +26,7 @@ local HeroOrigin = FVector(0, 0, 0)
 local ShowcaseRunning = false
 local DodgeRunning = false
 local FieldGimmickOn = false
+local ArcherAuraOn = false
 
 local function KeyJustPressed(key)
     return IsKeyPressed(key)
@@ -63,8 +67,8 @@ local function Trigger(index)
     if not (Hero and Hero:IsValid()) then return end
     local target = (Enemy and Enemy:IsValid()) and Enemy or Hero
     if index == 1 then
-        print("[VFX Test] 1: FireMagic (불속성 마법 공격)")
-        VFX.PlayFireMagic(target, { force = true })
+        print("[VFX Test] 1: FireBall (마법사 불덩이 → 불 폭발)")
+        VFX.PlayFireBall(Hero, target, { force = true })
     elseif index == 2 then
         print("[VFX Test] 2: Parry (캐릭터 앞 물결 파동 쳐내기)")
         VFX.PlayParry(Hero, { force = true })
@@ -102,7 +106,7 @@ local function Trigger(index)
         print("[VFX Test] E: ElectricMagic (전기/번개 속성 공격 - 8단계 쳐내기 전용)")
         VFX.PlayElectricMagic(target, { force = true })
     elseif index == 14 then
-        print("[VFX Test] Q: HitImpact (일반 물리 타격 임팩트)")
+        print("[VFX Test] Q: HitImpact (아군 피격 - 붉은 타격 + 먹빛 터짐)")
         VFX.PlayHitImpact(target, { force = true })
     elseif index == 15 then
         print("[VFX Test] D: DustPuff (가벼운 발밑 먼지)")
@@ -136,6 +140,24 @@ local function Trigger(index)
     elseif index == 22 then
         print("[VFX Test] J: PriestAttack (사제 기본 공격 성광탄 -> 명중 폭발)")
         VFX.PlayPriestAttack(Hero, target, { force = true })
+    elseif index == 23 then
+        print("[VFX Test] G: HitSlash (검 베기 히트)")
+        VFX.PlayHitSlash(target, { force = true })
+    elseif index == 24 then
+        print("[VFX Test] C: 근접 콤보 (무기 리본 → 0.24초 뒤 베기 히트)")
+        VFX.PlayWeaponSlash(Hero, "seongmin", { force = true, forceArc = true, radius = 0.85, duration = 0.40 })
+        StartCoroutine(function() wait(0.24); if target:IsValid() then VFX.PlayHitSlash(target, { force = true }) end end)
+    elseif index == 25 then
+        print("[VFX Test] A: 화살 콤보 (적을 향한 화살 → 꿰뚫기 히트)")
+        VFX.PlayArrowTrail(Hero, "jonggon", { force = true, distance = 4.6, height = 1.35, duration = 0.24, target = target })
+        StartCoroutine(function() wait(0.24); if target:IsValid() then VFX.PlayHitPierce(target, { force = true }) end end)
+    elseif index == 26 then
+        print("[VFX Test] M: LightningMagic (마법사 낙뢰 스킬)")
+        VFX.PlayLightningMagic(target, { force = true, scale = 1.05 })
+    elseif index == 27 then
+        ArcherAuraOn = not ArcherAuraOn
+        print("[VFX Test] V: 궁수 차징 오라 " .. (ArcherAuraOn and "ON" or "OFF"))
+        if ArcherAuraOn then VFX.StartArcherChargeAura(Hero, { force = true }) else VFX.StopArcherChargeAura(Hero) end
     end
 end
 
@@ -144,8 +166,8 @@ local function RunShowcase()
     ShowcaseRunning = true
     print("[VFX Test] 전체 자동 쇼케이스 시작")
     StartCoroutine(function()
-        local order = { 1, 2, 3, 11, 12, 4, 5, 6, 7, 8, 9, 10 }
-        local delays = { 1.4, 1.0, 1.1, 1.6, 1.5, 1.8, 0.75, 0.75, 0.75, 0.85, 0.8, 0.9 }
+        local order = { 24, 25, 1, 26, 14, 19, 2, 3, 11, 12, 4, 13 }
+        local delays = { 1.2, 1.2, 1.6, 1.6, 1.0, 1.6, 1.0, 1.1, 1.6, 1.5, 1.8, 1.4 }
         for i, idx in ipairs(order) do
             Trigger(idx)
             wait(delays[i])
@@ -170,6 +192,7 @@ function BeginPlay()
     print("  1: 불속성 마법 | 2: 쳐내기 파동 | 3: 회피 스피드라인 | 4: 진화 | H: 신성 힐 | T: 도발(빠직)")
     print("  E: 전기 번개 | Q: 물리 타격 | D: 가벼운 먼지 | F: 충격 먼지 | L: 눈부심 | P: 성기사 버프 | X: 적 처치 | B: 필드 불/바람")
     print("  K: 성기사 강화 스킬 | J: 사제 기본 공격(성광탄+명중)")
+    print("  [EVO-06] G: 검 베기 히트 | C: 근접 콤보 | A: 화살 콤보 | M: 낙뢰 | V: 궁수 차징 오라 | 1: 불덩이")
     print("  5: 바바리안 | 6: 탱커 | 7: 활 | 8: 마법사 | 9: 사제 | 0: 성기사 (멀티컬러 리본)")
     print("  Space: 전체 자동 쇼케이스 | R: 위치 초기화")
     print("============================================================")
@@ -203,6 +226,11 @@ function Tick(dt)
     if KeyJustPressed("b") then Trigger(20) end
     if KeyJustPressed("k") then Trigger(21) end
     if KeyJustPressed("j") then Trigger(22) end
+    if KeyJustPressed("g") then Trigger(23) end
+    if KeyJustPressed("c") then Trigger(24) end
+    if KeyJustPressed("a") then Trigger(25) end
+    if KeyJustPressed("m") then Trigger(26) end
+    if KeyJustPressed("v") then Trigger(27) end
     if KeyJustPressed("space") then RunShowcase() end
     if KeyJustPressed("r") and Hero and Hero:IsValid() then
         Hero.Location = HeroOrigin
