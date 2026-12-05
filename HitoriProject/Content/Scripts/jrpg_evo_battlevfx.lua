@@ -259,8 +259,10 @@ Handlers["Battle.DamageApplied"] = function(p)
         if enemy then
             if p.source == "LIGHTNING_STRIKE" then
                 VFX.PlayLightningMagic(enemy, { scale = 1.25 })
+            elseif p.source == "ICE_SPEAR" then
+                VFX.PlayIceMagic(enemy)          -- 얼음 창 3발이 원뿔 모양으로 꽂힌 뒤 파편으로 터진다
             elseif p.source == "SKILL" then
-                VFX.PlayLightningMagic(enemy, { scale = 1.05 })   -- 스킬은 낙뢰만 (불과 겹치면 둘 다 안 읽힌다)
+                VFX.PlayFireMagic(enemy, { scale = 1.35 })   -- 1번 마법 "폭발" (주문 캐스팅): 큰 불 폭발 하나만
             elseif not (FireballAt[slot] and Clock - FireballAt[slot] < 2.0) then
                 VFX.PlayFireMagic(enemy)   -- 불덩이 없이 들어온 피해(광역 추가 타 등)만 바로 폭발
             end

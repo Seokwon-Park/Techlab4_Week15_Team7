@@ -1353,12 +1353,59 @@ local function DiamondTimingSpeed(outerMs)
 end
 
 -- ============================================================================
+-- 스킬 메뉴 (active.skillMenu): [2] 스킬 -> [1] skill / [2] skill2 / [3] skill3, [Q] 뒤로
+--   명령 버튼 4개를 그대로 쓴다: 공격 칸 = 1번 스킬, 기술 칸 = 2번, 기술2 칸 = 3번, 교체 칸 = 뒤로
+-- ============================================================================
+local SKILL_MENU_PICK = { ATTACK = "SKILL", SKILL = "SKILL2", SKILL2 = "SKILL3" }
+
+local function OpenSkillMenu()
+    Battle.subState = "SKILL_MENU"
+    S.InputLock = 0.12
+    SafePlaySound(SOUNDS.step, 0.4, 1.25)
+    RefreshBattleUI()
+end
+
+local function CloseSkillMenu()
+    Battle.subState = "PLAYER_CHOICE"
+    S.InputLock = 0.12
+    SafePlaySound(SOUNDS.step, 0.35, 0.9)
+    RefreshBattleUI()
+end
+
+-- ============================================================================
 -- 명령 실행 (공용 AP 소비, 방어/포션 제거, 6장 직업별 기술)
 -- ============================================================================
+local RunCommand
+
 function M.TriggerCommand(cmd)
-    if S.State ~= "BATTLE" or Battle.subState ~= "PLAYER_CHOICE" or S.HelpOpen then return end
+    if S.State ~= "BATTLE" or S.HelpOpen then return end
+    if Battle.subState == "SKILL_MENU" then
+        if cmd == "SWITCH" or cmd == "BACK" then
+            CloseSkillMenu()
+            return
+        end
+        local pick = SKILL_MENU_PICK[cmd]
+        if not pick then return end
+        Battle.subState = "PLAYER_CHOICE"
+        RunCommand(pick, true)
+        if Battle.subState == "PLAYER_CHOICE" then
+            Battle.subState = "SKILL_MENU"   -- AP 부족 등으로 실행되지 않음: 메뉴에 남는다
+        end
+        return
+    end
+    if Battle.subState ~= "PLAYER_CHOICE" then return end
+    RunCommand(cmd, false)
+end
+
+RunCommand = function(cmd, fromMenu)
     local active = GetActiveHero()
     if not active then return end
+
+    -- 스킬 메뉴가 있는 직업: [2]는 메뉴를 열고, [3]은 메뉴 안에서만 쓴다
+    if active.skillMenu and not fromMenu then
+        if cmd == "SKILL" then OpenSkillMenu() return end
+        if cmd == "SKILL2" or cmd == "SKILL3" then return end
+    end
 
     -- 기획서 5.1: 방어 명령, 아이템(포션) 없음
     if cmd == "GUARD" or cmd == "POTION" then return end
@@ -1391,6 +1438,36 @@ function M.TriggerCommand(cmd)
         SetChildText(W.Battle, "TimingResult", "MISS x1.0  |  GOOD x1.2  |  ★ PERFECT x1.5 + AP +1 ★")
         SafePlaySound(SOUNDS.step, 0.4, 1.2)
         View.AttackTimingStart()
+
+    elseif cmd == "SKILL3" then
+        if not active.skill3Name then return end
+        local apCost = active.skill3ApCost or (SKILL_CFG.iceSpear and SKILL_CFG.iceSpear.apCost) or 2
+        if (Battle.ap or 0) < apCost then
+            SetBattleBanner(string.format("공용 AP가 부족합니다! (필요 AP: %d / 현재 %d)", apCost, Battle.ap or 0), 1.1)
+            SafePlaySound(SOUNDS.step, 0.35, 0.7)
+            return
+        end
+        AddBattleAP(-apCost, "SKILL3")
+        if active.skill3Type == "ICE_SPEAR" then
+            -- 마법사 3번 마법 얼음: 다른 공격과 같은 마름모 타이밍 1회. 맞히면 얼음 창 3발이 꽂힌 뒤 부서진다
+            Battle.pendingAction = "ICE_SPEAR"
+            Battle.subState = "TIMING_INPUT"
+            Battle.timingPos = 0.05
+            local goodMs = BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * (hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0))
+            Battle.timingSpeed = DiamondTimingSpeed(goodMs)
+            S.InputLock = 0.16
+            SetChildVisible(W.Battle, "CommandPanel", false)
+            SetChildVisible(W.Battle, "TimingPanel", Run.debugJudgeWindow and true or false)
+            SetTimingZoneVisual(false)
+            SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", true)
+            BattleCam.Shot("Cast")
+            SetChildText(W.Battle, "TimingPrompt",
+                string.format("[%s] %s → %s! 타이밍에 [SPACE / 클릭]!",
+                    active.skill3Name or "얼음", active.name, targetEnemy and targetEnemy.name or "적"))
+            SetChildText(W.Battle, "TimingResult", "MISS 불발  |  GOOD x1.2  |  PERFECT x1.5")
+            SafePlaySound(SOUNDS.chime, 0.7, 1.55)
+            View.AttackTimingStart()
+        end
 
     elseif cmd == "SKILL2" then
         if not active.skill2Name then return end
@@ -1552,8 +1629,8 @@ function M.TriggerCommand(cmd)
             BattleCam.Shot("Cast")
             Battle.qteHitMult = mCfg.perKeyMult or 0.40
             SetChildText(W.Battle, "QteTitle",
-                string.format("[주문 캐스팅] %s → %s! 3초 내 W/A/S/D 10개 순서 입력!",
-                    active.name, targetEnemy and targetEnemy.name or "적"))
+                string.format("[%s] %s → %s! 3초 내 W/A/S/D 10개 순서 입력!",
+                    active.skillName or "주문 캐스팅", active.name, targetEnemy and targetEnemy.name or "적"))
             SetChildText(W.Battle, "QteFeedbackText", "")
             RefreshQteUI()
             RefreshBattleUI()
@@ -1654,8 +1731,9 @@ local function AdvanceTimingNeedle(realDt)
         outerMs = BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackGoodMs * softMult)
         local diamondSub = (Battle.pendingAction == "BERSERK_COMBO") and "광폭 연타 첫 타"
             or ((Battle.pendingAction == "LIGHTNING_STRIKE")
-                and string.format("낙뢰 %d/%d타", (Battle.lightningHits or 0) + 1, Battle.lightningMaxHits or 3)
-                or "공격 타이밍")
+                and string.format("낙뢰 %d/%d타", (Battle.lightningHits or 0) + 1, Battle.lightningMaxHits or 3))
+            or ((Battle.pendingAction == "ICE_SPEAR") and "얼음")
+            or "공격 타이밍"
         View.NeedleTwoZones(offsetMs,
             BattleClock.ClampHalfWindowMs(JUDGE_CFG.attackPerfectMs * softMult),
             outerMs, edgeMs,
@@ -1785,6 +1863,34 @@ local function ConfirmTimingInput(timedOut)
         SetChildText(W.Battle, "TimingResult",
             string.format("누적 피해: %d  |  적중: %d / %d", Battle.lightningTotalDmg or 0, Battle.lightningSuccess or 0, maxHits))
         View.AttackTimingStart()
+        return
+    end
+
+    -- 마법사 3번 마법 얼음: 판정 1회, 고른 적 1명에게 ATK x skill3Mult x 등급 배율 (MISS는 불발)
+    if Battle.pendingAction == "ICE_SPEAR" then
+        local active = GetActiveHero()
+        local targetEnemy = GetSelectedEnemy()
+        local iCfg = SKILL_CFG.iceSpear or {}
+        active.acted = true
+        Run.totalTurns = Run.totalTurns + 1
+        SetChildVisible(W.Battle, "TimingPanel", false)
+        SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", false)
+        if grade ~= "MISS" and targetEnemy then
+            local perMult = active.skill3Mult or iCfg.mult or 1.8
+            local baseDmg = math.max(1, math.floor(GetHeroEffectiveAtk(active) * perMult * mult + 0.5))
+            local dealt = ApplyHeroDamageWithBuffs(Battle.activeSlot, targetEnemy, baseDmg, "ICE_SPEAR", iCfg.isAoe == true)
+            SetBattleAnim(GetSlotActor(Battle.activeSlot), "DoSkill", true)
+            View.AttackImpact(Battle, grade, targetEnemy.idx)
+            Battle.log1 = string.format("[%s] %s %s! (-%d)", active.name, active.skill3Name or "얼음", grade, dealt)
+            SetBattleBanner(string.format("%s %s! (-%d)", active.skill3Name or "얼음", grade, dealt), 1.0)
+        else
+            SafePlaySound(SOUNDS.step, 0.5, 0.7)
+            Battle.log1 = string.format("[%s] %s MISS! (불발)", active.name, active.skill3Name or "얼음")
+            SetBattleBanner(string.format("%s MISS! (불발)", active.skill3Name or "얼음"), 0.9)
+        end
+        Battle.log2 = string.format("공용 AP: %d/%d", Battle.ap or 0, Battle.maxAp or 5)
+        RefreshBattleUI()
+        CheckPostDamageFlow(false)
         return
     end
 
@@ -2289,22 +2395,36 @@ local function FinishBattleVictory()
                     BattleCam.Exit()
                     M.Flow.EnterField(false)
                     Run.encounterCooldown = 1.5
+                    if M.Flow.PlayFadeTransition then
+                        M.Flow.PlayFadeTransition(nil, { fadeOutSec = 0.0, holdSec = 0.06, fadeInSec = 0.55 })
+                    end
                 end,
             })
             if started then return end
             Battle.subState = "DONE"
         end
-        View.Leave(true)
-        BattleCam.Exit()
-        M.Flow.EnterField(false)
-        if encounterId == "tutorial" then
-            ShowToast("튜토리얼 승리! 동쪽 안개의 초원으로 나아가세요!", 4.0)
-        else
-            ShowToast(string.format("%s 격파! (쓰러진 동료는 HP 1로 복귀)", primary and primary.name or "적"), 3.8)
+        local function ReturnToFieldAfterVictory()
+            View.Leave(true)
+            BattleCam.Exit()
+            M.Flow.EnterField(false)
+            if encounterId == "tutorial" then
+                ShowToast("튜토리얼 승리! 동쪽 안개의 초원으로 나아가세요!", 4.0)
+            else
+                ShowToast(string.format("%s 격파! (쓰러진 동료는 HP 1로 복귀)", primary and primary.name or "적"), 3.8)
+            end
+            Run.encounterCooldown = 1.5
+            -- 승리 연출 중에 올리면 진화 장면이 전투 화면에 끼어든다
+            if Battle.unlockEvo and M.Flow.UnlockEvo then M.Flow.UnlockEvo(Battle.unlockEvo) end
         end
-        Run.encounterCooldown = 1.5
-        -- 승리 연출 중에 올리면 진화 장면이 전투 화면에 끼어든다
-        if Battle.unlockEvo and M.Flow.UnlockEvo then M.Flow.UnlockEvo(Battle.unlockEvo) end
+        if M.Flow.PlayFadeTransition then
+            M.Flow.PlayFadeTransition(ReturnToFieldAfterVictory, {
+                fadeOutSec = 0.38,
+                holdSec    = 0.14,
+                fadeInSec  = 0.55,
+            })
+        else
+            ReturnToFieldAfterVictory()
+        end
     end
 end
 
@@ -2316,10 +2436,54 @@ function M.OnPartySlotClicked(slotIdx)
     if Battle.activeSlot == slotIdx then OpenReserveSwapMenu() end
 end
 
--- 디버그: 전투 즉시 승리 ([F5])
+-- 디버그: 마나(공용 AP + 파티 MP) 최대 충전 ([F3])
+function M.DebugFillMana()
+    ForEachAllHeroes(function(m)
+        if m.maxMp then m.mp = m.maxMp end
+    end)
+    if S.State == "BATTLE" then
+        local maxAp = Battle.maxAp or AP_CFG.max or 5
+        local delta = maxAp - (Battle.ap or 0)
+        if delta > 0 then
+            AddBattleAP(delta, "DEBUG_FILL_MANA")
+        else
+            Battle.ap = maxAp
+        end
+        SafePlaySound(SOUNDS.chime, 0.65, 1.45)
+        SetBattleBanner(string.format("[DEBUG] AP / MP 최대 충전! (AP %d/%d)", Battle.ap or maxAp, maxAp), 1.0)
+        RefreshBattleUI()
+    else
+        ShowToast("[DEBUG] 파티 MP 최대 충전!", 1.8)
+    end
+end
+
+-- 디버그: 현재 선택한 적 1마리 즉시 처치 ([F4])
+function M.DebugKillSelectedEnemy()
+    if S.State ~= "BATTLE" or not Battle.enemies then return end
+    if Battle.subState == "VICTORY" or Battle.subState == "DEFEAT"
+       or Battle.subState == "EVO_REVEAL" or Battle.subState == "DONE" then return end
+    local target = GetSelectedEnemy()
+    if not target or target.hp <= 0 then return end
+    if Battle.rtSeq then
+        Battle.rtSeq:Abort()
+        Battle.rtSeq = nil
+    end
+    View.CancelInput()
+    SetChildVisible(W.Battle, "TimingPanel", false)
+    SetChildVisible(W.Battle, "QtePanel", false)
+    SetChildVisible(W.Battle, "SwapPanel", false)
+    UI.HideDodgeGrid()
+    ApplyDamageToEnemy(target, target.hp, "DEBUG_KILL")
+    SetBattleBanner(string.format("[DEBUG] %s 즉시 처치!", target.name or "적"), 1.0)
+    RefreshBattleUI()
+    CheckPostDamageFlow(false)
+end
+
+-- 디버그: 적 전원 즉시 처치 / 전투 즉시 승리 ([F5])
 function M.DebugForceWin()
     if S.State ~= "BATTLE" or not Battle.enemies then return end
-    if Battle.subState == "VICTORY" or Battle.subState == "DEFEAT" then return end
+    if Battle.subState == "VICTORY" or Battle.subState == "DEFEAT"
+       or Battle.subState == "EVO_REVEAL" or Battle.subState == "DONE" then return end
     if Battle.rtSeq then
         Battle.rtSeq:Abort()
         Battle.rtSeq = nil
@@ -2501,6 +2665,15 @@ function M.Tick(dt, pressed)
             elseif pressed["5"] or pressed["Q"] then M.TriggerCommand("SWITCH")
             elseif pressed["Left"] or pressed["A"] then M.CycleTarget(-1)
             elseif pressed["Right"] or pressed["D"] or pressed["Tab"] then M.CycleTarget(1)
+            end
+        end
+
+    elseif Battle.subState == "SKILL_MENU" then
+        if S.InputLock <= 0 then
+            if pressed["1"] then M.TriggerCommand("ATTACK")
+            elseif pressed["2"] then M.TriggerCommand("SKILL")
+            elseif pressed["3"] then M.TriggerCommand("SKILL2")
+            elseif pressed["Backspace"] or pressed["Q"] or pressed["5"] then M.TriggerCommand("BACK")
             end
         end
 
@@ -2784,14 +2957,14 @@ function M.Tick(dt, pressed)
                 active.acted = true
                 SetChildVisible(W.Battle, "QtePanel", false)
                 SetBattleAnim(GetSlotActor(Battle.activeSlot), "IsCasting", false)
-                Battle.log1 = string.format("✨ [%s] 주문 캐스팅 실패 (0/%d 입력 → 0 DMG)", active.name, #seq)
-                SetBattleBanner("✨ 주문 캐스팅 실패 (0 DMG)", 1.0)
+                Battle.log1 = string.format("✨ [%s] %s 실패 (0/%d 입력 → 0 DMG)", active.name, active.skillName or "주문 캐스팅", #seq)
+                SetBattleBanner(string.format("✨ %s 실패 (0 DMG)", active.skillName or "주문 캐스팅"), 1.0)
                 RefreshBattleUI()
                 Battle.subState = "POST_SUPPORT"
                 Battle.stateTimer = 0.75
             else
                 Battle.pendingForceAoe = mCfg.isAoe or false
-                ExecutePlayerDamage(mult, string.format("✨ 주문 캐스팅 %d/%d (x%.1f) ✨", hits, #seq, mult), GetHeroEffectiveAtk(active), true)
+                ExecutePlayerDamage(mult, string.format("✨ %s %d/%d (x%.1f) ✨", active.skillName or "주문 캐스팅", hits, #seq, mult), GetHeroEffectiveAtk(active), true)
             end
         end
 

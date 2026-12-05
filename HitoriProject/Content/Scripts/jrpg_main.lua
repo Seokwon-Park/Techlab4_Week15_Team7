@@ -119,7 +119,7 @@ local WatchKeys = {
     "1", "2", "3", "4", "5",
     "NumPad0", "NumPad1", "NumPad2", "NumPad3", "NumPad4",
     "NumPad5", "NumPad6", "NumPad7", "NumPad8", "NumPad9",
-    "F1", "F5", "F6", "F7", "F9", "F10", "Escape",
+    "F1", "F3", "F4", "F5", "F6", "F7", "F9", "F10", "Escape",
     "LeftMouseButton",
 }
 
@@ -397,7 +397,91 @@ Field.Flow.StartBattle = function(enemyId)
     if StartScreenShatter then StartScreenShatter(0.5, 0.5, SHATTER_CRACK_TIME, SHATTER_FALL_TIME) end
     Battle.Start(enemyId)
 end
+local BlackFadePlaying = false
+
+-- 화면 전체를 검게 페이드 아웃 → onMidpoint 실행(필드 복귀) → 서서히 페이드 인(밝아짐)
+-- W.Transition2D의 Tile_1을 전체 화면(0~1)으로 잠시 늘려 ZOrder 55에서 3D/2D·UI 전체를 덮는다.
+local function PlayFadeTransition(onMidpoint, opts)
+    opts = opts or {}
+    local w = W.Transition2D
+    local tile1 = (w and w:IsValid()) and w:Find("Tile_1") or nil
+    if not tile1 or BlackFadePlaying or (UI.Is2DSpiralPlaying and UI.Is2DSpiralPlaying()) then
+        if onMidpoint then pcall(onMidpoint) end
+        return false
+    end
+
+    BlackFadePlaying = true
+    local fadeOutSec = opts.fadeOutSec or 0.38
+    local holdSec    = opts.holdSec    or 0.14
+    local fadeInSec  = opts.fadeInSec  or 0.55
+
+    local ax, ay, az, aw = tile1:GetAnchors()
+    for i = 2, 60 do
+        UI.SetChildVisible(w, "Tile_" .. i, false)
+    end
+    tile1:SetAnchors(0.0, 0.0, 1.0, 1.0)
+    tile1.Visible = true
+    w.Opacity = (fadeOutSec <= 0.0) and 1.0 or 0.0
+    w:AddToViewport(55)
+    w.Visible = true
+    S.InputLock = math.max(S.InputLock or 0.0, fadeOutSec + holdSec + 0.15)
+
+    StartCoroutine(function()
+        -- 1. 서서히 검게 (0 -> 1)
+        if fadeOutSec > 0.0 then
+            local t = 0.0
+            while t < fadeOutSec do
+                if not (w and w:IsValid()) then BlackFadePlaying = false; return end
+                local dt = GetDeltaTime()
+                if type(dt) ~= "number" or dt <= 0 then dt = 0.016 end
+                t = t + math.min(dt, 0.05)
+                w.Opacity = math.min(1.0, t / fadeOutSec)
+                wait_frame()
+            end
+            w.Opacity = 1.0
+        end
+
+        -- 2. 완전히 까만 상태에서 화면/맵 전환 실행
+        if onMidpoint then pcall(onMidpoint) end
+
+        -- 3. 짧은 암전 유지
+        local hold = 0.0
+        while hold < holdSec do
+            if not (w and w:IsValid()) then BlackFadePlaying = false; return end
+            local dt = GetDeltaTime()
+            if type(dt) ~= "number" or dt <= 0 then dt = 0.016 end
+            hold = hold + math.min(dt, 0.05)
+            wait_frame()
+        end
+
+        -- 4. 맵으로 돌아온 뒤 서서히 밝아짐 (1 -> 0)
+        if fadeInSec > 0.0 then
+            local t = 0.0
+            while t < fadeInSec do
+                if not (w and w:IsValid()) then BlackFadePlaying = false; return end
+                local dt = GetDeltaTime()
+                if type(dt) ~= "number" or dt <= 0 then dt = 0.016 end
+                t = t + math.min(dt, 0.05)
+                w.Opacity = math.max(0.0, 1.0 - t / fadeInSec)
+                wait_frame()
+            end
+        end
+
+        if w and w:IsValid() then
+            if tile1 and tile1:IsValid() then
+                tile1:SetAnchors(ax, ay, az, aw)
+                tile1.Visible = false
+            end
+            w.Opacity = 1.0
+            w:RemoveFromViewport()
+        end
+        BlackFadePlaying = false
+    end)
+    return true
+end
+
 Battle.Flow.EnterField = EnterField
+Battle.Flow.PlayFadeTransition = PlayFadeTransition
 Battle.Flow.EnterEndingCutscene = EnterEndingCutscene
 Battle.Flow.EnterGameOver = EnterGameOver
 Battle.Flow.UnlockEvo = UnlockEvo
@@ -752,7 +836,15 @@ function Tick(dt)
             ShowToast("[디버그 진화] " .. (labels[nextStage] or tostring(nextStage)), 2.5)
         end
     end
-    -- F8은 에디터의 빙의 해제(Eject) 키라 F5를 쓴다
+    -- 개발자 단축키: F3 마나(AP/MP) 최대 충전, F4 선택 적 1마리 즉시 처치, F5 적 전원 즉시 처치(F8은 에디터 Eject라 피함)
+    if S.InputLock <= 0 and pressed["F3"] and (S.State == "FIELD" or S.State == "BATTLE") then
+        S.InputLock = 0.14
+        Battle.DebugFillMana()
+    end
+    if S.InputLock <= 0 and pressed["F4"] and S.State == "BATTLE" then
+        S.InputLock = 0.20
+        Battle.DebugKillSelectedEnemy()
+    end
     if S.InputLock <= 0 and pressed["F5"] and S.State == "BATTLE" then
         S.InputLock = 0.25
         Battle.DebugForceWin()
