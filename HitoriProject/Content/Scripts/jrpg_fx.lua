@@ -43,23 +43,35 @@ FX.SFX = {
     ui_focus        = { SFX_DIR .. "SFX_UI_Focus.wav",       0.30, 1.00 },
     ui_back         = { SFX_DIR .. "SFX_UI_Back.wav",        0.40, 1.00 },
     turn_change     = { SFX_DIR .. "SFX_TurnChange.wav",     0.45, 1.00 },
-    hit             = { SFX_DIR .. "SFX_Hit.wav",            0.70, 1.00 },
-    hit_heavy       = { SFX_DIR .. "SFX_HitHeavy.wav",       0.80, 1.00 },
+    hit             = { SFX_DIR .. "SFX_HitImpact.wav",      0.70, 1.00 },  -- AUDIO-04: 적·아군 피격 공용 (구 SFX_Hit.wav)
+    hit_heavy       = { SFX_DIR .. "SFX_HitImpact.wav",      0.85, 0.88 },  -- AUDIO-04: 같은 피격음을 낮은 피치로 (구 SFX_HitHeavy.wav)
     dodge           = { SFX_DIR .. "SFX_Dodge.wav",          0.55, 1.00 },
-    parry           = { SFX_DIR .. "SFX_Parry.wav",          0.75, 1.00 },
-    judge_perfect   = { SFX_DIR .. "SFX_JudgePerfect.wav",   0.60, 1.00 },
+    parry           = { SFX_DIR .. "SFX_ParryClash.wav",     0.75, 1.00 },  -- AUDIO-04 (구 SFX_Parry.wav)
+    judge_perfect   = { SFX_DIR .. "SFX_JudgePerfect2.wav",  0.60, 1.00 },  -- AUDIO-04 (구 SFX_JudgePerfect.wav)
     judge_good      = { SFX_DIR .. "SFX_JudgeGood.wav",      0.50, 1.00 },
     judge_miss      = { SFX_DIR .. "SFX_JudgeMiss.wav",      0.45, 1.00 },
     attack_cue      = { SFX_DIR .. "SFX_AttackCue.wav",      0.70, 1.00 },  -- 적 공격 예고음 (사운드 큐)
     rhythm_beat     = { SFX_DIR .. "SFX_RhythmBeat.wav",     0.55, 1.00 },  -- 바바리안 리듬 박자
-    evolve          = { SFX_DIR .. "SFX_Evolve.wav",         0.75, 1.00 },
+    evolve          = { SFX_DIR .. "SFX_FeatureUnlock.wav",  0.75, 1.00 },  -- AUDIO-04: 기능 획득 (구 SFX_Evolve.wav)
     input_locked    = { SFX_DIR .. "SFX_InputLocked.wav",    0.50, 1.00 },  -- 오입력 잠금 경고음
     input_blocked2d = { SFX_DIR .. "SFX_InputBlocked2D.wav", 0.45, 1.00 },  -- 2D 단계 W/S 차단 경고음
     buff_apply      = { SFX_DIR .. "SFX_BuffApply.wav",      0.55, 1.00 },  -- 버프 적용음
     buff_expire     = { SFX_DIR .. "SFX_BuffExpire.wav",     0.40, 1.00 },  -- 버프 만료음
-    heal            = { SFX_DIR .. "SFX_Heal.wav",           0.60, 1.00 },  -- 회복음
+    heal            = { SFX_DIR .. "SFX_HealChime.wav",      0.60, 1.00 },  -- 회복음 (AUDIO-04, 구 SFX_Heal.wav)
     hidden_path     = { SFX_DIR .. "SFX_HiddenPath.wav",     0.65, 1.00 },  -- 숨겨진 길 발견음
-    battle_shatter  = { SFX_DIR .. "SFX_BattleShatter.wav",  0.78, 1.00 },  -- 전투 진입 화면 유리 깨짐 (0.35s 균열 -> 파쇄)
+    battle_shatter  = { SFX_DIR .. "SFX_BattleStart.wav",    0.78, 1.00 },  -- 전투 진입 (AUDIO-04: 유리 깨짐 SFX_BattleShatter.wav 대신 전투 시작음)
+
+    -- AUDIO-04 전투 사운드: B의 jrpg_evo_battlevfx가 전투 이벤트 시점에 맞춰 FX.PlaySfx로 튼다
+    sword_hit       = { SFX_DIR .. "SFX_SwordHit.wav",         0.70, 1.00 },  -- 근접(바바리안·탱커·성기사) 적중
+    arrow_shot      = { SFX_DIR .. "SFX_ArrowHit.wav",         0.75, 1.00 },  -- 화살 발사 (원본 "활 때리는 소리")
+    bow_draw        = { SFX_DIR .. "SFX_BowDraw.wav",          0.65, 1.00 },  -- 정밀사격 차징 시위 당기기
+    fireball_cast   = { SFX_DIR .. "SFX_FireballCast.wav",     0.70, 1.00 },  -- 불덩이 발사
+    ice_magic       = { SFX_DIR .. "SFX_IceMagic.wav",         0.90, 1.00 },  -- 얼음 창 (B가 1.3배로 더 키워 튼다)
+    electric_attack = { SFX_DIR .. "SFX_ElectricAttack.wav",   0.70, 1.00 },  -- 낙뢰·전기 속성 공격
+    boss_roar       = { SFX_DIR .. "SFX_BossRoar.wav",         0.80, 1.00 },  -- 보스 6~9 강공격 포효
+    enemy_death     = { SFX_DIR .. "SFX_EnemyDeath.wav",       0.70, 1.00 },  -- 적 쓰러짐
+    hero_death_m    = { SFX_DIR .. "SFX_HeroDeath_Male.wav",   0.75, 1.00 },  -- 남성 아군 쓰러짐
+    hero_death_f    = { SFX_DIR .. "SFX_HeroDeath_Female.wav", 0.75, 1.00 },  -- 여성 아군(사제·궁수) 쓰러짐
 
     -- 보스 3(공명의 수호자) 전용 예외 사운드: 일반 SFX와 파일 경로를 완전 분리하여
     -- 스테이지 1~3 무음 구간에서 SetSoundAllowed 경로 누수를 원천 차단한다 (Docs/design/Audio.md).
@@ -92,8 +104,9 @@ local BGM_DIR = "Content/Sounds/BGM/"
 FX.BGM_PATHS = {
     title  = BGM_DIR .. "BGM_Title.wav",
     field  = BGM_DIR .. "BGM_Field.wav",
-    battle = BGM_DIR .. "BGM_Battle.wav",
-    boss   = BGM_DIR .. "BGM_Boss.wav",
+    battle = BGM_DIR .. "BGM_BattleTheme.mp3",   -- AUDIO-04 (구 BGM_Battle.wav)
+    victory = BGM_DIR .. "BGM_Victory.mp3",      -- AUDIO-04: 승리 포즈 동안 (B가 Battle.Ended VICTORY에서 튼다)
+    boss   = BGM_DIR .. "BGM_BattleTheme.mp3",   -- AUDIO-04: 보스전도 같은 전투 BGM (구 BGM_Boss.wav)
     ending = BGM_DIR .. "BGM_Ending.wav",
 }
 
