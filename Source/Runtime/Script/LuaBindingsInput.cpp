@@ -399,6 +399,18 @@ namespace LuaBindingsDetail
 				return PCM ? PCM->TopDownView.Mix : 0.0f;
 			});
 
+		// 지금 화면을 그리는 카메라의 월드 위치 (마지막 프레임 값). 카메라가 없으면 nil
+		// (2D 스프라이트 스탠디를 화면 쪽으로 돌릴 때. 필드 숄더뷰처럼 카메라 액터가 따로 없는 경우에도 쓴다)
+		Lua.set_function("GetCameraLocation",
+			[](sol::this_environment Env) -> sol::optional<FVector>
+			{
+				UWorld* World = WorldFromEnv(Env, "GetCameraLocation");
+				APlayerController* PC = World->GetPlayerController();
+				APlayerCameraManager* PCM = PC ? PC->GetCameraManager() : nullptr;
+				if (!PCM) return sol::nullopt;
+				return PCM->GetCameraCachePOV().Location;
+			});
+
 		// 탑뷰 화면 위쪽이 가리키는 방향(도). 마지막으로 탑뷰를 그린 프레임 값 (2D 도형을 화면 축에 맞출 때)
 		Lua.set_function("GetTopDownYaw",
 			[](sol::this_environment Env)
