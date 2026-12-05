@@ -52,7 +52,7 @@ Hero.DefaultShape = { Mesh = "Cube", Size = { 0.9, 0.9, 1.6 } }
 
 -- 직업별 스켈레탈 메시 (4단계 스태틱 메시부터 보인다). 여섯 메시 모두 믹사모 리그 → 공용 스켈레톤 Hero_Archer.skeleton,
 -- 애니는 jrpg_evo_animset의 Mixamo 세트. 믹사모 메시는 +X를 보고 cm 단위라 Yaw 0, 크기 0.01 (마네킹 UAL은 Yaw 180)
---   MeshScale: 메시가 원래부터 작게 나온 경우 곱한다 (마법사 FBX는 1/100 크기)
+--   MeshScale: 메시가 원래부터 작게 나온 경우 곱한다 (예전 마법사 Hero_Mage FBX는 1/100 크기라 100이었다)
 --   Textures: 임포트 때 텍스처가 안 들어온 슬롯을 채운다. When = 지금 색 텍스처 경로에 든 글자, false = 색 텍스처 없는 슬롯
 local Tex = "Content/FBX/"
 Hero.Meshes = {
@@ -61,9 +61,11 @@ Hero.Meshes = {
                                  Normal = Tex .. "Hero_Barbarian/Textures/Barbare_SHD_normal.png" } } },
     seongmin  = { Mesh = "FBX/Hero_WarriorTanker/Hero_WarriorTanker.fbx.bin" },
     jonggon   = { Mesh = "FBX/Hero_Archer/Hero_Archer.fbx.bin" },
-    seokwon   = { Mesh = "FBX/Hero_Mage/Hero_Mage.fbx.bin", MeshScale = 100,
-                  Textures = { { When = "Daphne_R_diff", Normal = Tex .. "Hero_Mage/Textures/Daphne_R_norm.png", Color = { 1, 1, 1 } },
-                               { When = false, Base = Tex .. "Hero_Mage/Textures/Daphne_R_hair_diff.png", Color = { 0.24, 0.20, 0.30 } } } },
+    -- 남자 마법사: Sketchfab "HUMAN BATTLE-MAGE-male" (milakpro, CC-BY 4.0) → 믹사모 리깅
+    seokwon   = { Mesh = "FBX/Hero_MageMale/Hero_MageMale.fbx.bin",
+                  Textures = { { When = "Material_Pbr_Diffuse", Normal = Tex .. "Hero_MageMale/Textures/Material_Pbr_Normal.png" },
+                               { When = false, Base = Tex .. "Hero_MageMale/Textures/Material_Pbr_Diffuse.png",
+                                 Normal = Tex .. "Hero_MageMale/Textures/Material_Pbr_Normal.png" } } },
     seunghyun = { Mesh = "FBX/Hero_Cleric/Hero_Cleric.fbx.bin" },
     jeonghwan = { Mesh = "FBX/Hero_Paladin/Hero_Paladin.fbx.bin" },
 }
