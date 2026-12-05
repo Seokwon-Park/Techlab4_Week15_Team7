@@ -24,7 +24,7 @@
 | `jrpg_evo_particle.lua` | B | Stage 8 Particle component visibility toggle (with boss exception) |
 | `jrpg_evo_terrain.lua` | B | Stage 9 `_Flat` <-> `_Terrain` actor visibility & collision toggle |
 | `jrpg_evo_hero.lua` | B | Ally visuals: class primitive (`EvoHeroShape`) before Static Mesh, Mixamo hero skeletal meshes + hand-bone weapon/shield attachments (`SyncToBone`) after; follows `Run.party` slots and `Run.leaderIndex` |
-| `jrpg_evo_enemy.lua` | B | Enemy & boss visuals: primitive silhouettes (incl. Boss 1 texture pattern, Boss 2 tilted 3D polyhedron, Boss 3 combined) before Static Mesh, boss/mob meshes and Boss 8 swirling particle aura after |
+| `jrpg_evo_enemy.lua` | B | Enemy & boss visuals: primitive silhouettes (incl. Boss 1 texture pattern, Boss 2 tilted 3D polyhedron, Boss 3 combined) before Static Mesh, boss/mob meshes and Boss 8 swirling particle aura after; field actors come from `ENCOUNTER_DB[].actorName` dressed as the encounter's lead enemy |
 | `jrpg_evo_animset.lua` | B | Shared UAL and Mixamo animation state machines (`BuildBattle`, `BuildField`), per-hero attack/support/ready overrides (`DoReady` turn-start clip), parry and directional dodge states with fallbacks, Barbarian combo speed scaling, and victory clip end detection (`AnimSet.ResetVictory` / `AnimSet.IsVictoryDone`) |
 | `jrpg_evo_vfx.lua` | B | Unified particle VFX playback helper (`VFX.Templates`, bone-tracked weapon tip ribbons, elemental/parry/dodge/heal/taunt/evolution/field gimmick effects) |
 | `jrpg_evo_battlevfx.lua` | B | Battle event subscriber bridging `Battle.*` and evolution stage changes to `jrpg_evo_vfx.lua`, taunt voice SFX, impact/hit camera cuts, and the two hitstops Role D does not own (last enemy hit on an ally, kill finish) |
@@ -38,11 +38,12 @@
 | `jrpg_player_anim.lua` | B | Field player animation controller |
 | `jrpg_field.lua` | C | Field movement, interactions, encounters, checkpoints |
 | `jrpg_checkpoint.lua` | C | Numeric GameInstance storage for pre-battle retry snapshots and stage travel |
-| `jrpg_data_enemy.lua` | C | Enemy definitions and patterns |
+| `jrpg_data_enemy.lua` | C | 19 canonical enemies (`ENEMY_DB`: 9 mobs, 9 feature bosses with `unlockFeature`/`bossException`, 3-phase final boss `수료 심사`) and stage encounters (`ENCOUNTER_DB`) |
 | `jrpg_ui.lua` | D | Widget lifecycle, HUD/battle/overlay refresh, tiered UI evolution (`Tier 0/1/2`), class colors, settings menu model (`UI.SETTINGS`, `GetSettingValue` / `SetSettingValue`, `TickSettings`; UI-13) |
 | `jrpg_text.lua` | D | Team 7 story (`STORY` table), dialogue beats, staff roll, tutorial/unlock/join notices |
 | `jrpg_fx.lua` | D | Sound playback wrapper & combat presentation (hitstop, timestop, slowmo, camera zoom) |
 | `jrpg_present.lua` | D | Presentation integration facade combining `jrpg_ui`, `jrpg_fx`, and `jrpg_text` |
+| `Test/test_b_enemy_db.lua` | B | STAGE-03 encounter picker for `Test_B_EnemyDB.scene` (`N`/`M` select, `B`/`V` start battle) |
 | `Test/test_d_ui_showcase.lua` | D | Interactive hotkey QA harness cycling all 11 widgets, Tier 0/1/2, battle overlays, and 24 SFX cues (`UI-11`) |
 
 ## Key Engine C++ Binding Files (`Source/Runtime/`)

@@ -85,14 +85,18 @@ function BeginPlay()
     originalEncounters = EnemyData.ENCOUNTER_DB
     EnemyData.ENEMY_DB.boss = {
         id = "boss", kind = "boss", name = "Stage 1: Texture", maxHp = 110,
-        atk = 14, spd = 8, scale = originalBoss.scale, actorName = "Enemy_Boss",
+        atk = 14, spd = 8, scale = originalBoss and originalBoss.scale or 1.65, actorName = "Enemy_Boss",
         unlockFeature = not doorReveal and "texture" or nil, bossException = "texture",
         patterns = {{
             id = "texture_slam", name = "Slam", targetRule = "random", warnLeadMs = 650,
             hits = {{ timeMs = 1100, cells = "VERTICAL", dmgMult = 1, telegraph = { "grid" }, element = "none" }},
         }},
     }
-    EnemyData.ENCOUNTER_DB = { goblin = { enemies = { "goblin" } } }
+    -- STAGE-03 이후 goblin/knight/boss는 조우 별칭이다. 보스만 위의 테스트용 적을 쓰도록 조우 별칭에서 뺀다
+    local encounters = {}
+    for id, enc in pairs(originalEncounters or {}) do encounters[id] = enc end
+    encounters.boss = nil
+    EnemyData.ENCOUNTER_DB = encounters
     Evo.SetAlwaysOn("Enemy_Boss", "Texture")
 end
 
