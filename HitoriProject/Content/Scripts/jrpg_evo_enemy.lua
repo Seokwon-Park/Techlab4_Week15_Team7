@@ -158,47 +158,109 @@ end
 local F = "Content/FBX/"
 local PhobosClip = "FBX/Boss_Phobos/Boss_Phobos_zbs_phobos_qc_skeleton_"
 local SpiderTextures = {
-    { Slot = "M_spider",      Base = F .. "Mob_Spider/Textures/T_spider_A.png",      Normal = F .. "Mob_Spider/Textures/T_spider_N.png" },
-    { Slot = "M_spiderBrain", Base = F .. "Mob_Spider/Textures/T_spiderBrain_A.png", Normal = F .. "Mob_Spider/Textures/T_spiderBrain_N.png" },
+    { Slot = "brain", Base = F .. "Mob_Spider/Textures/T_spiderBrain_A.png", Normal = F .. "Mob_Spider/Textures/T_spiderBrain_N.png" },
+    { Base = F .. "Mob_Spider/Textures/T_spider_A.png", Normal = F .. "Mob_Spider/Textures/T_spider_N.png" },
 }
 local SpiderClips = { Idle = "FBX/Mob_Spider/Mob_Spider_Walk.anim.bin", IdleRate = 0.35, Attack = "FBX/Mob_Spider/Mob_Spider_Attack.anim.bin" }
 
 Enemy.Models = {
     -- 보스
-    Boss_Orc     = { Static = "FBX/Boss_Orc/Boss_Orc_Static.fbx.bin", Size = 2.8 },
+    Boss_Orc     = { Static = "FBX/Boss_Orc/Boss_Orc_Static.fbx.bin", Size = 2.8,
+                     Textures = { { Base = F .. "Boss_Orc/Textures/texture_0.png" } } },
     Boss_Phobos  = { Skeletal = "FBX/Boss_Phobos/Boss_Phobos.fbx.bin", Size = 3.0,
-                     Textures = { { Slot = "boss_b01", Base = F .. "Boss_Phobos/Textures/boss_b01.png" },
-                                  { Slot = "boss_b02", Base = F .. "Boss_Phobos/Textures/boss_b02.png" },
-                                  { Slot = "boss_b03", Base = F .. "Boss_Phobos/Textures/boss_b03.png" } },
+                     Textures = { { Slot = "b01", Base = F .. "Boss_Phobos/Textures/boss_b01.png" },
+                                  { Slot = "b02", Base = F .. "Boss_Phobos/Textures/boss_b02.png" },
+                                  { Slot = "b03", Base = F .. "Boss_Phobos/Textures/boss_b03.png" },
+                                  { Base = F .. "Boss_Phobos/Textures/boss_b01.png" } },
                      Clips = { Idle = PhobosClip .. "zbs_idle1.anim.bin", Attack = PhobosClip .. "zbs_attack_justiceSwing.anim.bin",
                                Skill = PhobosClip .. "zbs_attack_shockwave.anim.bin", Hit = PhobosClip .. "gutshot.anim.bin" } },
     Boss_Slasher = { Skeletal = "FBX/Boss_Slasher/Boss_Slasher.fbx.bin", Size = 2.8,
-                     Textures = { { Base = F .. "Boss_Slasher/Textures/Slasher_D.png", Normal = F .. "Boss_Slasher/Textures/Slasher_N.png" } } },
-    Boss_Spider  = { Skeletal = "FBX/Mob_Spider/Mob_Spider.fbx.bin", Size = 3.4, Color = { 0.16, 0.15, 0.18 },
-                     Textures = SpiderTextures, Clips = SpiderClips },
-    Boss_Lion    = { Skeletal = "FBX/Boss_Lion/Boss_Lion.fbx.bin", Size = 3.0,
-                     Aura = "Evo/Effects/BossAura/PS_BossParticleAura.particle" },
-    Boss_Dragon  = { Static = "FBX/Boss_Dragon/Boss_Dragon_Static.fbx.bin", Size = 4.4 },
-    Boss_Final   = { Static = "FBX/Boss_Final/Boss_Final_Static.fbx.bin", Size = 3.4 },
-    -- 잡몹
-    Mob_Rat      = { Skeletal = "FBX/Mob_Rat/Mob_Rat.fbx.bin", Size = 4.2,
-                     Textures = { { Base = F .. "Mob_Rat/Textures/T_rat_A.png", Normal = F .. "Mob_Rat/Textures/T_rat_N.png" } } },
-    Mob_Spider   = { Skeletal = "FBX/Mob_Spider/Mob_Spider.fbx.bin", Size = 1.6, Textures = SpiderTextures, Clips = SpiderClips },
-    Mob_Enemy01  = { Static = "FBX/Mob_Enemy01/Mob_Enemy01_Static.fbx.bin", Size = 1.7 },
+                     Textures = { { Slot = "saw1", Base = F .. "Boss_Slasher/Textures/saw1.png" },
+                                  { Slot = "saw2", Base = F .. "Boss_Slasher/Textures/saw2.png" },
+                                  { Base = F .. "Boss_Slasher/Textures/Slasher_D.png", Normal = F .. "Boss_Slasher/Textures/Slasher_N.png" } },
+                     Clips = { Idle    = "FBX/Boss_Slasher/Boss_Slasher_Attack1.anim.bin", IdleRate = 0.0,
+                               Attack  = "FBX/Boss_Slasher/Boss_Slasher_Attack1.anim.bin",
+                               Attack2 = "FBX/Boss_Slasher/Boss_Slasher_Attack2.anim.bin",
+                               Attack3 = "FBX/Boss_Slasher/Boss_Slasher_Attack3.anim.bin",
+                               Skill   = "FBX/Boss_Slasher/Boss_Slasher_StrongAttack.anim.bin",
+                               Death   = "FBX/Boss_Slasher/Boss_Slasher_Death.anim.bin" },
+                     -- 대기 클립이 없다: Attack1 첫 자세에 상체 숨쉬기 흔들림을 얹는다 (대기 클립을 구하면 Clips.Idle만 바꾸고 이 줄을 지운다)
+                     ProcIdle = { Bone = "Spine1", Amp = 4.0, SideAmp = 2.0, Speed = 1.8 } },
+    Boss_Warrok  = { Skeletal = "FBX/Boss_Warrok/Boss_Warrok.fbx.bin", Size = 3.2,
+                     Textures = { { Base = F .. "Boss_Warrok/Textures/bear_diffuse.png", Normal = F .. "Boss_Warrok/Textures/bear_normal.png" } },
+                     Clips = { Idle   = "FBX/Boss_Warrok/Boss_Warrok_Idle1.anim.bin",
+                               Attack = "FBX/Boss_Warrok/Boss_Warrok_Swipe.anim.bin",
+                               Skill  = "FBX/Boss_Warrok/Boss_Warrok.anim.bin",
+                               Death  = "FBX/Boss_Warrok/Boss_Warrok_Death.anim.bin" } },
+    Boss_IceElemental = { Skeletal = "FBX/Boss_IceElemental/Boss_IceElemental.fbx.bin", Size = 3.2, DissolveFx = 2,
+                          Textures = { { Base = F .. "Boss_IceElemental/Textures/albedo2.png", Normal = F .. "Boss_IceElemental/Textures/normal.png" } },
+                          Aura = "Evo/Effects/BossAura/PS_BossParticleAura.particle",
+                          Clips = { Idle    = "FBX/Boss_IceElemental/Boss_IceElemental_Idle.anim.bin",
+                                    Attack  = "FBX/Boss_IceElemental/Boss_IceElemental_Attack1.anim.bin",
+                                    Attack2 = "FBX/Boss_IceElemental/Boss_IceElemental_Attack2.anim.bin",
+                                    Attack3 = "FBX/Boss_IceElemental/Boss_IceElemental_Attack3.anim.bin",
+                                    Skill   = "FBX/Boss_IceElemental/Boss_IceElemental_Attack3.anim.bin" } },
+    Boss_Dragon  = { Skeletal = "FBX/Boss_Dragon/Boss_Dragon.fbx.bin", Size = 4.6, DissolveFx = 3,
+                     Textures = { { Slot = "head", Base = F .. "Boss_Dragon/Textures/head_Base_Color.png", Normal = F .. "Boss_Dragon/Textures/head_Normal.png" },
+                                  { Slot = "horn", Base = F .. "Boss_Dragon/Textures/horn_Base_Color.png", Normal = F .. "Boss_Dragon/Textures/horn_Normal.png" },
+                                  { Base = F .. "Boss_Dragon/Textures/body_Base_Color.png", Normal = F .. "Boss_Dragon/Textures/body_Normal.png" } },
+                     Clips = { Idle    = "FBX/Boss_Dragon/Boss_Dragon_Idle.anim.bin",
+                               Attack  = "FBX/Boss_Dragon/Boss_Dragon_Attack1.anim.bin",
+                               Attack2 = "FBX/Boss_Dragon/Boss_Dragon_Attack2.anim.bin",
+                               Attack3 = "FBX/Boss_Dragon/Boss_Dragon_Attack3.anim.bin",
+                               SkillIntro = "FBX/Boss_Dragon/Boss_Dragon_Roar.anim.bin",   -- 스킬 = 포효 → 날며 브레스
+                               Skill   = "FBX/Boss_Dragon/Boss_Dragon_Skill.anim.bin" },
+                     MouthBone = "mouse1" },                                           -- 브레스가 나오는 입 본
+    Boss_Final   = { Static = "FBX/Boss_Final/Boss_Final_Static.fbx.bin", Size = 3.4,
+                     DissolveFx = 2,
+                     FloatIdle = { Height = 0.70, Amp = 0.22, Speed = 2.0 },
+                     RangedFloat = true,
+                     Aura = "Evo/Effects/BossAura/PS_FinalBossAura.particle",
+                     Textures = { { Base = F .. "Boss_Final/Textures/Boss_Final_D.png", Normal = F .. "Boss_Final/Textures/Boss_Final_N.png" } } },
+    -- 잡몹 (5종: 공격 클립이 없는 몹은 jrpg_action의 몸통박치기 트윈으로 자동 대체)
+    Mob_Spider   = { Skeletal = "FBX/Mob_Spider/Mob_Spider.fbx.bin", Size = 4.8, BackOffset = 1.6, Textures = SpiderTextures, Clips = SpiderClips },
+    Mob_Puppet   = { Skeletal = "FBX/Mob_Puppet/Mob_Puppet.fbx.bin", Size = 2.0,
+                     Textures = { { Base = F .. "Mob_Puppet/Textures/CHAR_TEX_Marrionette__BaseColor.png",
+                                    Normal = F .. "Mob_Puppet/Textures/CHAR_TEX_Marrionette__Normal.png" } },
+                     Clips = { Idle   = "FBX/Mob_Puppet/Mob_Puppet_RIG_Marionette_Puppet_Walk_01_RIG_Marionette.anim.bin", IdleRate = 0.55,
+                               Attack = "FBX/Mob_Puppet/Mob_Puppet_RIG_Marionette_Puppet_Jumpscare_01_RIG_Marionette.anim.bin" } },
+    Mob_Beetle   = { Skeletal = "FBX/Mob_Beetle/Mob_Beetle.fbx.bin", Size = 1.7,
+                     Textures = { { Base = F .. "Mob_Beetle/Textures/Image_0.png", Normal = F .. "Mob_Beetle/Textures/Image_2.png" } },
+                     Clips = { Idle = "FBX/Mob_Beetle/Mob_Beetle.anim.bin", IdleRate = 0.6 } },
+    Mob_Yellow   = { Skeletal = "FBX/Mob_Yellow/Mob_Yellow.fbx.bin", Size = 1.8,
+                     Textures = { { Base = F .. "Mob_Yellow/Textures/creature1Albedo.png" } },
+                     Clips = { Idle   = "FBX/Mob_Yellow/Mob_Yellow_creature1Idle.anim.bin",
+                               Attack = "FBX/Mob_Yellow/Mob_Yellow_creature1Attack1.anim.bin",
+                               Death  = "FBX/Mob_Yellow/Mob_Yellow_creature1Die.anim.bin" } },
+    Mob_Rocky    = { Skeletal = "FBX/Mob_Rocky/Mob_Rocky.fbx.bin", Size = 1.9,
+                     Textures = { { Base = F .. "Mob_Rocky/Textures/DefaultMaterial_Base_color_1001.png",
+                                    Normal = F .. "Mob_Rocky/Textures/DefaultMaterial_Normal_1001.png" } },
+                     Clips = { Idle   = "FBX/Mob_Rocky/Mob_Rocky_Idle.anim.bin",
+                               Attack = "FBX/Mob_Rocky/Mob_Rocky_Attack.anim.bin",
+                               Death  = "FBX/Mob_Rocky/Mob_Rocky_Death.anim.bin" } },
 }
 
--- 보스 N = 기능 N (적 데이터의 bossException / unlockFeature 키). 보스 7 그림자 덩어리는 거미를 키워 어둡게
+-- 보스 N = 기능 N (적 데이터의 bossException / unlockFeature 키)
 Enemy.BossModels = {
-    static_mesh = "Boss_Orc",      -- 보스 4 실제 모델 (애니 기능 전이라 정지 모델)
-    anim        = "Boss_Phobos",   -- 보스 5 애니메이션
-    light       = "Boss_Slasher",  -- 보스 6 빛·노멀 맵
-    shadow      = "Boss_Spider",   -- 보스 7 그림자 덩어리
-    particle    = "Boss_Lion",     -- 보스 8 이펙트 휘감기
-    terrain     = "Boss_Dragon",   -- 보스 9 지형
+    static_mesh = "Boss_Orc",          -- 보스 4 실제 모델 (애니 기능 전이라 정지 모델)
+    anim        = "Boss_Phobos",       -- 보스 5 애니메이션
+    light       = "Boss_Slasher",      -- 보스 6 빛·노멀 맵
+    shadow      = "Boss_Warrok",       -- 보스 7 그림자 군주 (점프 어택)
+    particle    = "Boss_IceElemental", -- 보스 8 이펙트 휘감기 (원소 폭풍)
+    terrain     = "Boss_Dragon",       -- 보스 9 지형
 }
-Enemy.BossFallback = { "Boss_Orc", "Boss_Phobos", "Boss_Slasher", "Boss_Lion", "Boss_Dragon" }
+Enemy.BossFallback = { "Boss_Orc", "Boss_Phobos", "Boss_Slasher", "Boss_Warrok", "Boss_IceElemental", "Boss_Dragon" }
 Enemy.FinalModel = "Boss_Final"
-Enemy.MobModels = { "Mob_Rat", "Mob_Spider", "Mob_Enemy01" }   -- 잡몹은 적 종류마다 이 중 하나를 무작위로 (한 판 동안 유지)
+Enemy.MobModels = { "Mob_Spider", "Mob_Puppet", "Mob_Beetle", "Mob_Yellow", "Mob_Rocky" }
+Enemy.MobById = {
+    s4_mob_echo   = "Mob_Yellow",
+    s5_mob_blade  = "Mob_Beetle",
+    s6_mob_feint  = "Mob_Puppet",
+    s7_mob_glare  = "Mob_Yellow",
+    s8_mob_drop   = "Mob_Spider",
+    s9_mob_elem   = "Mob_Rocky",
+}
+Enemy.DefaultHitFrac = 0.45   -- 클립 안에서 맞는 순간을 모를 때: 길이의 45% 지점 (Models.<이름>.HitSec로 클립마다 고친다)
 Enemy.MobSizeJitter = 0.12                                      -- 같은 모델끼리도 덜 똑같아 보이게 크기 ±12%
 Enemy.ModelCompName = "EvoEnemyModel"
 
@@ -208,7 +270,6 @@ local function StringHash(s)
     return h
 end
 
-local MobPick = {}    -- 적 id → 모델 이름 (한 판 동안 같은 종류는 같은 모습)
 local function ModelFor(t, kind)
     if kind == "final" then return Enemy.FinalModel end
     local id = tostring(t and t.id or "?")
@@ -217,8 +278,8 @@ local function ModelFor(t, kind)
         if key and Enemy.BossModels[key] then return Enemy.BossModels[key] end
         return Enemy.BossFallback[StringHash(id) % #Enemy.BossFallback + 1]
     end
-    if not MobPick[id] then MobPick[id] = Enemy.MobModels[math.random(1, #Enemy.MobModels)] end
-    return MobPick[id]
+    if Enemy.MobById[id] then return Enemy.MobById[id] end
+    return Enemy.MobModels[StringHash(id) % #Enemy.MobModels + 1]
 end
 
 local function FindSkeletal(actor)
@@ -277,28 +338,34 @@ local function ShowVersion(entry)
         if comp:IsValid() and comp.Visible ~= want then comp.Visible = want end
     end
     local model = entry.Model and Enemy.Models[entry.Model]
-    local showSkeletal = mesh and (model == nil or model.Skeletal ~= nil)
+    local g = entry.Actor:GetAnimGraph()
+    local dissolvedDead = g and g:GetBool("IsDead", false) and (model and (model.DissolveFx or 0) > 0)
+    local showSkeletal = mesh and (not dissolvedDead) and (model == nil or model.Skeletal ~= nil)
     if entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Visible ~= showSkeletal then entry.Skeletal.Visible = showSkeletal end
     if entry.ModelComp and entry.ModelComp:IsValid() then
-        local showStatic = mesh and model ~= nil and model.Static ~= nil
+        local showStatic = mesh and (not dissolvedDead) and model ~= nil and model.Static ~= nil
         if entry.ModelComp.Visible ~= showStatic then entry.ModelComp.Visible = showStatic end
     end
 end
 
--- 빠진 텍스처를 슬롯 이름으로 채운다 (지금 색 텍스처가 없는 슬롯만)
+-- 명시된 텍스처 규칙을 슬롯 이름(대소문자 무시 부분 일치 + 폴백)으로 강제 적용한다
 local function FillTextures(comp, rules)
     if not rules then return end
-    for slot = 0, comp:GetNumMaterials() - 1 do
-        local cur = comp:GetMaterialTexture(slot, "BaseColorTexture")
-        local has = cur ~= nil and cur ~= "" and cur ~= "WhiteTexture"
-        if not has then
-            local slotName = comp.GetMaterialSlotName and comp:GetMaterialSlotName(slot) or ""
-            for _, rule in ipairs(rules) do
-                if rule.Slot == nil or slotName:find(rule.Slot, 1, true) == 1 then
-                    if rule.Base then comp:SetMaterialTexture(slot, "BaseColorTexture", rule.Base) end
-                    if rule.Normal then comp:SetMaterialTexture(slot, "NormalTexture", rule.Normal) end
-                    break
+    local num = comp:GetNumMaterials()
+    for slot = 0, num - 1 do
+        local slotName = string.lower(tostring(comp.GetMaterialSlotName and comp:GetMaterialSlotName(slot) or ""))
+        for _, rule in ipairs(rules) do
+            local want = rule.Slot and string.lower(rule.Slot) or nil
+            if want == nil or slotName:find(want, 1, true) ~= nil then
+                if rule.Base then
+                    local ok, err = pcall(comp.SetMaterialTexture, comp, slot, "BaseColorTexture", rule.Base)
+                    if not ok then print("[EvoEnemy] BaseColorTexture error: " .. tostring(err)) end
                 end
+                if rule.Normal then
+                    local ok, err = pcall(comp.SetMaterialTexture, comp, slot, "NormalTexture", rule.Normal)
+                    if not ok then print("[EvoEnemy] NormalTexture error: " .. tostring(err)) end
+                end
+                break
             end
         end
     end
@@ -313,28 +380,68 @@ local function BuildGraph(actor, name)
     local graph = actor:CreateAnimGraph()
     graph:SetBool(GraphMark(name), true)
     local C = model.Clips
+    local deathClip = C and (C.Death or C.Hit) or nil
+    graph:SetBool("AnimSet_HasAttack", C ~= nil and C.Attack ~= nil)
+    graph:SetBool("AnimSet_HasDeath", deathClip ~= nil)
+    graph:SetFloat("AnimSet_DissolveFx", model.DissolveFx or 0)
     if not (C and C.Idle) then return end
     local function Player(path, loop, rate)
         local seq = graph:LoadSequence(path)
         if not seq then error("EvoEnemy: animation not found: " .. path) end
-        return graph:SequencePlayer(seq, { Loop = loop, PlayRate = rate or 1 })
+        return graph:SequencePlayer(seq, { Loop = loop, PlayRate = rate or 1 }), (seq.Length or 0)
+    end
+    -- 공격 bool마다 "신호를 켠 뒤 실제로 맞는 순간까지(ms)"를 그래프에 남긴다. 전투(jrpg_battle)가 이만큼 앞서 모션을 튼다
+    --   model.HitSec[클립 키] = 클립 안에서 맞는 순간(초). 없으면 클립 길이 × HitFrac (기본 0.45)
+    local H = model.HitSec or {}
+    local function SetHitMs(boolName, len, key, introSec)
+        local sec = H[key] or (len * (model.HitFrac or Enemy.DefaultHitFrac))
+        graph:SetFloat("AnimSet_HitMs_" .. boolName, ((introSec or 0) + sec) * 1000)
+    end
+    -- 어느 상태에서든 (재생 중인 공격을 끊고) 바로 들어간다. 쓰러진 뒤에는 막는다
+    local function Signal(boolName)
+        return function(anim) return anim:GetBool(boolName) and not anim:GetBool("IsDead") end
     end
     local machine = graph:StateMachine()
-    local sIdle = machine:AddState("Idle", Player(C.Idle, true, C.IdleRate))
+    local sIdle = machine:AddState("Idle", (Player(C.Idle, true, C.IdleRate)))
     if C.Attack then
-        local sAttack = machine:AddState("Attack", Player(C.Attack, false), { OnExit = { Bool = "DoAttack", Value = false } })
-        machine:AddTransition(sIdle, sAttack, { Bool = "DoAttack", Value = true }, { Crossfade = 0.08 })
-        machine:AddTransition(sAttack, sIdle, { Finished = true }, { Crossfade = 0.12 })
-        local sSkill = machine:AddState("Skill", Player(C.Skill or C.Attack, false), { OnExit = { Bool = "DoSkill", Value = false } })
-        machine:AddTransition(sIdle, sSkill, { Bool = "DoSkill", Value = true }, { Crossfade = 0.08 })
+        -- 연타는 타격마다 다른 상태(Attack → Attack2 → Attack3)로 들어가 앞 휘두름을 끊고 바로 시작한다.
+        -- 2·3타 클립이 없으면 앞 클립을 다시 써서, 같은 동작 연타도 매 타격 새로 휘두른다
+        local key2 = C.Attack2 and "Attack2" or "Attack"
+        local key3 = C.Attack3 and "Attack3" or key2
+        for _, a in ipairs({ { "Attack", "DoAttack", "Attack" }, { "Attack2", "DoAttack2", key2 }, { "Attack3", "DoAttack3", key3 } }) do
+            local node, len = Player(C[a[3]], false)
+            local st = machine:AddState(a[1], node, { OnExit = { Bool = a[2], Value = false } })
+            machine:AddTransition(nil, st, Signal(a[2]), { Crossfade = 0.08 })
+            machine:AddTransition(st, sIdle, { Finished = true }, { Crossfade = 0.12 })
+            SetHitMs(a[2], len, a[3])
+        end
+        graph:SetBool("AnimSet_HasAttack2", true)
+        graph:SetBool("AnimSet_HasAttack3", true)
+        -- 스킬: SkillIntro(예: 드래곤 포효)가 있으면 먼저 틀고 이어서 스킬 클립
+        local skillKey = C.Skill and "Skill" or "Attack"
+        local sNode, sLen = Player(C[skillKey], false)
+        local sSkill = machine:AddState("Skill", sNode, { OnExit = { Bool = "DoSkill", Value = false } })
         machine:AddTransition(sSkill, sIdle, { Finished = true }, { Crossfade = 0.12 })
+        local introSec = 0
+        if C.SkillIntro then
+            local iNode, iLen = Player(C.SkillIntro, false)
+            local sIntro = machine:AddState("SkillIntro", iNode, { OnExit = { Bool = "DoSkill", Value = false } })
+            machine:AddTransition(nil, sIntro, Signal("DoSkill"), { Crossfade = 0.08 })
+            machine:AddTransition(sIntro, sSkill, { Finished = true }, { Crossfade = 0.10 })
+            introSec = iLen
+        else
+            machine:AddTransition(nil, sSkill, Signal("DoSkill"), { Crossfade = 0.08 })
+        end
+        SetHitMs("DoSkill", sLen, skillKey, introSec)
     end
     if C.Hit then
-        local sHit = machine:AddState("Hit", Player(C.Hit, false), { OnExit = { Bool = "DoHit", Value = false } })
+        local sHit = machine:AddState("Hit", (Player(C.Hit, false)), { OnExit = { Bool = "DoHit", Value = false } })
         machine:AddTransition(sIdle, sHit, { Bool = "DoHit", Value = true }, { Crossfade = 0.06 })
         machine:AddTransition(sHit, sIdle, { Finished = true }, { Crossfade = 0.12 })
-        -- 쓰러짐 클립이 없어 피격 클립을 느리게 한 번 틀고 멈춘다 (회색·넘어짐은 대체 연출)
-        local sDeath = machine:AddState("Death", Player(C.Hit, false, 0.6))
+    end
+    local deathClip = C.Death or C.Hit
+    if deathClip then
+        local sDeath = machine:AddState("Death", (Player(deathClip, false, C.Death and 1.0 or 0.6)))
         machine:AddTransition(nil, sDeath, { Bool = "IsDead", Value = true }, { Priority = -2, Crossfade = 0.10 })
         machine:AddTransition(sDeath, sIdle, { Bool = "IsDead", Value = false }, { Crossfade = 0.10 })
     end
@@ -354,25 +461,30 @@ local function DressModel(entry, name)
     local actor = entry.Actor
     if model.Static then
         local comp = entry.ModelComp
+        local isNew = false
         if not (comp and comp:IsValid()) then
             comp = actor:AddStaticMeshComponent(Enemy.ModelCompName, model.Static)
             entry.ModelComp = comp
-            Look.AddComponent(actor, comp)
+            isNew = true
         elseif comp.StaticMesh ~= model.Static then
             comp.StaticMesh = model.Static
-            Look.RescanComponent(actor, comp)
         end
         FillTextures(comp, model.Textures)
+        if isNew then
+            Look.AddComponent(actor, comp)
+        else
+            Look.RescanComponent(actor, comp)
+        end
         local c = model.Color or { 1, 1, 1 }
         Look.SetColor(actor, comp, c[1], c[2], c[3])
         comp.Rotation = FRotator(0, model.Yaw or 0, 0)
     elseif entry.Skeletal and entry.Skeletal:IsValid() then
         local comp = entry.Skeletal
         if comp.SkeletalMesh ~= model.Skeletal then
-            comp.SkeletalMesh = model.Skeletal     -- 덮어쓴 머티리얼은 엔진이 지운다 → 텍스처 채우기·Look 다시 읽기
-            FillTextures(comp, model.Textures)
-            Look.RescanComponent(actor, comp)
+            comp.SkeletalMesh = model.Skeletal     -- 덮어쓴 머티리얼은 엔진이 지운다
         end
+        FillTextures(comp, model.Textures)
+        Look.RescanComponent(actor, comp)
         local c = model.Color or { 1, 1, 1 }
         Look.SetColor(actor, comp, c[1], c[2], c[3])
         comp.Rotation = FRotator(0, model.Yaw or 0, 0)
@@ -383,8 +495,12 @@ local function DressModel(entry, name)
             print("[EvoEnemy] " .. actor.Name .. " anim graph: " .. tostring(err))
         end
     end
+    local okAct, Act = pcall(require, "jrpg_action")
+    if okAct and Act and Act.SetRangedFloat then
+        Act.SetRangedFloat(actor, model.RangedFloat == true)
+    end
     -- 메시를 바꾼 프레임에는 스켈레탈 크기가 아직 이전 메시 값일 수 있어 두 프레임 뒤에 잰다
-    entry.Model, entry.Fit, entry.FitWait, entry.ScaleFix = name, true, 2, nil
+    entry.Model, entry.Fit, entry.FitWait, entry.ScaleFix, entry.BaseZ = name, true, 2, nil, nil
     entry.Jitter = (entry.Kind == "mob") and (1 + (math.random() * 2 - 1) * Enemy.MobSizeJitter) or 1
 end
 
@@ -401,7 +517,16 @@ local function FitModel(entry)
     entry.ScaleFix = FVector(s, s, s)
     entry.Actor:SetComponentRelativeScale(comp.Name, entry.ScaleFix)
     local feet = entry.FeetPos or FVector(0, 0, 0)
-    comp.Location = FVector(feet.x, feet.y, feet.z - mn.z * s)
+    local hoverH = (model.FloatIdle and model.FloatIdle.Height) or 0
+    local cx, cy = (mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5
+    local rad = math.rad(model.Yaw or 0)
+    local cosY, sinY = math.cos(rad), math.sin(rad)
+    local rx = cx * cosY - cy * sinY
+    local ry = cx * sinY + cy * cosY
+    entry.BaseX = feet.x - rx * s - (model.BackOffset or 0)
+    entry.BaseY = feet.y - ry * s
+    entry.BaseZ = feet.z - mn.z * s + hoverH
+    comp.Location = FVector(entry.BaseX, entry.BaseY, entry.BaseZ)
     entry.Fit = false
 end
 
@@ -563,6 +688,23 @@ local function TickEntry(entry)
         if (entry.FitWait or 0) > 0 then entry.FitWait = entry.FitWait - 1 else FitModel(entry) end
     end
     local model = Enemy.Models[entry.Model]
+    -- 부유 대기(예: 최종 보스 Boss_Final): 매 프레임 부드럽게 둥둥 떠다닌다
+    if model.FloatIdle and entry.BaseZ then
+        local comp = ModelComp(entry)
+        if comp and comp:IsValid() then
+            local feet = entry.FeetPos or FVector(0, 0, 0)
+            local bob = (model.FloatIdle.Amp or 0.2) * math.sin(Clock * (model.FloatIdle.Speed or 2.0))
+            comp.Location = FVector(entry.BaseX or feet.x, entry.BaseY or feet.y, entry.BaseZ + bob)
+        end
+    end
+    -- 대기 클립이 없는 모델: 상체를 천천히 앞뒤·좌우로 흔들어 숨쉬는 것처럼 보이게 한다. 쓰러지면 멈춘다
+    if model.ProcIdle and model.Skeletal and entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.SetBoneLean then
+        local p = model.ProcIdle
+        local g = entry.Actor:GetAnimGraph()
+        local dead = g and g:GetBool("IsDead", false)
+        local t = Clock * (p.Speed or 1.6)
+        entry.Skeletal:SetBoneLean(p.Bone or "Spine1", dead and 0 or (p.Amp or 3) * math.sin(t), dead and 0 or (p.SideAmp or 0) * math.sin(t * 0.5))
+    end
     -- 전투 코드(A)는 적 스켈레탈 크기를 0.01 × 적 크기로 다시 쓴다 → 맞춘 크기로 되돌린다
     if model.Skeletal and entry.ScaleFix and entry.Skeletal and entry.Skeletal:IsValid() then
         entry.Actor:SetComponentRelativeScale(entry.Skeletal.Name, entry.ScaleFix)
@@ -606,6 +748,14 @@ function Enemy.Tick(dt)
             Dressed[key] = nil
         end
     end
+end
+
+-- 입 본의 월드 위치 (Models.<이름>.MouthBone). 입 본이 없거나 스켈레탈이 아니면 nil (EVO-08 브레스 시작점)
+function Enemy.GetMouthPos(actor)
+    local entry = actor and actor:IsValid() and Dressed[actor.UUID]
+    local model = entry and entry.Model and Enemy.Models[entry.Model]
+    if not (model and model.MouthBone and entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.GetBoneWorldLocation) then return nil end
+    return entry.Skeletal:GetBoneWorldLocation(model.MouthBone)
 end
 
 function Enemy.RefreshAll()
