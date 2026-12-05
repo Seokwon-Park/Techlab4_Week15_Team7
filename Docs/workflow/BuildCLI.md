@@ -47,3 +47,4 @@ Automated scripts do not launch the Hitori Editor. After Lua, widget, or C++ cha
 1. Open `HitoriEditor` (build `HitoriEditor` in Visual Studio if `Source/` changed).
 2. Inspect modified `.widget` files in the UI Editor (`1920x1080`) for overlap or clipping.
 3. Run PIE on the relevant test scene (`Test_D_UI.scene`, `evotest.scene`, or `JRPG_Prototype.scene`) and check Output Log for Lua or asset load errors.
+4. Exiting PIE: in-game `Esc` opens the pause menu during Field and Battle (it is forwarded to the game via `SetEscapeHandledByGame`). Outside Title and Boot, `Shift+Esc` ends PIE or standalone play. On Title and Boot, `Esc` ends play as before.

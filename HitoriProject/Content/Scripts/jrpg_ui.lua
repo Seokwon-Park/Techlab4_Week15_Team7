@@ -35,6 +35,26 @@ M.TITLE_BTN_RECTS = {
 }
 
 M.TITLE_CONTINUE_RECT = { x0 = 0.11, y0 = 0.470, x1 = 0.44, y1 = 0.538 } -- BtnContinue
+M.TITLE_CONTINUE_IDX = 5   -- 이어하기는 기존 1~4 번호를 지키려고 5번을 쓴다 (화면 순서는 새 게임 바로 아래)
+
+-- 이어하기를 보일지. jrpg_main이 현재 레벨 기준 판정(Field.HasContinueCheckpoint)으로 바꿔 끼운다.
+M.ContinueAvailable = function() return GetGameValue("Checkpoint.Valid", 0) > 0 end
+
+-- 키보드 위아래 이동 순서 (화면 위에서 아래로)
+function M.GetTitleOrder()
+    if M.ContinueAvailable() then return { 1, M.TITLE_CONTINUE_IDX, 2, 3, 4 } end
+    return { 1, 2, 3, 4 }
+end
+
+-- 마우스가 올라간 타이틀 버튼 번호. 이어하기가 숨겨져 있으면 그 자리는 비어 있다.
+function M.HitTestTitle(nx, ny)
+    if not nx or not ny then return nil end
+    local r = M.TITLE_CONTINUE_RECT
+    if M.ContinueAvailable() and nx >= r.x0 and nx <= r.x1 and ny >= r.y0 and ny <= r.y1 then
+        return M.TITLE_CONTINUE_IDX
+    end
+    return Util.HitTestNormRects(M.TITLE_BTN_RECTS, nx, ny)
+end
 
 M.FIELD_PARTY_RECTS = {
     { idx = 1, x0 = 0.028, y0 = 0.815, x1 = 0.196, y1 = 0.968 },
@@ -291,6 +311,24 @@ function M.TogglePause(forceState)
     return PauseAttached
 end
 
+function M.IsPauseOpen()
+    return PauseAttached
+end
+
+-- 일시정지 메뉴 커서 (1 계속하기 / 2 타이틀로 / 3 게임 종료)
+M.PAUSE_OPTION_COUNT = 3
+function M.RefreshPauseMenu(cursor)
+    local labels = {
+        { "LblResume",     "계속하기  [ESC]" },
+        { "LblPauseTitle", "타이틀로 돌아가기" },
+        { "LblPauseQuit",  "게임 종료" },
+    }
+    for i, item in ipairs(labels) do
+        local prefix = (i == cursor) and "▶  " or ""
+        SetChildText(W.Pause, item[1], prefix .. item[2])
+    end
+end
+
 function M.EnsureNoticeAttached()
     if W.Notice and W.Notice:IsValid() and not NoticeAttached then
         W.Notice:AddToViewport(40)
@@ -398,11 +436,13 @@ function M.RefreshTitleMenu(cursor)
         SetChildText(W.Title, item[1], prefix .. item[2])
     end
 
-    local hasCheckpoint = GetGameValue("Checkpoint.Valid", 0) > 0
+    local hasCheckpoint = M.ContinueAvailable()
     SetChildVisible(W.Title, "BtnContinue", hasCheckpoint)
     if hasCheckpoint then
-        SetChildText(W.Title, "LblContinue", "   이어하기  (Continue)")
-        local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
+        local prefix = (cursor == M.TITLE_CONTINUE_IDX) and "▶  " or "   "
+        SetChildText(W.Title, "LblContinue", prefix .. "이어하기  (Continue)")
+        -- 체크포인트에 저장된 진화 단계 (jrpg_checkpoint가 "Checkpoint." 아래에 둔다)
+        local evoStage = math.floor(GetGameValue("Checkpoint.Evo.Stage", GetGameValue("Evo.Stage", 0)))
         SetChildText(W.Title, "TitleBestScore", string.format("저장된 체크포인트: 진화 단계 %d / 9", evoStage))
     else
         local best = math.floor(GetGameValue("JRPG_BestScore", 0))
