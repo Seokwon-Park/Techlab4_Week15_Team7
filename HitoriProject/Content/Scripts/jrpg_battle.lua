@@ -167,22 +167,15 @@ end
 -- ============================================================================
 -- 3D 전투 배치 & 카메라 상수
 -- ============================================================================
-local SLOT_ACTORS = { "BattleHero_1", "BattleHero_2", "BattleHero_3" }
-local SLOT_POSITIONS = {
-    -- 확대 카메라에서 서로 가리지 않도록 좌우 간격을 넓히고 1번을 조금 뒤로 뺐다 (EVO-02)
+local BASE_ARENA_CENTER = FVector(-0.50, -35.80, 0.0)
+local BASE_SLOT_POSITIONS = {
     FVector(-3.40, -36.85, 0.0),  -- Slot 1: Center-left foreground
     FVector(-1.90, -40.30, 0.0),  -- Slot 2: Left flank midground
     FVector(-1.40, -32.60, 0.0),  -- Slot 3: Right flank midground
 }
-local SLOT_YAWS = { 19.0, 50.0, -31.0 }
-local SUMMON_POS = FVector(-0.55, -37.25, 0.0)
-local SUMMON_YAW = 32.0
-
-local ENEMY_ACTORS = { "BattleEnemy", "BattleEnemy_2", "BattleEnemy_3" }
-local BattleEnemyBasePos = FVector(1.20, -35.35, 0.0)
-local BattleEnemyBaseYaw = 195.0
-
-local ENEMY_FORMATION_POS = {
+local BASE_SUMMON_POS = FVector(-0.55, -37.25, 0.0)
+local BASE_ENEMY_POS  = FVector(1.20, -35.35, 0.0)
+local BASE_ENEMY_FORMATION_POS = {
     [1] = {
         FVector(1.20, -35.35, 0.0),
     },
@@ -196,6 +189,43 @@ local ENEMY_FORMATION_POS = {
         FVector(1.10, -33.55, 0.0),
     },
 }
+
+local SLOT_ACTORS = { "BattleHero_1", "BattleHero_2", "BattleHero_3" }
+local SLOT_POSITIONS = {
+    -- 확대 카메라에서 서로 가리지 않도록 좌우 간격을 넓히고 1번을 조금 뒤로 뺐다 (EVO-02)
+    FVector(-3.40, -36.85, 0.0),
+    FVector(-1.90, -40.30, 0.0),
+    FVector(-1.40, -32.60, 0.0),
+}
+local SLOT_YAWS = { 19.0, 50.0, -31.0 }
+local SUMMON_POS = FVector(-0.55, -37.25, 0.0)
+local SUMMON_YAW = 32.0
+
+local ENEMY_ACTORS = { "BattleEnemy", "BattleEnemy_2", "BattleEnemy_3" }
+local BattleEnemyBasePos = FVector(1.20, -35.35, 0.0)
+local BattleEnemyBaseYaw = 195.0
+
+local ENEMY_FORMATION_POS = {
+    [1] = { FVector(1.20, -35.35, 0.0) },
+    [2] = { FVector(1.20, -36.55, 0.0), FVector(1.55, -34.15, 0.0) },
+    [3] = { FVector(1.10, -37.15, 0.0), FVector(1.35, -35.35, 0.0), FVector(1.10, -33.55, 0.0) },
+}
+
+-- 이식형 3종 전투 아레나(EVO-09): 선택한 아레나 중심 좌표로 모든 전투 좌표를 평행 이동한다
+local function ApplyBattleArenaCenter(centerPos)
+    if not centerPos then return end
+    local dx = centerPos.x - BASE_ARENA_CENTER.x
+    local dy = centerPos.y - BASE_ARENA_CENTER.y
+    local dz = centerPos.z - BASE_ARENA_CENTER.z
+    local function Shift(v) return FVector(v.x + dx, v.y + dy, v.z + dz) end
+    for i = 1, #BASE_SLOT_POSITIONS do SLOT_POSITIONS[i] = Shift(BASE_SLOT_POSITIONS[i]) end
+    SUMMON_POS = Shift(BASE_SUMMON_POS)
+    BattleEnemyBasePos = Shift(BASE_ENEMY_POS)
+    for k, list in pairs(BASE_ENEMY_FORMATION_POS) do
+        ENEMY_FORMATION_POS[k] = {}
+        for i, v in ipairs(list) do ENEMY_FORMATION_POS[k][i] = Shift(v) end
+    end
+end
 
 -- ============================================================================
 -- 기본 실시간 적 패턴 (EnemyData에 patterns 필드가 아직 없을 때 사용)
@@ -2666,6 +2696,24 @@ function M.Start(enemyId)
     if Actors.Player and Actors.Player:IsValid() then
         Actors.Player:StopPathFollowing()
         S.LockedPlayerPos = Actors.Player.Location
+    end
+
+    -- 이식형 3종 전투 아레나 선택 (막보스 = 일식 대지, 보스 = 고대 신전, 잡몹 = 유적 꽃밭 들판)
+    local peekBoss = (encounter and encounter.isBoss) or (template and template.isBoss) or false
+    local peekFinal = (encounterId == "final_boss_grad") or (template and template.kind == "final_boss") or false
+    if encounter and encounter.enemies then
+        for _, eid in ipairs(encounter.enemies) do
+            local et = EnemyData.ENEMY_DB and EnemyData.ENEMY_DB[eid]
+            if et then
+                if et.isBoss then peekBoss = true end
+                if et.kind == "final_boss" or et.id == "final_boss_grad" then peekFinal = true end
+            end
+        end
+    end
+    local okArena, EvoArena = pcall(require, "jrpg_evo_arena")
+    if okArena and EvoArena and EvoArena.SetActiveTheme then
+        local theme = peekFinal and "final" or (peekBoss and "boss" or "mob")
+        ApplyBattleArenaCenter(EvoArena.SetActiveTheme(theme))
     end
 
     for i = 1, 3 do
