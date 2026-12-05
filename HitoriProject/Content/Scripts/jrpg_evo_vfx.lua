@@ -434,6 +434,9 @@ end
 
 -- 1j) 궁수 정밀사격 차징 동안 몸 주변 초록 기운 (루프, StopArcherChargeAura로 끈다)
 function VFX.StartArcherChargeAura(actor, opts)
+    -- AUDIO-04: 차징 시작에 시위 당기는 소리 (소리는 파티클 단계와 상관없이 Audio 단계부터 난다)
+    local okB, BattleVFX = pcall(require, "jrpg_evo_battlevfx")
+    if okB and type(BattleVFX) == "table" and BattleVFX.PlaySfx then BattleVFX.PlaySfx("bow_draw") end
     return VFX.Play("ArcherChargeAura", actor, {
         compName = "EvoVFX_ArcherChargeAura",
         height   = (opts and opts.height) or 0.0,

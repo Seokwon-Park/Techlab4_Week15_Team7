@@ -50,6 +50,22 @@ BattleVFX.AllyHitSlowMo = { dur = 0.16, scale = 0.24 }   -- 적 공격의 마지
 BattleVFX.KillSlowMo    = { dur = 0.32, scale = 0.14, delay = 0.14 }  -- 막타 처치 (delay: D의 판정 히트스톱이 끝난 뒤, 실시간)
 BattleVFX.ImpactCooldown = 0.15            -- 광역 다중 피격 시 중복 슬로모 방지
 
+-- AUDIO-04 효과음: 키는 D의 jrpg_fx FX.SFX 표. 진화 3단계(Audio) 전에는 엔진 오디오 게이트가 막는다
+BattleVFX.FemaleIds = { seunghyun = true, jonggon = true }   -- 쓰러질 때 여성 목소리 (사제·궁수)
+BattleVFX.RoarBossIds = {                                     -- 기본 공격이 아닌 패턴을 시작할 때 포효
+    s6_boss_light = true, s7_boss_shadow = true, s8_boss_particle = true, s9_boss_terrain = true,
+}
+BattleVFX.SfxJitter = 0.06                 -- 자주 나는 타격음은 피치를 ±6% 흔들어 반복감을 줄인다
+-- 마법사 영창: 마법사의 타이밍 입력(스페이스바)·주문 QTE 동안 계속 들린다. 2D 소리는 중간에 끊을 수 없어서
+-- 원본의 이어지는 0.6초 조각 10개를 0.55초 간격으로 겹쳐 튼다 (입력이 끝나면 늦어도 0.6초 안에 멈춘다)
+BattleVFX.ChantStates = { TIMING_INPUT = true, MAGE_QTE = true }
+BattleVFX.ChantStep = 0.55                 -- 실시간 초 (타이밍 입력 슬로모와 상관없이)
+BattleVFX.ChantVolume = 0.60
+BattleVFX.ChantSegments = {}
+for i = 1, 10 do
+    BattleVFX.ChantSegments[i] = string.format("Content/Sounds/SFX/SFX_MageChant_%02d.wav", i)
+end
+
 local Session
 local function Sess()
     if Session == nil then
@@ -88,6 +104,28 @@ local function EnemyActor(enemyIdx)
     end
     return (a and a:IsValid()) and a or nil
 end
+
+-- 효과음: jrpg_fx는 처음 쓸 때 불러온다 (로드 순서와 무관하게). key별 cooldown초 안의 중복은 막는다
+local FXModule
+local SfxAt = {}
+local SfxClock = 0
+local function GetFX()
+    if FXModule == nil then
+        local ok, F = pcall(require, "jrpg_fx")
+        FXModule = (ok and type(F) == "table") and F or false
+    end
+    return FXModule or nil
+end
+local function Sfx(key, opts)
+    if not GetFX() then return end
+    local cd = opts and opts.cooldown
+    if cd and SfxAt[key] and SfxClock - SfxAt[key] < cd then return end
+    SfxAt[key] = SfxClock
+    local pitch = nil
+    if opts and opts.jitter then pitch = 1.0 + (math.random() * 2 - 1) * BattleVFX.SfxJitter end
+    pcall(FXModule.PlaySfx, key, { pitch = pitch, volume = opts and opts.volume })
+end
+BattleVFX.PlaySfx = Sfx
 
 local function Dist2D(a, b)
     local d = b.Location - a.Location
@@ -154,6 +192,7 @@ Handlers["Battle.AttackJudge"] = function(p)
     if BattleVFX.ArcherIds[heroId] then
         local dist = enemy and math.max(1.0, Dist2D(hero, enemy) - 0.6) or 6.5
         BeforeHit(BattleVFX.ArrowTravel, function()
+            Sfx("arrow_shot", { jitter = true, cooldown = 0.05 })   -- 화살이 시위를 떠나는 순간
             if hero:IsValid() then
                 VFX.PlayArrowTrail(hero, heroId, { distance = dist, height = BattleVFX.ArrowHeight, duration = BattleVFX.ArrowTravel, target = enemy })
             end
@@ -166,6 +205,7 @@ Handlers["Battle.AttackJudge"] = function(p)
             FireballAt[p.slotIdx] = Clock
             local miss = p.grade == "MISS"
             BeforeHit(BattleVFX.FireballTravel, function()
+                Sfx("fireball_cast", { jitter = true })
                 if hero:IsValid() then
                     VFX.PlayFireBall(hero, enemy, { duration = BattleVFX.FireballTravel, noExplode = miss })
                 end
@@ -219,6 +259,9 @@ Handlers["Battle.DamageApplied"] = function(p)
         if B and B.subState == "BERSERK_RHYTHM" then SetComboHit(B.activeSlot, B.rhythmExtraHits or 0) end
     end
     if p.side == "ALLY" then
+        if p.isDead then
+            Sfx(BattleVFX.FemaleIds[HeroId(p.slotIdx)] and "hero_death_f" or "hero_death_m")
+        end
         if p.isHeal and (p.amount or 0) > 0 then
             local hero = HeroActor(p.slotIdx)
             if hero then VFX.PlayHeal(hero) end
@@ -247,6 +290,7 @@ Handlers["Battle.DamageApplied"] = function(p)
         if hero and enemy then BattleCam.ImpactShot(hero, enemy) end
         if p.isDead then TriggerImpactSlowMo(BattleVFX.KillSlowMo, true) end
     end
+    if p.isDead then Sfx("enemy_death", { cooldown = 0.1 }) end
     if enemy and p.isDead then VFX.PlayEnemyDeath(enemy) end
     -- 쳐내기 반격: 파동은 DefenseJudge에서 이미 틀었고, 맞는 순간 베기 히트만
     if p.isCounter then
@@ -256,6 +300,9 @@ Handlers["Battle.DamageApplied"] = function(p)
     local heroId = HeroId(slot)
     if not heroId then return end
     if BattleVFX.MageIds[heroId] then
+        -- 주문 소리는 파티클과 달리 적 액터가 없어도 튼다 (광역은 대상마다 이벤트가 와서 쿨다운으로 한 번만)
+        if p.source == "LIGHTNING_STRIKE" then Sfx("electric_attack", { cooldown = 0.5 })
+        elseif p.source == "ICE_SPEAR" then Sfx("ice_magic", { cooldown = 2.0, volume = 1.3 }) end
         if enemy then
             if p.source == "LIGHTNING_STRIKE" then
                 VFX.PlayLightningMagic(enemy, { scale = 1.25 })
@@ -277,6 +324,7 @@ Handlers["Battle.DamageApplied"] = function(p)
         return
     end
     -- 근접 무기: 첫 타의 무기 리본은 AttackJudge에서 스윙에 맞춰 켰다. 광폭 연타의 추가 타는 판정이 없으니 여기서 켠다
+    Sfx("sword_hit", { jitter = true, cooldown = 0.05 })
     VFX.PlayHitSlash(enemy)
     if B and B.subState == "BERSERK_RHYTHM" and hero then VFX.PlayWeaponSlash(hero, heroId, { duration = 0.30 }) end
     if BattleVFX.HeavyIds[heroId] then VFX.PlayHeavyImpactDust(enemy) end
@@ -442,6 +490,7 @@ end
 
 Handlers["Battle.DefenseJudge"] = function(p)
     LastDefenseHit = { idx = p.hitIdx, total = p.hitTotal }
+    if p.element == "electric" then Sfx("electric_attack", { cooldown = 0.2 }) end   -- 광역이어도 한 번
     local didParry, didDodge = false, false
     local firstHero = nil
     for _, slot in ipairs(p.targetSlots or {}) do
@@ -511,9 +560,56 @@ Handlers["Battle.BuffChanged"] = function(p)
     PrevBuffs = now
 end
 
-Handlers["Battle.Started"] = function() PrevBuffs = {}; ResetCombo() end
+local LastRoarPattern = nil   -- 마지막으로 포효를 검사한 적 패턴 (Battle.rtPattern은 적 공격마다 새로 만들어진다)
+
+Handlers["Battle.Started"] = function()
+    PrevBuffs = {}; ResetCombo()
+    local B = State()
+    LastRoarPattern = B and B.rtPattern   -- 지난 전투의 패턴이 남아 있어도 시작하자마자 포효하지 않게
+end
 Handlers["Battle.TurnStarted"] = function() ResetCombo() end
-Handlers["Battle.Ended"] = function() PrevBuffs = {}; ResetCombo() end
+Handlers["Battle.Ended"] = function(p)
+    PrevBuffs = {}; ResetCombo()
+    -- 승리 포즈 동안 승리 BGM. 포즈가 끝나면 D의 Present.OnBattleEnd가 필드 BGM으로 돌린다
+    local F = (p.outcome == "VICTORY") and GetFX()
+    if F and F.PlayBgm then pcall(F.PlayBgm, "victory") end
+end
+
+-- 마법사 영창 이어 틀기 + 스킬 1(주문 캐스팅 QTE) 발동 시 기본 공격과 같은 불덩이 발사음
+local ChantIdx, ChantNextAt = 1, 0
+local PrevSubState = nil
+local function UpdateMageSounds()
+    local B = State()
+    local sub = B and B.subState
+    local isMage = B and BattleVFX.MageIds[HeroId(B.activeSlot)]
+    if isMage and BattleVFX.ChantStates[sub] then
+        local now = GetTime()
+        if now >= ChantNextAt and type(PlaySound2D) == "function" then
+            pcall(PlaySound2D, BattleVFX.ChantSegments[ChantIdx], BattleVFX.ChantVolume, 1.0)
+            ChantIdx = (ChantIdx % #BattleVFX.ChantSegments) + 1
+            ChantNextAt = now + BattleVFX.ChantStep
+        end
+    else
+        ChantIdx, ChantNextAt = 1, 0
+    end
+    -- QTE는 AttackJudge를 내지 않으므로 QTE → 행동 전환을 보고 타격 시점에 맞춰 튼다
+    if isMage and PrevSubState == "MAGE_QTE" and sub == "PLAYER_ACTION" then
+        BeforeHit(BattleVFX.FireballTravel, function() Sfx("fireball_cast", { jitter = true }) end)
+    end
+    PrevSubState = sub
+end
+
+-- 보스 6~9가 기본 공격이 아닌 패턴을 시작하면 포효 (전투 코드는 고치지 않고 새 rtPattern을 감지한다)
+local function CheckBossRoar()
+    local B = State()
+    local pat = B and B.rtPattern
+    if pat == LastRoarPattern then return end
+    LastRoarPattern = pat
+    if type(pat) ~= "table" then return end
+    if pat.basic == true or (type(pat.id) == "string" and pat.id:find("basic", 1, true)) then return end
+    local e = B.enemies and B.enemies[B.activeEnemyIdx or 1]
+    if e and BattleVFX.RoarBossIds[e.id] then Sfx("boss_roar") end
+end
 
 local function OnEvent(name, payload)
     local fn = Handlers[name]
@@ -535,6 +631,8 @@ local Subscribed = false
 local EvoHooked = false   -- 모듈은 씬이 바뀌어도 남으므로 한 번만 등록한다
 function BattleVFX.Tick(dt)
     Clock = Clock + (dt or 0)
+    SfxClock = Clock
+    if Subscribed then CheckBossRoar(); UpdateMageSounds() end
     if not EvoHooked then
         EvoHooked = true
         Evo.OnChanged(OnEvoChanged)
