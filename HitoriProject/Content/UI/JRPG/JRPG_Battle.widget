@@ -5073,6 +5073,916 @@
                             "Justification": 1,
                             "Text": "W / A / S / D 순서대로 입력 (맞춘 키당 공격력 x0.4 누적)"
                         }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_1",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_1",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": -215.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_1",
+                            "ZOrder": 15,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_2",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_2",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": -149.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_2",
+                            "ZOrder": 14,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_3",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_3",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": -83.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_3",
+                            "ZOrder": 13,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_4",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_4",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": -17.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_4",
+                            "ZOrder": 12,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_5",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_5",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": 49.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_5",
+                            "ZOrder": 11,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_6",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_6",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": 115.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_6",
+                            "ZOrder": 10,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_7",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_7",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": 181.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_7",
+                            "ZOrder": 9,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_8",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_8",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": 247.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_8",
+                            "ZOrder": 8,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_9",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_9",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": 313.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_9",
+                            "ZOrder": 7,
+                            "bAutoSize": false
+                        }
+                    },
+                    {
+                        "Class": "UCanvasPanel",
+                        "Children": [
+                            {
+                                "Class": "UImage",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 54.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotBg_10",
+                                    "ZOrder": 1,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.85,
+                                        "G": 0.9,
+                                        "B": 1.0,
+                                        "A": 0.95
+                                    },
+                                    "TexturePath": "Content/UI/JRPG/Textures/T_UI_KeycapFrame.png"
+                                }
+                            },
+                            {
+                                "Class": "UTextBlock",
+                                "Properties": {
+                                    "AlignmentX": 0.5,
+                                    "AlignmentY": 0.5,
+                                    "Anchors": {
+                                        "X": 0.5,
+                                        "Y": 0.5,
+                                        "Z": 0.5,
+                                        "W": 0.5
+                                    },
+                                    "Offsets": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 54.0,
+                                        "W": 44.0
+                                    },
+                                    "RenderOpacity": 1.0,
+                                    "Visibility": 3,
+                                    "WidgetName": "QteSlotTxt_10",
+                                    "ZOrder": 2,
+                                    "bAutoSize": false,
+                                    "ColorAndOpacity": {
+                                        "R": 0.95,
+                                        "G": 0.96,
+                                        "B": 1.0,
+                                        "A": 1.0
+                                    },
+                                    "FontPath": "Content/Fonts/Galmuri11.json",
+                                    "FontSize": 24.0,
+                                    "Justification": 1,
+                                    "Text": "W"
+                                }
+                            }
+                        ],
+                        "Properties": {
+                            "AlignmentX": 0.5,
+                            "AlignmentY": 0.5,
+                            "Anchors": {
+                                "X": 0.5,
+                                "Y": 0.56,
+                                "Z": 0.5,
+                                "W": 0.56
+                            },
+                            "Offsets": {
+                                "X": 379.0,
+                                "Y": 0.0,
+                                "Z": 150.0,
+                                "W": 150.0
+                            },
+                            "RenderOpacity": 1.0,
+                            "Visibility": 1,
+                            "WidgetName": "QteSlot_10",
+                            "ZOrder": 6,
+                            "bAutoSize": false
+                        }
                     }
                 ],
                 "Properties": {

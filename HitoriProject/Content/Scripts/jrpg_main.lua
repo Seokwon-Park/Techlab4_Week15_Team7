@@ -84,6 +84,8 @@ local WatchKeys = {
     "Up", "Down", "Left", "Right",
     "Enter", "Space", "Tab", "Backspace",
     "1", "2", "3", "4", "5",
+    "NumPad0", "NumPad1", "NumPad2", "NumPad3", "NumPad4",
+    "NumPad5", "NumPad6", "NumPad7", "NumPad8", "NumPad9",
     "F1", "F6", "F7", "F8", "F9", "F10",
     "LeftMouseButton",
 }
@@ -447,23 +449,37 @@ function Tick(dt)
         UI.ToggleHelp()
         return
     end
-    if S.InputLock <= 0 and (pressed["F6"] or pressed["F7"]) and (S.State == "FIELD" or S.State == "BATTLE") then
-        local delta = pressed["F7"] and 1 or -1
-        local nextStage = S.SetEvoStage(S.GetEvoStage() + delta)
-        local labels = {
-            [0] = "0: 시작 (2D·무음·VFX없음)",
-            [1] = "1: 텍스처 (무늬 예고 · 2D W/S잠김)",
-            [2] = "2: 3D (W/S 회피 해금 · 성기사 전체공격)",
-            [3] = "3: 오디오 (소리큐 · 바바리안 박자음)",
-            [4] = "4: 스태틱 메시 (무기 예고)",
-            [5] = "5: 애니메이션 (페인트 · 성기사 기본공격2회)",
-            [6] = "6: 빛 (눈부심 · 성기사 적실명 ×1.2)",
-            [7] = "7: 그림자 (공중 낙하 공격)",
-            [8] = "8: 파티클 (불/전기 속성 · 성기사 피해×1.3)",
-            [9] = "9: 지형 (모든 기믹 종합)",
-        }
-        S.InputLock = 0.14
-        ShowToast("[디버그 진화] " .. (labels[nextStage] or tostring(nextStage)), 2.5)
+    if S.InputLock <= 0 and (S.State == "FIELD" or S.State == "BATTLE") then
+        local targetStage = nil
+        if pressed["F6"] then
+            targetStage = S.GetEvoStage() - 1
+        elseif pressed["F7"] then
+            targetStage = S.GetEvoStage() + 1
+        else
+            for st = 0, 9 do
+                if pressed["NumPad" .. st] then
+                    targetStage = st
+                    break
+                end
+            end
+        end
+        if targetStage ~= nil then
+            local nextStage = S.SetEvoStage(targetStage)
+            local labels = {
+                [0] = "0: 시작 (2D·무음·VFX없음)",
+                [1] = "1: 텍스처 (무늬 예고 · 2D W/S잠김)",
+                [2] = "2: 3D (W/S 회피 해금 · 성기사 전체공격)",
+                [3] = "3: 오디오 (소리큐 · 바바리안 박자음)",
+                [4] = "4: 스태틱 메시 (무기 예고)",
+                [5] = "5: 애니메이션 (페인트 · 성기사 기본공격2회)",
+                [6] = "6: 빛 (눈부심 · 성기사 적실명 ×1.2)",
+                [7] = "7: 그림자 (공중 낙하 공격)",
+                [8] = "8: 파티클 (불/전기 속성 · 성기사 피해×1.3)",
+                [9] = "9: 지형 (모든 기믹 종합)",
+            }
+            S.InputLock = 0.14
+            ShowToast("[디버그 진화] " .. (labels[nextStage] or tostring(nextStage)), 2.5)
+        end
     end
     if S.InputLock <= 0 and pressed["F8"] and S.State == "BATTLE" then
         S.InputLock = 0.25

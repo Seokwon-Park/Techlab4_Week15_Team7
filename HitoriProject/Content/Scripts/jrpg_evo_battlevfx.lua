@@ -166,7 +166,16 @@ Handlers["Battle.DamageApplied"] = function(p)
     if not heroId then return end
     if BattleVFX.MageIds[heroId] then
         PlayCaster(slot)
-        if enemy then VFX.PlayFireMagic(enemy) end
+        if enemy then
+            if p.source == "LIGHTNING_STRIKE" then
+                VFX.PlayLightningMagic(enemy, { scale = 1.25 })
+            elseif p.source == "SKILL" then
+                VFX.PlayFireMagic(enemy)
+                VFX.PlayLightningMagic(enemy, { scale = 0.95 })
+            else
+                VFX.PlayFireMagic(enemy)
+            end
+        end
         return
     end
     -- 사제 공격은 판정 때 쏜 성광탄이 명중 폭발까지 맡는다
