@@ -6,7 +6,7 @@
 
 | File | Owner | Role |
 |---|---|---|
-| `jrpg_main.lua` | A | Main state machine (boot/title/story/field/battle/result/credits), input edges, tick dispatch |
+| `jrpg_main.lua` | A | Main state machine (boot/title/story/field/battle/result/credits), input edges, tick dispatch, pause and settings overlay routing (`OpenSettings` / `CloseSettings` / `TickSettingsMenu`, UI-13) |
 | `jrpg_battle.lua` | A | Turn-based battle state machine, multi-enemy encounters, dodge grid, parry, class skills |
 | `jrpg_battle_clock.lua` | A | Dedicated millisecond battle clock (paused in hitstop/timestop, isolated from attack slowmo) |
 | `jrpg_battle_judge.lua` | A | Attack/defense judgment windows (`>= 24ms`), spam lockout, parry priority, timing-bar math |
@@ -39,7 +39,7 @@
 | `jrpg_field.lua` | C | Field movement, interactions, encounters, checkpoints |
 | `jrpg_checkpoint.lua` | C | Numeric GameInstance storage for pre-battle retry snapshots and stage travel |
 | `jrpg_data_enemy.lua` | C | 19 canonical enemies (`ENEMY_DB`: 9 mobs, 9 feature bosses with `unlockFeature`/`bossException`, 3-phase final boss `수료 심사`) and stage encounters (`ENCOUNTER_DB`) |
-| `jrpg_ui.lua` | D | Widget lifecycle, HUD/battle/overlay refresh, tiered UI evolution (`Tier 0/1/2`), class colors |
+| `jrpg_ui.lua` | D | Widget lifecycle, HUD/battle/overlay refresh, tiered UI evolution (`Tier 0/1/2`), class colors, settings menu model (`UI.SETTINGS`, `GetSettingValue` / `SetSettingValue`, `TickSettings`; UI-13) |
 | `jrpg_text.lua` | D | Team 7 story (`STORY` table), dialogue beats, staff roll, tutorial/unlock/join notices |
 | `jrpg_fx.lua` | D | Sound playback wrapper & combat presentation (hitstop, timestop, slowmo, camera zoom) |
 | `jrpg_present.lua` | D | Presentation integration facade combining `jrpg_ui`, `jrpg_fx`, and `jrpg_text` |
@@ -48,8 +48,10 @@
 
 ## Key Engine C++ Binding Files (`Source/Runtime/`)
 
-- `Source/Runtime/Script/LuaBindings.cpp` — Core Lua bindings (`PlaySound2D`, `OpenLevel`, `SetGameValue`/`GetGameValue`, `Widget` runtime setters, coroutines).
-- `Source/Runtime/Script/LuaBindingsInput.cpp` — Input, time, and camera bindings (`StartHitStop`, `StartCameraFade`, `StartCameraShake`), the Escape routing global `SetEscapeHandledByGame(bool)` (UI-03; backed by `FGameViewportClient` in `Source/Runtime/Engine/GameViewportClient.*`, which exposes `SetEscapeHandledByGame` / `IsEscapeHandledByGame` / `ShouldForwardEscapeToGame`), and the screen shatter effect (`StartScreenShatter`, `StopScreenShatter`, `IsScreenShattering`; renderer in `Render/PostProcess/ScreenShatterRenderer.*`).
+- `Source/Runtime/Script/LuaBindings.cpp` — Core Lua bindings (`PlaySound2D`, `OpenLevel`, `SetGameValue`/`GetGameValue`, `Widget` runtime setters, coroutines), and the audio volume globals `SetUserVolume(channel, volume)` / `GetUserVolume(channel)` (UI-13; channels `"Master"` | `"Music"` | `"Effects"`, volume `0..1`, backed by `FAudioDevice::SetUserVolume` / `GetUserVolume` in `Source/Runtime/Audio/AudioDevice.*`).
+- `Source/Runtime/Audio/AudioDevice.*` — `FAudioDevice` user volume channels (UI-13). Multiplied in `ComputeSourceParams` on top of the evolution audio gate. `Music` = AudioComponent sounds (BGM actors); `Effects` = component-less `PlaySound2D` / `PlaySoundAtLocation`.
+- `Source/Runtime/GameFramework/TopDownPlayerController.*` — `CameraLookSensitivity` (UI-13, clamped `0.1..3`), applied to mouse yaw in `OnCameraRotate`.
+- `Source/Runtime/Script/LuaBindingsInput.cpp` — Input, time, and camera bindings (`StartHitStop`, `StartCameraFade`, `StartCameraShake`), the mouse look scale global `SetCameraLookSensitivity(scale)` (UI-13; returns `false` for non-JRPG controllers), the Escape routing global `SetEscapeHandledByGame(bool)` (UI-03; backed by `FGameViewportClient` in `Source/Runtime/Engine/GameViewportClient.*`, which exposes `SetEscapeHandledByGame` / `IsEscapeHandledByGame` / `ShouldForwardEscapeToGame`), and the screen shatter effect (`StartScreenShatter`, `StopScreenShatter`, `IsScreenShattering`; renderer in `Render/PostProcess/ScreenShatterRenderer.*`).
 - `Source/Editor/HitoriEd/PlayLevel.cpp` — PIE input routing (`UEditorEngine::TickPIEInput`, UI-03): forwards `Escape` to the game while the game holds mouse capture and `ShouldForwardEscapeToGame()` is true; otherwise `Escape` ends PIE. The exit request (Shift+Esc, `ConsumeExitRequest`) always ends PIE.
 - `Source/Runtime/Script/LuaScriptManager.cpp` / `.h` — Engine `require()` loader and `FScopedOwner`.
 - `Source/Runtime/UI/Image.h`, `Border.h`, `TextBlock.h`, `ProgressBar.h`, `Button.h`, `Slider.h`, `Widget.h` — UI widget classes and `EUIVisibility`.

@@ -14,6 +14,8 @@
 #include "Physics/PhysicsScene.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Camera/CameraShakeBase.h"
+#include <algorithm>
+#include <cmath>
 
 // Input/Time, CameraAction(HitStop/Shake 등) 바인딩
 
@@ -287,6 +289,19 @@ namespace LuaBindingsDetail
 				if (auto* PC = Cast<ATopDownPlayerController>(World->GetPlayerController()))
 				{
 					PC->bCameraLookEnabled = bEnable;
+					return true;
+				}
+				return false;
+			});
+
+		// TopDownPlayerController의 마우스 시점 회전 배율 (1 = 기본, 0.1~3으로 자른다). 다른 컨트롤러면 false (UI-13 설정 메뉴)
+		Lua.set_function("SetCameraLookSensitivity",
+			[](sol::this_environment Env, float Scale) -> bool
+			{
+				UWorld* World = WorldFromEnv(Env, "SetCameraLookSensitivity");
+				if (auto* PC = Cast<ATopDownPlayerController>(World->GetPlayerController()))
+				{
+					PC->CameraLookSensitivity = std::isfinite(Scale) ? std::clamp(Scale, 0.1f, 3.0f) : 1.0f;
 					return true;
 				}
 				return false;
