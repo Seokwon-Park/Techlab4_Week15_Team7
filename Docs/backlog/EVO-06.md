@@ -1,9 +1,9 @@
 ---
 id: EVO-06
 title: Effect Timing, Visual Polish, and Placement Visibility
-status: Waiting
+status: In Progress
 assignee: 김종곤
-branch:
+branch: feature/evo-06
 area: EVO
 depends_on: [EVO-04]
 created: 2026-12-05
