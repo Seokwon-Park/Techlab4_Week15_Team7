@@ -254,6 +254,46 @@ Tweens.Parry = Tweens.Attack
 
 -- ── 애니메이션 모드 ─────────────────────────────────────────────────────
 
+local RangedFloatActors = {}
+function Action.SetRangedFloat(actor, on)
+    if not (actor and actor:IsValid()) then return end
+    RangedFloatActors[actor.UUID] = on and true or nil
+end
+
+-- 부유 원거리 보스(예: 최종 보스)용 리프트-슬램 캐스팅 모션: 위로 살짝 들었다가 내리면서 공격
+function Tweens.FloatCast(s, opts)
+    local lift = FVector(0, 0, 0.85)
+    local drop = FVector(0, 0, -0.18)
+    TweenField(s, "Lunge", "Lunge", lift, 0.22, EaseOut, function()
+        StartCoroutine(function()
+            local t = 0
+            while t < 0.06 do t = t + GetDeltaTime(); wait_frame() end
+            if not s.Actor:IsValid() then return end
+            TweenField(s, "Lunge", "Lunge", drop, 0.14, EaseInOut, function()
+                TweenField(s, "Lunge", "Lunge", Zero, 0.18, EaseOut, opts and opts.OnDone)
+            end)
+        end)
+    end)
+    return 0.60
+end
+
+-- 소멸 연출(DissolveFx)이 숨기거나 멈춘 컴포넌트만 되돌린다.
+-- 진화 단계가 정한 표시·T포즈 멈춤(jrpg_evo_anim, jrpg_evo_hero/enemy)은 건드리지 않는다
+local function RestoreDissolve(s)
+    local d = s.Dissolved
+    if not d then return end
+    s.Dissolved = nil
+    if not s.Actor:IsValid() then return end
+    for _, cname in ipairs(d.Paused) do
+        local c = s.Actor:GetComponent(cname)
+        if c and c:IsValid() then c.AnimationPaused = false end
+    end
+    for _, cname in ipairs(d.Hidden) do
+        local c = s.Actor:GetComponent(cname)
+        if c and c:IsValid() then c.Visible = true end
+    end
+end
+
 local function PlayAnim(s, graph, action, opts)
     local on = opts.On ~= false
     if action == "Recenter" then
@@ -264,10 +304,66 @@ local function PlayAnim(s, graph, action, opts)
     end
     if action == "Revive" then
         graph:SetBool("IsDead", false)
+        Look.SetGray(s.Actor, false)
+        Look.SetTint(s.Actor, 1, 1, 1)
+        s.SquashZ, s.Tilt = 1, 0
+        RestoreDissolve(s)
+        Apply(s)
         return nil
     end
     local entry = AnimBool[action]
     graph:SetBool(entry.Bool, entry.Once and true or on)
+    -- 부유 원거리 보스는 근접 돌진 대신 위로 들었다가 내리는 캐스팅 모션
+    if (action == "Attack" or action == "Skill") and RangedFloatActors[s.Actor.UUID] then
+        Tweens.FloatCast(s, opts)
+    -- 공격 클립이 없는 적(예: Idle만 있거나 Static인 잡몹)은 몸통박치기 트윈으로 대체한다
+    elseif (action == "Attack" or action == "Skill") and not graph:GetBool("AnimSet_HasAttack", true) then
+        Tweens.Attack(s, opts)
+    end
+    -- 쓰러짐 클립이 없는 적: 보스(DissolveFx > 0)는 즉시 동작 정지 → 파티클 폭발 + 0.45초 내 완전 소멸
+    if action == "Death" and not graph:GetBool("AnimSet_HasDeath", true) then
+        local dissolve = math.floor(graph:GetFloat("AnimSet_DissolveFx", 0) + 0.5)
+        if dissolve > 0 then
+            graph:SetBool("DoAttack", false)
+            graph:SetBool("DoSkill", false)
+            s.Dissolved = s.Dissolved or { Paused = {}, Hidden = {} }
+            for _, cname in ipairs(s.Actor:GetComponentNames()) do
+                local c = s.Actor:GetComponent(cname)
+                if c and c:IsValid() and c.IsSkeletal and c:IsSkeletal() and not c.AnimationPaused then
+                    c.AnimationPaused = true
+                    table.insert(s.Dissolved.Paused, cname)
+                end
+            end
+            local okVfx, VFX = pcall(require, "jrpg_evo_vfx")
+            if okVfx and VFX and VFX.Play then
+                if dissolve == 2 then
+                    pcall(VFX.Play, "IceBossDeath", s.Actor, { scale = 1.45, force = true })
+                elseif dissolve == 3 then
+                    pcall(VFX.Play, "EnemyDeath", s.Actor, { scale = 2.4, force = true })
+                    pcall(VFX.Play, "FireMagic", s.Actor, { scale = 2.3, force = true })
+                else
+                    pcall(VFX.Play, "EnemyDeath", s.Actor, { scale = 2.4, force = true })
+                end
+            end
+            Look.SetTint(s.Actor, 2.4, 2.4, 2.6)
+            Look.SetGray(s.Actor, true)
+            TweenField(s, "SquashZ", "SquashZ", 0.001, 0.42, EaseInOut, function()
+                if s.Actor:IsValid() then
+                    Look.SetTint(s.Actor, 1, 1, 1)
+                    for _, cname in ipairs(s.Actor:GetComponentNames()) do
+                        local c = s.Actor:GetComponent(cname)
+                        if c and c:IsValid() and c.Visible and ( (c.IsSkeletal and c:IsSkeletal()) or cname == "EvoEnemyModel" ) then
+                            c.Visible = false
+                            if s.Dissolved then table.insert(s.Dissolved.Hidden, cname) end
+                        end
+                    end
+                end
+                if opts.OnDone then opts.OnDone() end
+            end)
+        else
+            Tweens.Death(s, opts)
+        end
+    end
     -- 자리 이동은 애니메이션이어도 트윈으로 (격자 칸 위치)
     if action == "Dodge" then
         local dir = opts.Dir or "Left"
@@ -314,6 +410,9 @@ function Action.PlayAction(actor, action, opts)
     if Action.UsesAnimation(actor) then
         return PlayAnim(s, actor:GetAnimGraph(), action, opts)
     end
+    if (action == "Attack" or action == "Skill") and RangedFloatActors[actor.UUID] then
+        return Tweens.FloatCast(s, opts)
+    end
     local fn = Tweens[action]
     if not fn then
         if opts.OnDone then opts.OnDone() end
@@ -327,8 +426,11 @@ function Action.Reset(actor)
     if not (actor and actor:IsValid()) then return end
     local s = GetState(actor)
     for k, v in pairs(s.Token) do s.Token[k] = v + 1 end
+    local g = actor:GetAnimGraph()
+    local dissolvedDead = g and g:GetBool("IsDead", false) and (g:GetFloat("AnimSet_DissolveFx", 0) > 0.5)
+    if not dissolvedDead then RestoreDissolve(s) end
     if s.HomeLoc then
-        s.Slide, s.Lunge, s.Shake, s.SquashZ, s.Tilt = Zero, Zero, Zero, 1, 0
+        s.Slide, s.Lunge, s.Shake, s.SquashZ, s.Tilt = Zero, Zero, Zero, dissolvedDead and 0.001 or 1, 0
         Apply(s)
     end
     s.BlinkK = nil

@@ -526,6 +526,8 @@ local function MakeEnemyInstance(idx, tmpl, overrideName, overrideHpMult, overri
         patternIdx = 0,
         patterns  = patterns,
         patternSelect = tmpl.patternSelect or "cycle",
+        signatureEvery = tmpl.signatureEvery or 3,   -- weighted: 대표기(signature)가 최소 N턴마다 한 번
+        sinceSignature = 0,
         basePos   = pos or BattleEnemyBasePos,
         actor     = actor,
     }
@@ -586,9 +588,49 @@ local function BuildEncounterEnemies(encounterId)
     return list
 end
 
--- 패턴 선택: "cycle"(순서대로, 기본) | "random" | "hp_phase"(HP 비율이 hpMin 초과 hpMax 이하인 패턴만 순서대로)
+-- weighted: 패턴의 weight 비율로 뽑는다. signature = true인 패턴(그 보스의 가장 센 기술)은
+-- signatureEvery턴(기본 3) 동안 한 번도 안 나왔으면 그 턴에 반드시 나온다.
+-- 기본 공격(basic = true 또는 id에 "basic")이 아닌 패턴은 두 턴 연속으로 나오지 않는다
+local function IsBasicPattern(p)
+    return p.basic == true or (type(p.id) == "string" and p.id:find("basic", 1, true) ~= nil)
+end
+
+local function PickWeighted(e, list)
+    local sig = nil
+    for _, p in ipairs(list) do
+        if p.signature then sig = p; break end
+    end
+    e.sinceSignature = (e.sinceSignature or 0) + 1
+    local pick = nil
+    if sig and e.sinceSignature >= (e.signatureEvery or 3) and sig ~= e.lastPattern then
+        pick = sig
+    else
+        -- 직전 패턴이 기본 공격이 아니면 이번 추첨에서 뺀다 (남은 패턴의 비율대로 다시 나눈다)
+        local candidates = {}
+        for _, p in ipairs(list) do
+            if not (p == e.lastPattern and not IsBasicPattern(p)) then table.insert(candidates, p) end
+        end
+        if #candidates == 0 then candidates = list end
+        local total = 0
+        for _, p in ipairs(candidates) do total = total + (p.weight or 1) end
+        local r = math.random() * total
+        for _, p in ipairs(candidates) do
+            r = r - (p.weight or 1)
+            if r <= 0 then pick = p; break end
+        end
+        pick = pick or candidates[#candidates]
+    end
+    if pick == sig then e.sinceSignature = 0 end
+    e.lastPattern = pick
+    return pick
+end
+
+-- 패턴 선택: "cycle"(순서대로, 기본) | "random" | "weighted"(비율 + 대표기 보정) | "hp_phase"(HP 비율이 hpMin 초과 hpMax 이하인 패턴만 순서대로)
 local function PickPattern(e)
     local list = e.patterns
+    if e.patternSelect == "weighted" then
+        return PickWeighted(e, list)
+    end
     if e.patternSelect == "random" then
         return list[math.random(1, #list)]
     end
@@ -604,9 +646,9 @@ local function PickPattern(e)
     return list[e.patternIdx]
 end
 
--- 대상 규칙: "random"(기본) | "lowest_hp" | "all_allies". 도발은 파티 전체 공격에만 듣지 않는다.
+-- 대상 규칙: "random"(기본) | "lowest_hp" | "all_allies" | "seq_allies". 도발은 파티 전체/순차 공격에는 듣지 않는다.
 local function PickTargetSlots(pattern, alive)
-    if pattern.targetRule == "all_allies" then return alive end
+    if pattern.targetRule == "all_allies" or pattern.targetRule == "seq_allies" then return alive end
     if Battle.tauntTurns and Battle.tauntTurns > 0 and Battle.tauntSlot then
         local tm = Run.party[Battle.tauntSlot]
         if tm and tm.hp > 0 then return { Battle.tauntSlot } end
@@ -2081,9 +2123,66 @@ local function GetSafeHintText(preset, allowVertical, hit)
     return tag .. "[A/D/W/S] 회피  또는  [E] 쳐내기"
 end
 
+-- ── 적 공격 모션 ↔ 판정 시각 맞추기 (EVO-08) ─────────────────────────────
+-- 타격 하나에 틀 공격 bool. nil이면 모션 없음(순차 브레스의 2타 이후 등)
+local function EnemyAnimBoolFor(h, index, pat, hitCount, isAoe, g)
+    local want = h.anim or pat.animAction
+    if want == "None" then return nil end
+    if want == "Skill" or (want == nil and isAoe) then return "DoSkill" end
+    local has2 = g and g:GetBool("AnimSet_HasAttack2", false)
+    local has3 = g and g:GetBool("AnimSet_HasAttack3", false)
+    if want == "Attack2" and has2 then return "DoAttack2" end
+    if want == "Attack3" and has3 then return "DoAttack3" end
+    -- 같은 동작 연타("Attack" 반복)도 타격마다 다른 상태로 넣어야 앞 휘두름을 끊고 새로 휘두른다
+    if hitCount >= 2 and (want == nil or want == "Attack") and (has2 or has3) then
+        local cyc = ((index - 1) % (has3 and 3 or 2)) + 1
+        if cyc == 2 and has2 then return "DoAttack2" end
+        if cyc == 3 and has3 then return "DoAttack3" end
+    end
+    return "DoAttack"
+end
+
+-- 신호를 켠 뒤 실제로 맞는 순간까지(ms). 스켈레탈 모델은 클립에서 잰 값(jrpg_evo_enemy BuildGraph), 없으면 데이터·기본값
+local ENEMY_TWEEN_LEAD_MS = { DoSkill = 380.0, Default = 270.0, FloatCast = 420.0 }
+local function EnemyAnimLeadMs(g, animBool, h, pat, enemy)
+    local fromClip = g and g:GetFloat("AnimSet_HitMs_" .. animBool, -1) or -1
+    if fromClip > 0 then return fromClip end
+    if h.animLeadMs or pat.animLeadMs then return h.animLeadMs or pat.animLeadMs end
+    if enemy and enemy.isFinalBoss then return ENEMY_TWEEN_LEAD_MS.FloatCast end
+    return animBool == "DoSkill" and ENEMY_TWEEN_LEAD_MS.DoSkill or ENEMY_TWEEN_LEAD_MS.Default
+end
+
+-- 클립이 맞는 순간보다 판정이 먼저 오지 않게 타격 시각을 뒤로 민다 (패턴 원본은 그대로, 복사본을 돌려준다)
+--   첫 타: 턴 시작 뒤에 모션을 시작할 수 있게. 다음 타: 앞 타격이 맞은 뒤에 다음 휘두름을 시작하게
+local ENEMY_ANIM_GAP_MS = 60.0
+local function AlignHitsToClips(pat, enemy, isAoe)
+    local actor = GetEnemyActor(enemy)
+    local g = actor and actor:IsValid() and actor.GetAnimGraph and actor:GetAnimGraph()
+    local src = pat.hits or {}
+    local hits, shift, prevTime = {}, 0.0, 0.0
+    for i, h in ipairs(src) do
+        local copy = {}
+        for k, v in pairs(h) do copy[k] = v end
+        local t = (h.timeMs or 0) + shift
+        local animBool = EnemyAnimBoolFor(h, i, pat, #src, isAoe, g)
+        if animBool then
+            local need = prevTime + EnemyAnimLeadMs(g, animBool, h, pat, enemy) + ENEMY_ANIM_GAP_MS
+            if t < need then shift, t = shift + (need - t), need end
+        end
+        copy.timeMs, prevTime = t, t
+        hits[i] = copy
+    end
+    if shift <= 0 then return pat end
+    local out = {}
+    for k, v in pairs(pat) do out[k] = v end
+    out.hits = hits
+    return out
+end
+
 local function ApplyDefenseJudgeEvent(payload)
     local enemy = GetActiveEnemy()
-    local targetSlots = Battle.rtTargetSlots or { 1 }
+    -- 타격마다 대상이 다를 수 있다 (순차 전체 공격은 한 타에 한 명). 판정 이벤트가 알려준 대상만 맞는다
+    local targetSlots = payload.targetSlots or Battle.rtTargetSlots or { 1 }
     local isAoe = (#targetSlots > 1)
     local primarySlot = targetSlots[1] or 1
     local primaryHero = Run.party[primarySlot]
@@ -2178,8 +2277,8 @@ local function ApplyDefenseJudgeEvent(payload)
         Battle.log1 = string.format("💥 [%d/%d타] %s 피격 -%d HP!",
             payload.hitIdx or 1, payload.hitTotal or #(Battle.rtSeq and Battle.rtSeq.hits or {}), targetName, totalDealt)
 
-        -- 단일 대상이 쓰러지면 남은 연타 중단
-        if (not isAoe) and (not targetStillAlive) and Battle.rtSeq then
+        -- 단일 대상이 쓰러지면 남은 연타 중단 (순차 전체 브레스는 남은 아군에게 계속 진행)
+        if (not isAoe) and (not Battle.rtIsSeqAllies) and (not targetStillAlive) and Battle.rtSeq then
             Battle.rtSeq:Abort()
         end
     end
@@ -2230,15 +2329,53 @@ BeginEnemyTurn = function(enemyIdx)
     end
 
     local isAoe = (pattern.targetRule == "all_allies")
+    local isSeqAllies = (pattern.targetRule == "seq_allies")
     local targetSlots = PickTargetSlots(pattern, alive)
+
+    -- 순차 전체 공격(예: 9보스 드래곤 브레스): 살아 있는 아군 1→2→3번에게 순차적으로 회피/쳐내기 판정 생성
+    local runPattern = pattern
+    if isSeqAllies then
+        local tpl = (pattern.hits and pattern.hits[1]) or {}
+        local baseMs = pattern.seqBaseMs or tpl.timeMs or 960
+        local stepMs = pattern.seqStepMs or 680
+        local seqHits = {}
+        for i, slot in ipairs(targetSlots) do
+            seqHits[i] = {
+                timeMs      = baseMs + (i - 1) * stepMs,
+                cells       = tpl.cells or "HORIZONTAL",
+                dmgMult     = tpl.dmgMult or 1.0,
+                telegraph   = tpl.telegraph or { "grid", "particle" },
+                element     = tpl.element or "none",
+                vfx         = tpl.vfx or pattern.vfx,
+                targetSlots = { slot },
+                anim        = (i == 1) and (pattern.animAction or "Skill") or "None",
+                animLeadMs  = (i == 1) and (pattern.animLeadMs or 680) or nil,
+                windowMult  = tpl.windowMult,
+            }
+        end
+        runPattern = {
+            id         = pattern.id,
+            name       = pattern.name,
+            targetRule = pattern.targetRule,
+            warnLeadMs = pattern.warnLeadMs or 600,
+            windowMult = pattern.windowMult,
+            animAction = pattern.animAction,
+            animLeadMs = pattern.animLeadMs,
+            vfx        = pattern.vfx,
+            hits       = seqHits,
+        }
+    end
+
+    runPattern = AlignHitsToClips(runPattern, e, isAoe)
 
     local primaryHero = Run.party[targetSlots[1]]
     local hasSoftSkill = (Battle.softSkillTurns and Battle.softSkillTurns > 0)
     local hasBlind = (Battle.enemyBlindTurns and Battle.enemyBlindTurns > 0)
     local softMult = hasSoftSkill and (JUDGE_CFG.softSkillMult or 1.3) or 1.0
     local blindMult = hasBlind and (JUDGE_CFG.blindMult or 1.2) or 1.0
-    local dodgeMult = ((not isAoe) and primaryHero and (primaryHero.dodgeMult or 1.0) or 1.0) * softMult * blindMult
-    local parryMult = softMult * blindMult
+    local patWinMult = runPattern.windowMult or 1.0
+    local dodgeMult = ((not isAoe) and (not isSeqAllies) and primaryHero and (primaryHero.dodgeMult or 1.0) or 1.0) * softMult * blindMult * patWinMult
+    local parryMult = softMult * blindMult * patWinMult
     local allowVertical = S.HasEvoFeature("3d")
 
     local atkVal = e.atk
@@ -2247,15 +2384,21 @@ BeginEnemyTurn = function(enemyIdx)
     end
 
     Battle.rtTargetSlots = targetSlots
+    Battle.rtIsSeqAllies = isSeqAllies
+    Battle.rtIsAoe = isAoe
+    Battle.rtPattern = runPattern
     Battle.rtDodgeVisualTimer = 0.0
     Battle.rtDodgeKey = nil
     Battle.gridHitIdx = nil
     Battle.rtCuePlayed = {}
     Battle.rtFlashPlayed = {}
-    Battle.rtResultText = "중앙(노랑=쳐내기 [E] · 하늘=회피 [A/D/W/S])에 맞춰 입력!"
+    Battle.rtAnimPlayed = {}
+    Battle.rtResultText = isAoe
+        and "파티 전원 일괄 방어! 성공 시 전원 회피/쳐내기, 실패 시 전원 피격!"
+        or "중앙(노랑=쳐내기 [E] · 하늘=회피 [A/D/W/S])에 맞춰 입력!"
 
     Battle.rtSeq = Judge.NewSequence({
-        pattern       = pattern,
+        pattern       = runPattern,
         enemyAtk      = atkVal,
         targetSlots   = targetSlots,
         allowVertical = allowVertical,
@@ -2266,9 +2409,7 @@ BeginEnemyTurn = function(enemyIdx)
         config        = JUDGE_CFG,
         emit          = function(evName, payload)
             Emit(evName, payload)
-            if evName == "Battle.DodgeWarn" then
-                SetBattleAnim(GetEnemyActor(e), isAoe and "DoSkill" or "DoAttack", true)
-            elseif evName == "Battle.DefenseJudge" then
+            if evName == "Battle.DefenseJudge" then
                 ApplyDefenseJudgeEvent(payload)
             elseif evName == "Battle.InputBlocked2D" then
                 SafePlaySound(SOUNDS.step, 0.4, 0.6)
@@ -2290,17 +2431,18 @@ BeginEnemyTurn = function(enemyIdx)
     SetChildVisible(W.Battle, "TimingPanel", true)
     SetTimingZoneVisual(false)
 
-    local targetName = isAoe and "파티 전원" or (primaryHero and primaryHero.name or "아군")
+    local targetName = (isAoe or isSeqAllies) and "파티 전원" or (primaryHero and primaryHero.name or "아군")
     local firstHit = Battle.rtSeq.hits[1]
     SetChildText(W.Battle, "TimingPrompt",
         string.format("⚔ %s [%s] → %s | %s",
-            e.name, pattern.name or "연타", targetName,
+            e.name, runPattern.name or "연타", targetName,
             GetSafeHintText(firstHit and firstHit.cellPreset or "SINGLE", allowVertical, firstHit)))
     SetChildText(W.Battle, "TimingResult", Battle.rtResultText)
 
-    -- 적 공격 중: 공격받는 캐릭터 쪽으로 살짝 다가간다 (기획 5.11). 전체 공격이면 전체 샷
-    if isAoe then BattleCam.Shot("EnemyTurn") else BattleCam.FocusOn(GetSlotActor(targetSlots[1] or 1), GetEnemyActor(e)) end
-    Battle.log1 = string.format("⚔ %s의 [%s] (%d연타) → %s!", e.name, pattern.name or "공격", #Battle.rtSeq.hits, targetName)
+    -- 적 공격 중: 공격받는 캐릭터 쪽으로 살짝 다가간다 (기획 5.11). 전체/순차 공격이면 전체 샷
+    if isAoe then BattleCam.WideShot()
+    elseif isSeqAllies then BattleCam.Shot("EnemyTurn") else BattleCam.FocusOn(GetSlotActor(targetSlots[1] or 1), GetEnemyActor(e)) end
+    Battle.log1 = string.format("⚔ %s의 [%s] (%d연타) → %s!", e.name, runPattern.name or "공격", #Battle.rtSeq.hits, targetName)
     Battle.log2 = allowVertical and "회피: A/D/W/S  |  쳐내기: E (AP +1 + 반격!)" or "2D 단계: A/D 회피 (W/S 잠김)  |  E 쳐내기!"
     RefreshBattleUI()
 end
@@ -3131,9 +3273,16 @@ function M.Tick(dt, pressed)
 
             local lockRemainMs = math.max(0.0, (seq.inputLockUntil or 0.0) - nowMs)
             local lockTag = (lockRemainMs > 0) and string.format(" [잠금 %.0fms]", lockRemainMs) or ""
+            local targetTag = ""
+            if Battle.rtIsSeqAllies and nextHit.targetSlots and nextHit.targetSlots[1] then
+                local th = Run.party[nextHit.targetSlots[1]]
+                targetTag = th and (" → " .. th.name) or ""
+            elseif Battle.rtIsAoe then
+                targetTag = " [파티 일괄 방어]"
+            end
             SetChildText(W.Battle, "TimingPrompt",
-                string.format("[%d/%d타] %s%s",
-                    nextHit.index, #seq.hits,
+                string.format("[%d/%d타%s] %s%s",
+                    nextHit.index, #seq.hits, targetTag,
                     GetSafeHintText(nextHit.cellPreset or "SINGLE", allowVertical, nextHit),
                     lockTag))
             if Run.debugJudgeWindow then
@@ -3144,6 +3293,33 @@ function M.Tick(dt, pressed)
 
         else
             SetChildSlider(W.Battle, "TimingSlider", 0.5)
+        end
+
+        -- 공격 모션 타이밍 동기화: 각 타격의 timeMs 직전(animLeadMs)에 맞춰 스켈레탈 공격/스킬 클립을 재생한다
+        if enemyActor and enemyActor:IsValid() then
+            local pat = Battle.rtPattern or seq.pattern or {}
+            local g = enemyActor.GetAnimGraph and enemyActor:GetAnimGraph()
+            local prevTimeMs = 0.0
+            for _, h in ipairs(seq.hits) do
+                if not Battle.rtAnimPlayed[h.index] then
+                    local animBool = EnemyAnimBoolFor(h, h.index, pat, #seq.hits, Battle.rtIsAoe, g)
+                    local leadMs = animBool and EnemyAnimLeadMs(g, animBool, h, pat, enemy) or 0.0
+                    -- 앞 타격이 맞기 전에는 다음 휘두름을 시작하지 않는다 (앞 동작이 끊기지 않게)
+                    if nowMs >= math.max(h.timeMs - leadMs, prevTimeMs) then
+                        Battle.rtAnimPlayed[h.index] = true
+                        if animBool then
+                            if g then
+                                g:SetBool("DoAttack", false)
+                                g:SetBool("DoAttack2", false)
+                                g:SetBool("DoAttack3", false)
+                                g:SetBool("DoSkill", false)
+                            end
+                            SetBattleAnim(enemyActor, animBool, true)
+                        end
+                    end
+                end
+                prevTimeMs = h.timeMs
+            end
         end
 
         -- 예고음, 눈부심, 적의 동작은 판정 여부가 아니라 시계만 따른다.
@@ -3174,17 +3350,21 @@ function M.Tick(dt, pressed)
             end
         end
 
-        -- 적 돌진 / 5단계 페인트(가짜 동작) / 7단계 그림자 공중 낙하
+        -- 적 돌진 / 5단계 페인트(가짜 동작) / 7단계 그림자 공중 낙하 (원거리 부유 보스·순차 브레스는 제자리 유지)
         if enemyActor and enemyActor:IsValid() then
-            local offset, zLift = 0.0, 0.0
-            if motionHit then
-                offset, zLift = EnemyAttackOffset(nowMs - motionHit.timeMs, motionLeadMs,
-                    HasTelegraph(motionHit, "feint") and HasBattleFeature("anim"),
-                    HasTelegraph(motionHit, "shadow") and HasBattleFeature("shadow"))
+            local skipLunge = (enemy and enemy.isFinalBoss) or Battle.rtIsSeqAllies
+            if not skipLunge then
+                local offset, zLift = 0.0, 0.0
+                if motionHit then
+                    offset, zLift = EnemyAttackOffset(nowMs - motionHit.timeMs, motionLeadMs,
+                        HasTelegraph(motionHit, "feint") and HasBattleFeature("anim"),
+                        HasTelegraph(motionHit, "shadow") and HasBattleFeature("shadow"))
+                end
+                local mSlots = (motionHit and motionHit.targetSlots) or Battle.rtTargetSlots
+                local primarySlot = (mSlots and mSlots[1]) or 1
+                local dirToHero = Dir2DToPos(eBasePos, SLOT_POSITIONS[primarySlot])
+                enemyActor.Location = eBasePos + FVector(dirToHero.x * offset, dirToHero.y * offset, zLift)
             end
-            local primarySlot = (Battle.rtTargetSlots and Battle.rtTargetSlots[1]) or 1
-            local dirToHero = Dir2DToPos(eBasePos, SLOT_POSITIONS[primarySlot])
-            enemyActor.Location = eBasePos + FVector(dirToHero.x * offset, dirToHero.y * offset, zLift)
         end
 
         -- 아군 회피/점프/숙이기 후 중앙 복귀 (Action.PlayAction Recenter)
