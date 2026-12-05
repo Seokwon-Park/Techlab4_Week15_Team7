@@ -47,6 +47,13 @@ public:
 	void SetDebugWeightBone(int32 BoneIndex);
 	int32 GetDebugWeightBone() const { return DebugWeightBone; }
 
+	// 머티리얼 슬롯 하나를 그리지 않는다 (메시에 붙은 무기·소품만 숨길 때). 에셋은 바뀌지 않는다 (EVO-07)
+	void SetMaterialSlotHidden(int32 SlotIndex, bool bHidden);
+	bool IsMaterialSlotHidden(int32 SlotIndex) const
+	{
+		return SlotIndex >= 0 && SlotIndex < HiddenMaterialSlots.Num() && HiddenMaterialSlots[SlotIndex] != 0;
+	}
+
 	using Super::Serialize;
 	virtual void Serialize(FStructuredArchive::FRecord Record) override;
 
@@ -66,6 +73,7 @@ private:
 	void RecreateMeshObject();
 
 	int32 DebugWeightBone = -1;
+	TArray<uint8> HiddenMaterialSlots;   // 슬롯별 1 = 숨김 (vector<bool>을 피한다)
 
 	UPROPERTY()
 	USkeletalMesh* SkeletalMesh = nullptr;

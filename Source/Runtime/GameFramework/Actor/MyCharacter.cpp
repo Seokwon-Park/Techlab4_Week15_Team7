@@ -13,6 +13,7 @@
 #include "Input/InputAction.h"
 #include "Input/InputMappingContext.h"
 #include "Input/InputAssetLibrary.h"
+#include "Input/KeyCode.h"
 
 AMyCharacter::AMyCharacter()
 {
@@ -70,6 +71,24 @@ void AMyCharacter::BeginPlay()
 		UMyAnimInstance* Instance = NewObject<UMyAnimInstance>(SkeletalMeshComponent);
 		SkeletalMeshComponent->SetAnimInstance(Instance);
 	}
+}
+
+void AMyCharacter::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (SprintSpeed <= 0.0f || !CharacterMovementComponent)
+		return;
+
+	// 질주는 땅에서만 바꾼다 (공중에서 Shift를 눌러도 점프 거리는 그대로)
+	if (!CharacterMovementComponent->IsFalling())
+	{
+		const APlayerController* PC = GetController();
+		bSprinting = PC && (PC->IsKeyDown(static_cast<int32>(EKeyCode::Shift))
+			|| PC->IsKeyDown(static_cast<int32>(EKeyCode::LShift))
+			|| PC->IsKeyDown(static_cast<int32>(EKeyCode::RShift)));
+	}
+	const float Target = bSprinting ? SprintSpeed : (WalkSpeed > 0.0f ? WalkSpeed : SprintSpeed);
+	CharacterMovementComponent->MaxWalkSpeed = Target;
 }
 
 void AMyCharacter::Attack()
