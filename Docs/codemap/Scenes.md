@@ -7,9 +7,17 @@
 | Scene | Owner | Purpose |
 |---|---|---|
 | `HitoriProject/Content/Scenes/JRPG_Prototype.scene` | C | Current integrated prototype scene (field + battle arena, entry script `jrpg_main.lua`) |
+| `HitoriProject/Content/Scenes/Test_C_Stage01.scene` | C | Playable Stage 1 preview with a single field encounter, a short texture boss fight, and an exit to the separate Stage 2 preview (`Test/test_c_stage_01.lua`) |
+| `HitoriProject/Content/Scenes/Test_C_Stage01_TopDown.scene` | C | Stage 1 checkpoint, texture reveal, and double-door preview in 2D Unlit. The EVO-04 primitives use the preview textures. Boss 1 starts textured, and the party and normal enemies gain textures at the white frame. Press `L` during combat to test Retry or Title Continue. After the boss and the reveal, use `F` at the door and enter the portal to carry the current party to Stage 2. |
+| `HitoriProject/Content/Scenes/Test_C_Stage02.scene` | C | Arrival area for reviewing the transferred evolution stage, party order, and HP (`Test/test_c_stage_02.lua`) |
+| `HitoriProject/Content/Scenes/Test_C_Stage02_TopDown.scene` | C | Paired arrival area for reviewing the Stage 1 travel snapshot. The arriving party keeps its order, leader, HP and MP, and Texture is applied in orthographic Unlit view. |
+| `HitoriProject/Content/Scenes/Test_C_Stage01_Checkpoint.scene` | C | Open this scene from the checkpoint worktree project. Stage 1 field play uses the orthographic view before the 3D unlock. The first field entry starts the first party member at half HP. During battle, `L` triggers the defeat screen. Click Retry or press `R` or `Enter` to resume the same encounter from its pre-battle snapshot. Return to the title after defeat and click Continue to restore the saved pre-battle field position and run. Field `N` opens the paired travel preview. Continue on the Title appears only in checkpoint scenes that register a checkpoint level (UI-03); `JRPG_Prototype.scene` has none. Title shows the saved evolution stage. |
+| `HitoriProject/Content/Scenes/Test_C_Stage02_Checkpoint.scene` | C | Stage travel arrival preview. Retains party, evolution, defeated encounters, and score after loading a new level. |
 | `HitoriProject/Content/Scenes/Test_A_Battle.scene` | A | Isolated scene for testing battle clock, AP, dodge grid, parry, multi-enemy, and class skills (`Test/test_a_battle.lua`) |
 | `HitoriProject/Content/Scenes/evotest.scene` | B | Isolated scene for testing the 9 evolution toggles and boss exceptions |
 | `HitoriProject/Content/Scenes/Test_B_Shatter.scene` | B | Isolated scene for the screen shatter effect (`Test/test_screen_shatter.lua`) |
+| `HitoriProject/Content/Scenes/Test_B_UIMotion.scene` | B | UI-09 battle HUD motion check (`Test/test_b_ui_motion.lua`): keys `1`-`8` replay command slide-in, card lift, judge pop, damage numbers, HP chip trail, enemy switch, `RenderScale` / `RenderOffset`; `R` resets |
+| `HitoriProject/Content/Scenes/Test_B_EnemyDB.scene` | B | STAGE-03 enemy/encounter check on the full game loop (copy of `evotest.scene`, `Test/test_b_enemy_db.lua`): `N`/`M` pick any `ENCOUNTER_DB` entry, `B` starts it with the evolution stage matched to the encounter stage, `V` starts it at the current stage |
 | `HitoriProject/Content/Scenes/Test_D_UI.scene` | D | Isolated scene for testing Tier 0/1/2 UI evolution, battle overlays, notices, and FX |
 | `HitoriProject/Content/Scenes/Test_B_Require.scene` | B | Lua `require` verification scene (`Content/Scripts/Test/req_*.lua`) |
 

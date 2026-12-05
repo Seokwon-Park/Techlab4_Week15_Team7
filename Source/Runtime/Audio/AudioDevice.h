@@ -33,7 +33,14 @@ public:
 	void SetEvoAudioAllowed(USoundBase* Sound, bool bAllowed);
 	void ClearEvoAudioAllowed() { AllowedSounds.Reset(); }
 
+	// [GameJam3 D] 설정 메뉴 볼륨 (0~1, UI-13). 게이트와 별개로 곱한다.
+	// Music = AudioComponent로 재생한 소리 (BGM 액터 등), Effects = 컴포넌트 없는 PlaySound2D/PlaySoundAtLocation
+	enum class EUserVolume : uint8 { Master, Music, Effects, Count };
+	void SetUserVolume(EUserVolume Channel, float Volume);
+	float GetUserVolume(EUserVolume Channel) const;
+
 private:
+	float UserVolumes[static_cast<int32>(EUserVolume::Count)] = { 1.0f, 1.0f, 1.0f };
 	UWorld* GateWorld = nullptr;
 	float GateGain = 1.0f;
 	TArray<USoundBase*> AllowedSounds;

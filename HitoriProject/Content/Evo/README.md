@@ -77,6 +77,14 @@ Content/Fonts/           폰트 (D에게 전달)
 | `EvoPathCam` | 3D 이후 자동 위치로 움직일 카메라(`ACameraActor`). 씬에 하나만. 2D 단계는 없어도 된다 |
 | `EvoPathCam_<기능 Id>` | (선택) 첫 곳을 원하는 각도로 보여 줄 고정 카메라 |
 
+### 엔딩 월드 파노라마 (최종 보스 격파 → 엔딩 컷신·스태프롤)
+
+| 이름 | 내용 |
+|---|---|
+| `EvoEndingCam` | (선택) 파노라마를 찍을 카메라. 없으면 `TitleCamera`, 그것도 없으면 `EvoPathCam`을 쓴다 |
+| `EvoEndingCam_1`, `_2` … | (선택) 경유 카메라. 2대 이상이면 번호 순서로 순회 비행, 없으면 중심점 위를 자동으로 돈다 |
+| `EvoEndingFocus` | (선택) 자동 오르빗 중심점. 없으면 플레이어 위치 |
+
 ## 캐릭터 액터
 
 - **버전이 있는 캐릭터는 액터 클래스를 `AActor`로 만든다.** `ASkeletalMeshActor`는 `USkeletalMeshComponent`라는 기본 컴포넌트에 테스트용 막대 메시를 넣어 두므로, 스켈레탈 컴포넌트 이름을 `Body_Mesh`로 바꾸면 막대가 따로 남는다.

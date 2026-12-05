@@ -97,6 +97,27 @@ namespace LuaBindingsDetail
 				FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr;
 				return Device ? Device->GetEvoAudioGateGain(World) : 1.0f;
 			});
+		// [GameJam3 D] 설정 메뉴 볼륨 (UI-13). Channel = "Master" | "Music" | "Effects", Volume 0~1.
+		// Music = AudioComponent 소리 (BGM 액터), Effects = PlaySound2D / PlaySoundAtLocation. 진화 게이트와 별개로 곱한다
+		auto ParseVolumeChannel = [](const std::string& Channel) -> FAudioDevice::EUserVolume
+			{
+				if (Channel == "Master") return FAudioDevice::EUserVolume::Master;
+				if (Channel == "Music") return FAudioDevice::EUserVolume::Music;
+				if (Channel == "Effects") return FAudioDevice::EUserVolume::Effects;
+				throw sol::error("Unknown volume channel: " + Channel + " (Master | Music | Effects)");
+			};
+		Lua.set_function("SetUserVolume", [ParseVolumeChannel](const std::string& Channel, float Volume)
+			{
+				const FAudioDevice::EUserVolume Parsed = ParseVolumeChannel(Channel);
+				if (FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr)
+					Device->SetUserVolume(Parsed, Volume);
+			});
+		Lua.set_function("GetUserVolume", [ParseVolumeChannel](const std::string& Channel)
+			{
+				const FAudioDevice::EUserVolume Parsed = ParseVolumeChannel(Channel);
+				FAudioDevice* Device = GEngine ? GEngine->GetMainAudioDevice() : nullptr;
+				return Device ? Device->GetUserVolume(Parsed) : 1.0f;
+			});
 		// 음소거 중에도 들리는 사운드 (보스 3 예외). 경로는 PlaySound2D와 같다
 		Lua.set_function("SetSoundAllowed", [](const FString& Path, sol::optional<bool> bAllowed)
 			{
@@ -159,6 +180,42 @@ namespace LuaBindingsDetail
 			{
 				DerefWidget<UWidget>(R).Offsets = FVector4(X, Y, Z, WVal);
 			},
+			"GetOffsets", [](const FLuaWidgetRef& R)
+			{
+				const FVector4& O = DerefWidget<UWidget>(R).Offsets;
+				return std::make_tuple(O.X, O.Y, O.Z, O.W);
+			},
+			"SetAnchors", [](const FLuaWidgetRef& R, float MinX, float MinY, float MaxX, float MaxY)
+			{
+				DerefWidget<UWidget>(R).Anchors = FVector4(MinX, MinY, MaxX, MaxY);
+			},
+			"GetAnchors", [](const FLuaWidgetRef& R)
+			{
+				const FVector4& A = DerefWidget<UWidget>(R).Anchors;
+				return std::make_tuple(A.X, A.Y, A.Z, A.W);
+			},
+			"SetRenderOffset", [](const FLuaWidgetRef& R, float DX, float DY)
+			{
+				DerefWidget<UWidget>(R).SetRenderOffset(DX, DY);
+			},
+			"GetRenderOffset", [](const FLuaWidgetRef& R)
+			{
+				const FVector2& O = DerefWidget<UWidget>(R).GetRenderOffset();
+				return std::make_tuple(O.X, O.Y);
+			},
+			"SetRenderScale", [](const FLuaWidgetRef& R, float SX, sol::optional<float> SY)
+			{
+				DerefWidget<UWidget>(R).SetRenderScale(SX, SY.value_or(SX));
+			},
+			"GetRenderScale", [](const FLuaWidgetRef& R)
+			{
+				const FVector2& S = DerefWidget<UWidget>(R).GetRenderScale();
+				return std::make_tuple(S.X, S.Y);
+			},
+			"ResetRenderTransform", [](const FLuaWidgetRef& R)
+			{
+				DerefWidget<UWidget>(R).ResetRenderTransform();
+			},
 			"Find", [](const FLuaWidgetRef& R, const std::string& Name) -> sol::optional<FLuaWidgetRef>
 			{
 				UWidget* Found = DerefWidget<UUserWidget>(R).FindWidget(Name);
@@ -209,6 +266,28 @@ namespace LuaBindingsDetail
 			},
 			"GetPercent", [](const FLuaWidgetRef& R) { return DerefWidget<UProgressBar>(R).GetPercent(); },
 			"SetPercent", [](const FLuaWidgetRef& R, float P) { DerefWidget<UProgressBar>(R).SetPercent(P); },
+			"GetTrailPercent", [](const FLuaWidgetRef& R) -> float
+			{
+				UWidget* W = &DerefWidget<UWidget>(R);
+				if (UProgressBar* Bar = Cast<UProgressBar>(W)) return Bar->GetTrailPercent();
+				if (USlider* Slider = Cast<USlider>(W)) return Slider->GetTrailPercent();
+				throw sol::error("GetTrailPercent requires a UProgressBar or USlider widget.");
+			},
+			"SetTrailPercent", [](const FLuaWidgetRef& R, float P)
+			{
+				UWidget* W = &DerefWidget<UWidget>(R);
+				if (UProgressBar* Bar = Cast<UProgressBar>(W)) Bar->SetTrailPercent(P);
+				else if (USlider* Slider = Cast<USlider>(W)) Slider->SetTrailPercent(P);
+				else throw sol::error("SetTrailPercent requires a UProgressBar or USlider widget.");
+			},
+			"SetTrailColor", [](const FLuaWidgetRef& R, float Red, float Green, float Blue, sol::optional<float> Alpha)
+			{
+				const FLinearColor Color(Red, Green, Blue, Alpha.value_or(0.85f));
+				UWidget* W = &DerefWidget<UWidget>(R);
+				if (UProgressBar* Bar = Cast<UProgressBar>(W)) Bar->SetTrailColor(Color);
+				else if (USlider* Slider = Cast<USlider>(W)) Slider->SetTrailColor(Color);
+				else throw sol::error("SetTrailColor requires a UProgressBar or USlider widget.");
+			},
 			"IsChecked", [](const FLuaWidgetRef& R) { return DerefWidget<UCheckBox>(R).IsChecked(); },
 			"SetChecked", [](const FLuaWidgetRef& R, bool b) { DerefWidget<UCheckBox>(R).SetIsChecked(b); },
 			"GetValue", [](const FLuaWidgetRef& R) { return DerefWidget<USlider>(R).GetValue(); },

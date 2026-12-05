@@ -7,9 +7,10 @@
 | Widget | Purpose | Key Named Elements |
 |---|---|---|
 | `JRPG_Battle.widget` | Main battle HUD (192 named) | `SharedApPanel`/`SharedApNum`/`SharedApPip1..5_*`, `MultiEnemyPanel`/`EnemySlot1..3`, `TurnQueueBg/Active/Txt1..6`, `DodgeGridPanel`/`DodgeCell_*`, `JudgePopupText`, `DamageNum_{Ally,Enemy}1..3`, `TimingPanel` (`Rhythm*`, `ChargeBar`, `ChargeZone_0..3`), `QtePanel` (`QteSeqText`), `CommandPanel`, `SwapPanel` |
-| `JRPG_Pause.widget` | Pause menu (`Esc`) | `PauseDim`, `PauseCard`, `BtnResume`, `BtnPauseTitle`, `BtnPauseQuit` |
+| `JRPG_Pause.widget` | Pause menu (`Esc` in Field/Battle; Resume / Settings / Title / Quit, driven by `UI.RefreshPauseMenu(cursor)`, `UI.PAUSE_OPTION_COUNT = 4`) | `PauseDim`, `PauseCard`, `BtnResume`, `BtnPauseSettings`, `LblPauseSettings`, `BtnPauseTitle`, `BtnPauseQuit` |
+| `JRPG_Settings.widget` | Settings card (viewport Z 48, above Pause, below Help; opened from Title and Pause; UI-13). Rows 1..4 are mouse sensitivity and master / music / effects volume | `SettingsCard`, `LblSetting1..4`, `SliderSetting1..4`, `ValSetting1..4`, `SettingsAudioNote`, `BtnSettingsBack`, `SettingsHint` |
 | `JRPG_Notice.widget` | Global notice overlay | `TutorialPanel`/`TutorialText`, `NoticeBannerPanel`/`NoticeKicker`/`NoticeTitle`/`NoticeSub` |
-| `JRPG_Title.widget` | Title menu (5 buttons) | `BtnNewGame`, `BtnContinue`, `BtnHowToPlay`, `BtnCredits`, `BtnQuit`, `TitleBestScore` |
+| `JRPG_Title.widget` | Title menu (6 buttons; Settings sits between Continue and How to Play, `UI.TITLE_SETTINGS_IDX = 6`) | `BtnNewGame`, `BtnContinue`, `BtnSettings`, `LblSettings`, `BtnHowToPlay`, `BtnCredits`, `BtnQuit`, `TitleBestScore` |
 | `JRPG_FieldHUD.widget` | Field HUD | `ZoneTitle`, `ObjectiveText`, `TimerText`, `EvoKillsText`, `CheckpointText`, `FieldHpText/Bar1..3`, `ToastPanel` |
 | `JRPG_Result.widget` | Battle/Run result | `StatTime`, `StatParry`, `StatDodge`, `StatDamage`, `StatPerfect`, `TotalScore`, `RankLetter`, `RankTitle` |
 | `JRPG_Dialogue.widget` | Story/NPC dialogue | `SceneBanner`, `SpeakerName`, `DialogueLine1..2`, `BtnSkip`, `BtnAdvance` |
@@ -22,7 +23,7 @@
 
 - **UI Textures** (`HitoriProject/Content/UI/JRPG/Textures/`):
   - 16 unified editorial-geometric `T_UI_*.png` files (`UI-06`, midnight-slate alpha gradients + antique/champagne gold hairlines + diagonal/diamond silhouettes):
-    - Command plates & keycap: `T_UI_CommandBg`, `T_UI_CommandBgHover`, `T_UI_CommandBgSelected`, `T_UI_KeycapFrame`
+    - Command plates & keycap: `T_UI_CommandBg`, `T_UI_CommandBgHover`, `T_UI_CommandBgSelected`, `T_UI_CommandRibbon`, `T_UI_KeycapFrame`
     - Party cards: `T_UI_PartyCardBg`, `T_UI_PartyCardActive`
     - Turn timeline & corner crest: `T_UI_TurnPillBg`, `T_UI_TurnPillActive`, `T_UI_TopLeftCrest`
     - Shared AP cluster: `T_UI_ApDiamond`, `T_UI_ApPipOn`, `T_UI_ApPipOff`
@@ -34,4 +35,7 @@
 
 ## Runtime Lua Widget API (`Source/Runtime/Script/LuaBindings.cpp`)
 
-`w.Visible`, `w.Opacity`, `w:Find(name)`, `w:AddToViewport(z)`, `w:RemoveFromViewport()`, `w:Destroy()`, `w:SetText(str)`, `w:SetFont(path)`, `w:SetFontAll(path)`, `w:SetFontSize(sz)`, `w:SetTexture(path)`, `w:SetColor(r,g,b[,a])`, `w:SetBackgroundColor(r,g,b[,a])`, `w:SetHoveredColor(...)`, `w:SetPressedColor(...)`, `w:GetPercent()`, `w:SetPercent(p)`, `w:GetValue()`, `w:SetValue(v)`, `w:BindClick(fn)`.
+- Core & layout: `w:IsValid()`, `w.Name`, `w.Visible`, `w.Opacity`, `w:Find(name)`, `w:AddToViewport(z)`, `w:RemoveFromViewport()`, `w:Destroy()`, `w:SetPosition(x, y)`, `w:SetOffsets(x, y, z, w)`, `w:GetOffsets()`, `w:SetAnchors(minX, minY, maxX, maxY)`, `w:GetAnchors()`.
+- Non-destructive runtime motion/tween transforms (`UI-09`, 1920x1080 design-space DPI-scaled): `w:SetRenderOffset(dx, dy)`, `w:GetRenderOffset()`, `w:SetRenderScale(sx[, sy])`, `w:GetRenderScale()`, `w:ResetRenderTransform()`. `RenderScale` scales around the widget center and propagates to children of canvas, border, vertical/horizontal box, overlay and user widgets; hit testing follows the moved rect.
+- Content & styling: `w:SetText(str)`, `w:SetFont(path)`, `w:SetFontAll(path)`, `w:SetFontSize(sz)`, `w:SetTexture(path)`, `w:SetColor(r,g,b[,a])`, `w:SetBackgroundColor(r,g,b[,a])`, `w:SetHoveredColor(...)`, `w:SetPressedColor(...)`.
+- Values, trails & input: `w:GetPercent()`, `w:SetPercent(p)`, `w:GetValue()`, `w:SetValue(v)`, `w:GetTrailPercent()`, `w:SetTrailPercent(p)`, `w:SetTrailColor(r,g,b[,a])` (both `UProgressBar` and `USlider`), `w:IsChecked()`, `w:SetChecked(b)`, `w:BindClick(fn)`.

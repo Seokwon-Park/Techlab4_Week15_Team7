@@ -4,6 +4,7 @@
 #include "Core/EngineTimer.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/TopDownPlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Input/InputSystem.h"
 #include "Script/LuaActorRef.h"
@@ -13,6 +14,8 @@
 #include "Physics/PhysicsScene.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Camera/CameraShakeBase.h"
+#include <algorithm>
+#include <cmath>
 
 // Input/Time, CameraAction(HitStop/Shake 등) 바인딩
 
@@ -75,6 +78,15 @@ namespace LuaBindingsDetail
 			const FWorldContext* Context = GEngine ? GEngine->GetWorldContextFromWorld(World) : nullptr;
 			const FVector2 Delta = Context && Context->GameViewport ? Context->GameViewport->GetInputMouseDelta() : FVector2{};
 			return std::make_tuple(Delta.X, Delta.Y);
+		});
+		// true면 Esc가 종료 대신 게임 입력(IsInputKeyDown("Escape"))으로 온다. Shift+Esc는 그대로 종료. 레벨이 바뀌면 꺼진다.
+		Lua.set_function("SetEscapeHandledByGame", [](sol::this_environment Env, bool bHandled)
+		{
+			UWorld* World = WorldFromEnv(Env, "SetEscapeHandledByGame");
+			const FWorldContext* Context = GEngine ? GEngine->GetWorldContextFromWorld(World) : nullptr;
+			if (!Context || !Context->GameViewport) return false;
+			Context->GameViewport->SetEscapeHandledByGame(bHandled);
+			return true;
 		});
 		Lua.set_function("IsKeyDown", [](const std::string& K) {
 			return FInputSystem::IsKeyDown(ToKeyCode(K));
@@ -254,6 +266,58 @@ namespace LuaBindingsDetail
 				{
 					PC->bShowMouseCursor = bVisible;
 				}
+			});
+
+		// TopDownPlayerController의 우클릭 지점 이동을 켜고 끈다. 다른 컨트롤러면 false (EVO-02)
+		Lua.set_function("SetClickMoveEnabled",
+			[](sol::this_environment Env, bool bEnable) -> bool
+			{
+				UWorld* World = WorldFromEnv(Env, "SetClickMoveEnabled");
+				if (auto* PC = Cast<ATopDownPlayerController>(World->GetPlayerController()))
+				{
+					PC->bClickMoveEnabled = bEnable;
+					return true;
+				}
+				return false;
+			});
+
+		// TopDownPlayerController의 마우스 시점 회전을 켜고 끈다. 다른 컨트롤러면 false (EVO-03: 대화 중 시점 고정)
+		Lua.set_function("SetCameraLookEnabled",
+			[](sol::this_environment Env, bool bEnable) -> bool
+			{
+				UWorld* World = WorldFromEnv(Env, "SetCameraLookEnabled");
+				if (auto* PC = Cast<ATopDownPlayerController>(World->GetPlayerController()))
+				{
+					PC->bCameraLookEnabled = bEnable;
+					return true;
+				}
+				return false;
+			});
+
+		// TopDownPlayerController의 마우스 시점 회전 배율 (1 = 기본, 0.1~3으로 자른다). 다른 컨트롤러면 false (UI-13 설정 메뉴)
+		Lua.set_function("SetCameraLookSensitivity",
+			[](sol::this_environment Env, float Scale) -> bool
+			{
+				UWorld* World = WorldFromEnv(Env, "SetCameraLookSensitivity");
+				if (auto* PC = Cast<ATopDownPlayerController>(World->GetPlayerController()))
+				{
+					PC->CameraLookSensitivity = std::isfinite(Scale) ? std::clamp(Scale, 0.1f, 3.0f) : 1.0f;
+					return true;
+				}
+				return false;
+			});
+
+		// 플레이어 컨트롤러의 시점 Yaw(도)를 정한다. 숄더뷰 스프링암(UseControlRot)이 이 방향으로 돈다 (EVO-03: 대화 NPC 바라보기)
+		Lua.set_function("SetControlYaw",
+			[](sol::this_environment Env, float Yaw) -> bool
+			{
+				UWorld* World = WorldFromEnv(Env, "SetControlYaw");
+				if (APlayerController* PC = World->GetPlayerController())
+				{
+					PC->ControlRotation.Yaw = Yaw;
+					return true;
+				}
+				return false;
 			});
 
 		Lua.set_function("GetPlayerPawn",

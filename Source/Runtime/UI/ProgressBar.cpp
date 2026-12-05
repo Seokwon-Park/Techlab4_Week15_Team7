@@ -11,6 +11,11 @@ void UProgressBar::SetPercent(float InPercent)
 	Percent = FMath::Clamp(InPercent, 0.0f, 1.0f);
 }
 
+void UProgressBar::SetTrailPercent(float InPercent)
+{
+	TrailPercent = FMath::Clamp(InPercent, 0.0f, 1.0f);
+}
+
 void UProgressBar::Paint(FUIDrawList& DrawList, float ParentOpacity) const
 {
 	if (!IsVisible()) return;
@@ -22,7 +27,8 @@ void UProgressBar::Paint(FUIDrawList& DrawList, float ParentOpacity) const
 	DrawList.AddRect(CachedRect, Background);
 
 	const float Ratio = FMath::Clamp(Percent, 0.0f, 1.0f);
-	if (Ratio <= 0.0f) return;
+	const float TrailRatio = FMath::Clamp(TrailPercent, 0.0f, 1.0f);
+	if (Ratio <= 0.0f && TrailRatio <= 0.0f) return;
 
 	// 여백만큼 안쪽으로 줄인 영역
 	const float PadX = FMath::Max(0.0f, BorderPadding.X * CachedScale);
@@ -33,42 +39,56 @@ void UProgressBar::Paint(FUIDrawList& DrawList, float ParentOpacity) const
 	Inner.W = FMath::Max(0.0f, Inner.W - PadX * 2.0f);
 	Inner.H = FMath::Max(0.0f, Inner.H - PadY * 2.0f);
 
-	// 채우는 방향에 따라 안쪽 영역에서 비율만큼 잘라 낸다.
-	FUIRect Fill = Inner;
-	switch (BarFillType)
+	auto MakeFillRect = [&](float R) -> FUIRect
 	{
-	case EProgressBarFillType::RightToLeft:
-		Fill.W = Inner.W * Ratio;
-		Fill.X = Inner.X + Inner.W - Fill.W;
-		break;
-	case EProgressBarFillType::FillFromCenter:
-		Fill.W = Inner.W * Ratio;
-		Fill.H = Inner.H * Ratio;
-		Fill.X = Inner.X + (Inner.W - Fill.W) * 0.5f;
-		Fill.Y = Inner.Y + (Inner.H - Fill.H) * 0.5f;
-		break;
-	case EProgressBarFillType::FillFromCenterHorizontal:
-		Fill.W = Inner.W * Ratio;
-		Fill.X = Inner.X + (Inner.W - Fill.W) * 0.5f;
-		break;
-	case EProgressBarFillType::FillFromCenterVertical:
-		Fill.H = Inner.H * Ratio;
-		Fill.Y = Inner.Y + (Inner.H - Fill.H) * 0.5f;
-		break;
-	case EProgressBarFillType::TopToBottom:
-		Fill.H = Inner.H * Ratio;
-		break;
-	case EProgressBarFillType::BottomToTop:
-		Fill.H = Inner.H * Ratio;
-		Fill.Y = Inner.Y + Inner.H - Fill.H;
-		break;
-	case EProgressBarFillType::LeftToRight:
-	default:
-		Fill.W = Inner.W * Ratio;
-		break;
+		FUIRect Fill = Inner;
+		switch (BarFillType)
+		{
+		case EProgressBarFillType::RightToLeft:
+			Fill.W = Inner.W * R;
+			Fill.X = Inner.X + Inner.W - Fill.W;
+			break;
+		case EProgressBarFillType::FillFromCenter:
+			Fill.W = Inner.W * R;
+			Fill.H = Inner.H * R;
+			Fill.X = Inner.X + (Inner.W - Fill.W) * 0.5f;
+			Fill.Y = Inner.Y + (Inner.H - Fill.H) * 0.5f;
+			break;
+		case EProgressBarFillType::FillFromCenterHorizontal:
+			Fill.W = Inner.W * R;
+			Fill.X = Inner.X + (Inner.W - Fill.W) * 0.5f;
+			break;
+		case EProgressBarFillType::FillFromCenterVertical:
+			Fill.H = Inner.H * R;
+			Fill.Y = Inner.Y + (Inner.H - Fill.H) * 0.5f;
+			break;
+		case EProgressBarFillType::TopToBottom:
+			Fill.H = Inner.H * R;
+			break;
+		case EProgressBarFillType::BottomToTop:
+			Fill.H = Inner.H * R;
+			Fill.Y = Inner.Y + Inner.H - Fill.H;
+			break;
+		case EProgressBarFillType::LeftToRight:
+		default:
+			Fill.W = Inner.W * R;
+			break;
+		}
+		return Fill;
+	};
+
+	// 칩 데미지 잔상 바 (Percent보다 클 때만 뒤쪽에 그린다)
+	if (TrailRatio > Ratio)
+	{
+		FLinearColor TColor = TrailColor;
+		TColor.A *= Opacity;
+		DrawList.AddRect(MakeFillRect(TrailRatio), TColor);
 	}
 
-	FLinearColor FillColor = FillColorAndOpacity;
-	FillColor.A *= Opacity;
-	DrawList.AddRect(Fill, FillColor);
+	if (Ratio > 0.0f)
+	{
+		FLinearColor FillColor = FillColorAndOpacity;
+		FillColor.A *= Opacity;
+		DrawList.AddRect(MakeFillRect(Ratio), FillColor);
+	}
 }

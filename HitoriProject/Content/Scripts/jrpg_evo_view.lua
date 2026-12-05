@@ -22,6 +22,49 @@ local View = {}
 
 View.TransitionTime = 2.0
 View.DefaultWidth = 16.0
+-- 3D 해금 이후 필드 숄더뷰 스프링암 설정 (마우스 좌우 회전 + WASD 카메라 방향 이동, 33원정대 스타일)
+View.ShoulderArm = {
+    Length        = 3.2,
+    SocketOffset  = FVector(0.0, 0.58, 0.22),
+    TargetOffset  = FVector(0.0, 0.0, 0.62),
+    Pitch         = 14.0,
+    UseControlRot = true,
+    InheritYaw    = true,
+    InheritPitch  = false,
+    CollisionTest = true,
+    Lag           = true,
+    LagSpeed      = 12.0,
+    RotLag        = true,
+    RotLagSpeed   = 14.0,
+}
+
+-- 3D 필드 숄더뷰를 대화 상대 쪽으로 돌린다 (플레이어 → actor 방향). 스프링암 회전 지연(RotLag)으로 부드럽게 돈다.
+-- 2D(탑뷰)이거나 바인딩이 없으면 아무것도 안 한다 (EVO-03)
+function View.FaceFieldCameraTo(actor)
+    if not Evo.Has("3D") or type(SetControlYaw) ~= "function" then return false end
+    local pawn = GetPlayerPawn()
+    if not (actor and actor:IsValid() and pawn and pawn:IsValid()) then return false end
+    local from, to = pawn.Location, actor.Location
+    local dx, dy = to.x - from.x, to.y - from.y
+    if dx * dx + dy * dy < 0.0001 then return false end
+    return SetControlYaw(math.deg(math.atan(dy, dx)))
+end
+
+local function ApplyFieldShoulderView()
+    local is3D = Evo.Has("3D")
+    -- 필드 탐험 중 3D 전환 시 마우스 커서를 숨겨 잠그고, 2D로 돌아가면 다시 보인다
+    local okS, Sess = pcall(require, "jrpg_session")
+    if okS and type(Sess) == "table" and Sess.State == "FIELD" and not Sess.HelpOpen then
+        if type(SetMouseCursorVisible) == "function" then
+            SetMouseCursorVisible(not is3D)
+        end
+    end
+    if not is3D then return end
+    local player = GetActorByName("Player")
+    if player and player:IsValid() and player.SetCameraArm then
+        pcall(player.SetCameraArm, player, View.ShoulderArm)
+    end
+end
 
 local Token = 0
 
@@ -78,12 +121,16 @@ local function ApplyFog()
 end
 
 function View.InitScene()
+    -- 진화 테스트 씬도 게임처럼: 우클릭 지점 이동 끔
+    if type(SetClickMoveEnabled) == "function" then pcall(SetClickMoveEnabled, false) end
     SetTopDownView({ Mix = View.TargetMix() })
     pcall(ApplyFog)
+    pcall(ApplyFieldShoulderView)
     Evo.AddApplier(function()
         local target = View.TargetMix()
         if GetTopDownMix() ~= target then View.BlendTo(target, View.TransitionTime) end
         pcall(ApplyFog)
+        pcall(ApplyFieldShoulderView)
     end)
 end
 

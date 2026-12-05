@@ -90,7 +90,7 @@ Hero.Weapons = {
           Mesh = "FBX/Weapon_TankSword/Weapon_TankSword_Static.fbx.bin",
           BaseTex = Tex .. "Weapon_TankSword/Textures/T_Weapon_TankSword_Base.jpg",
           NormTex = Tex .. "Weapon_TankSword/Textures/T_Weapon_TankSword_Normal.jpg",
-          Offset = { 0.0, 0.03, 0.02 }, Rot = { 0, 0, 90 }, Scale = 1.0 },
+          Offset = { 0.02, 0.10, 0.00 }, Rot = { 0, 0, 90 }, Scale = 1.0 },
         { Slot = "Off", Bone = "mixamorig:LeftHand",
           Mesh = "FBX/Weapon_TankShield/Weapon_TankShield_Static.fbx.bin",
           BaseTex = Tex .. "Weapon_TankShield/Textures/T_Weapon_TankShield_Base.jpg",

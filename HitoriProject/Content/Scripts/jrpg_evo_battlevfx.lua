@@ -28,6 +28,7 @@
 
 local VFX = require("jrpg_evo_vfx")
 local Evo = require("jrpg_evolution")
+local BattleCam = require("jrpg_battle_camera")
 
 local BattleVFX = {}
 
@@ -37,6 +38,12 @@ BattleVFX.PriestIds = { seunghyun = true } -- 성광탄
 BattleVFX.HeavyIds  = { junwon = true }    -- 강타 충격 먼지
 BattleVFX.CasterCooldown = 0.4             -- 한 번의 주문·광역 회복이 여러 번 이벤트를 내도 시전자 리본은 한 번만
 BattleVFX.ArrowHeight = 1.35
+BattleVFX.ArrowTravel = 0.24               -- 화살 궤적 비행 시간 (VFX.PlayArrowTrail 기본값과 같게)
+-- 히트스톱 담당: 판정(PERFECT·GOOD·쳐내기·회피)은 D의 jrpg_fx가 건다. 여기서는 D가 안 거는 두 경우만 건다.
+-- 엔진 히트스톱은 마지막 호출의 배율로 덮이므로, D의 히트스톱과 같은 순간에 부르지 않는다.
+BattleVFX.AllyHitSlowMo = { dur = 0.16, scale = 0.24 }   -- 적 공격의 마지막 타격이 아군에게 들어갈 때
+BattleVFX.KillSlowMo    = { dur = 0.32, scale = 0.14, delay = 0.14 }  -- 막타 처치 (delay: D의 판정 히트스톱이 끝난 뒤, 실시간)
+BattleVFX.ImpactCooldown = 0.15            -- 광역 다중 피격 시 중복 슬로모 방지
 
 local Session
 local function Sess()
@@ -118,7 +125,26 @@ Handlers["Battle.AttackJudge"] = function(p)
     end
     if BattleVFX.ArcherIds[heroId] then
         local dist = enemy and math.max(1.0, Dist2D(hero, enemy) - 0.6) or 6.5
-        VFX.PlayArrowTrail(hero, heroId, { distance = dist, height = BattleVFX.ArrowHeight })
+        -- 화살이 전투의 타격 시점(Battle.actionHitAt)에 꽂히도록, 전투 시계로 hitAt - 비행 시간에 쏜다
+        -- (전투 시계는 슬로모·히트스톱을 따르므로 실시간 대기로 맞추면 어긋난다)
+        StartCoroutine(function()
+            local waited = 0
+            while waited < 2.0 do
+                local B = State()
+                if not B or B.subState ~= "PLAYER_ACTION" then
+                    if waited > 0.3 then break end   -- 행동 단계로 안 넘어가면(빗나감 등) 곧바로 쏜다
+                else
+                    local hitAt = B.actionHitAt or 0.48
+                    local elapsed = (B.actionDur or 0.95) - (B.stateTimer or 0)
+                    if elapsed >= hitAt - BattleVFX.ArrowTravel then break end
+                end
+                waited = waited + GetDeltaTime()
+                wait_frame()
+            end
+            if hero and hero:IsValid() then
+                VFX.PlayArrowTrail(hero, heroId, { distance = dist, height = BattleVFX.ArrowHeight, duration = BattleVFX.ArrowTravel })
+            end
+        end)
         return
     end
     -- 근접 무기(바바리안·탱커·성기사)는 판정 직후 스윙 시작 시점부터 무기 끝 리본을 켠다
@@ -138,6 +164,29 @@ local function ResetCombo()
     for i = 1, 3 do SetComboHit(i, 0) end
 end
 
+local LastImpactAt = -1
+local function TriggerImpactSlowMo(cfg, force)
+    if not force and Clock - LastImpactAt < BattleVFX.ImpactCooldown then return end
+    LastImpactAt = Clock
+    if type(StartHitStop) ~= "function" then return end
+    if not cfg.delay or cfg.delay <= 0 then
+        pcall(StartHitStop, cfg.dur, cfg.scale)
+        return
+    end
+    StartCoroutine(function()
+        local t = 0
+        while t < cfg.delay do t = t + GetDeltaTime(); wait_frame() end
+        pcall(StartHitStop, cfg.dur, cfg.scale)
+    end)
+end
+
+-- 적 연속 공격의 몇 번째 타격인지 (DefenseJudge가 DamageApplied보다 먼저 온다)
+local LastDefenseHit = nil   -- { idx, total }
+local function IsLastEnemyHit()
+    local h = LastDefenseHit
+    return not h or not h.total or not h.idx or h.idx >= h.total
+end
+
 Handlers["Battle.DamageApplied"] = function(p)
     if p.side == "ENEMY" and not p.isCounter then
         local B = State()
@@ -149,19 +198,35 @@ Handlers["Battle.DamageApplied"] = function(p)
             if hero then VFX.PlayHeal(hero) end
             local B = State()
             PlayCaster(B and B.activeSlot)
+        elseif not p.isHeal and (p.amount or 0) > 0 then
+            -- 적 공격 적중: 연속 공격 중간 타격에는 카메라를 안 움직인다 (다음 타격 예고를 읽어야 하므로).
+            -- 마지막 타격에만 공격하는 적+피격 아군 동시 프레이밍 + 짧은 슬로 모션
+            if IsLastEnemyHit() then
+                local B = State()
+                local hero = HeroActor(p.slotIdx)
+                local enemy = EnemyActor(B and B.activeEnemyIdx or 1)
+                if hero and enemy then BattleCam.HitShot(hero, enemy) end   -- 맞는 아군 뒤에서 아군+적을 함께
+                TriggerImpactSlowMo(BattleVFX.AllyHitSlowMo)
+            end
         end
         return
     end
-    -- 적이 맞음
+    -- 적이 맞음: 캐릭터 확대에서 공격자+적이 함께 보이는 구도로 전환.
+    -- 일반 타격의 히트스톱은 D(jrpg_fx 판정 연출)와 전투(강타)가 이미 건다. 여기서는 막타 피니시만 더한다
+    local B = State()
+    local slot = B and B.activeSlot
+    local hero = HeroActor(slot)
     local enemy = EnemyActor(p.slotIdx)
+    if (p.amount or 0) > 0 and not p.isCounter then
+        if hero and enemy then BattleCam.ImpactShot(hero, enemy) end
+        if p.isDead then TriggerImpactSlowMo(BattleVFX.KillSlowMo, true) end
+    end
     if enemy and p.isDead then VFX.PlayEnemyDeath(enemy) end
     -- 쳐내기 반격: 파동은 DefenseJudge에서 이미 틀었고, 맞는 순간 임팩트만
     if p.isCounter then
         if enemy then VFX.PlayHitImpact(enemy) end
         return
     end
-    local B = State()
-    local slot = B and B.activeSlot
     local heroId = HeroId(slot)
     if not heroId then return end
     if BattleVFX.MageIds[heroId] then
@@ -186,26 +251,39 @@ Handlers["Battle.DamageApplied"] = function(p)
     end
     -- 궁수는 화살 궤적을 판정 때 이미 쐈다
     if BattleVFX.ArcherIds[heroId] then return end
-    local hero = HeroActor(slot)
     if hero then VFX.PlayWeaponSlash(hero, heroId) end
 end
 
 Handlers["Battle.DefenseJudge"] = function(p)
+    LastDefenseHit = { idx = p.hitIdx, total = p.hitTotal }
+    local didParry, didDodge = false, false
+    local firstHero = nil
     for _, slot in ipairs(p.targetSlots or {}) do
         local hero = HeroActor(slot)
         if hero then
+            if not firstHero then firstHero = hero end
             -- 속성 공격은 판정과 상관없이 공격 자체를 보여 준다 (전기 = 쳐내기만, 불 = 회피만 가능)
             if p.element == "electric" then VFX.PlayElectricMagic(hero)
             elseif p.element == "fire" then VFX.PlayFireMagic(hero) end
             if p.result == "PARRY" then
                 VFX.PlayParry(hero)
+                didParry = true
             elseif p.result == "DODGE" then
                 VFX.PlayDodge(hero)
                 VFX.PlayDustPuff(hero)
+                didDodge = true
             elseif (p.damage or 0) > 0 and (p.element == nil or p.element == "none") then
                 VFX.PlayHitImpact(hero)
             end
         end
+    end
+    -- 쳐내기·회피 성공 시 전용 카메라 리액션 (타임스톱은 D의 FX.OnDefenseJudge가 건다)
+    local B = State()
+    local enemy = EnemyActor(B and B.activeEnemyIdx or 1)
+    if didParry then
+        if firstHero then BattleCam.DefenseShot("PARRY", firstHero, enemy) end
+    elseif didDodge then
+        if firstHero then BattleCam.DefenseShot("DODGE", firstHero, enemy) end
     end
 end
 
@@ -234,7 +312,8 @@ Handlers["Battle.BuffChanged"] = function(p)
                 local hero = HeroActor(b.slotIdx)
                 if hero then VFX.PlayTaunt(hero, AliveEnemies()) end
                 if HeroId(b.slotIdx) == "seongmin" and type(PlaySound2D) == "function" then
-                    pcall(PlaySound2D, "Content/Sounds/SFX/SFX_TankerTaunt_TakeL.mp3", 0.90, 1.0)
+                    -- 원본(15.6s)의 1.5~3.0s 구간만 잘라 둔 파일 (끝 0.08s 페이드)
+                    pcall(PlaySound2D, "Content/Sounds/SFX/SFX_TankerTaunt_TakeL_Cut.wav", 0.90, 1.0)
                 end
             elseif b.id == "enemy_blind" then
                 for _, enemy in ipairs(AliveEnemies()) do VFX.PlayDazzleFlash(enemy) end
@@ -273,10 +352,10 @@ function BattleVFX.Tick(dt)
         Evo.OnChanged(OnEvoChanged)
     end
     if Subscribed then return end
-    local ok, B = pcall(require, "jrpg_battle")
-    if not ok or type(B) ~= "table" or type(B.Subscribe) ~= "function" then return end
-    BattleModule = B
-    B.Subscribe(OnEvent)
+    local ok, BM = pcall(require, "jrpg_battle")
+    if not ok or type(BM) ~= "table" or type(BM.Subscribe) ~= "function" then return end
+    BattleModule = BM
+    BM.Subscribe(OnEvent)
     Subscribed = true
 end
 

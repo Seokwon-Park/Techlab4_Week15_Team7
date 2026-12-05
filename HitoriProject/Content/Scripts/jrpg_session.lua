@@ -228,6 +228,11 @@ local function CheckHeroJoinsForStage(stage)
     end)
 end
 
+-- 진화 연출(EVO-03)이 SetEvoStage(stage, true)로 알림을 미뤘다가 연출이 끝난 뒤 부른다. 이미 알린 동료는 건너뛴다
+function M.NotifyHeroJoinsForStage(stage)
+    CheckHeroJoinsForStage(stage or M.GetEvoStage())
+end
+
 function M.JoinHero(heroId)
     M.ForEachAllHeroes(function(m)
         if m.id == heroId then

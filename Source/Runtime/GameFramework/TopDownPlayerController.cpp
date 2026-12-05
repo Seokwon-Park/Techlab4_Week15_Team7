@@ -45,8 +45,14 @@ void ATopDownPlayerController::SetupInputComponent()
 
 void ATopDownPlayerController::OnCameraRotate(const FInputActionValue& Value)
 {
-	if (IsKeyDown(static_cast<int32>(EKeyCode::MButton)))
-		AddYawInput(Value.Get<FVector2>().X);
+	// 기본: 휠클릭 드래그로만 돌린다.
+	// JRPG 3D 필드(우클릭 이동 끔 + 커서 숨김 = 숄더뷰)에서는 이 매핑이 마우스 축을 먼저 소비해 폰의 IA_Look이
+	// 받지 못하므로, 여기서 버튼 없이 마우스 좌우로 시점을 돌린다 (EVO-02 숄더뷰, EVO-03)
+	if (!bCameraLookEnabled)
+		return;
+	const bool bFreeLook = !bClickMoveEnabled && !bShowMouseCursor;
+	if (bFreeLook || IsKeyDown(static_cast<int32>(EKeyCode::MButton)))
+		AddYawInput(Value.Get<FVector2>().X * CameraLookSensitivity);
 }
 
 bool ATopDownPlayerController::GetHitResultUnderCursor(FHitResult& OutHit) const
@@ -73,6 +79,8 @@ bool ATopDownPlayerController::GetHitResultUnderCursor(FHitResult& OutHit) const
 
 void ATopDownPlayerController::OnSetDestination()
 {
+	if (!bClickMoveEnabled)
+		return;
 	FHitResult Hit;
 	if (ACharacter* Character = Cast<ACharacter>(GetPawn()); Character && GetHitResultUnderCursor(Hit))
 		Character->RequestMoveTo(Hit.ImpactPoint);
