@@ -1,9 +1,9 @@
 ---
 id: AUDIO-04
 title: Battle Sound Upgrade - Weapon Attacks, Bow Draw, Elemental Attacks
-status: Waiting
-assignee: Unassigned
-branch:
+status: In Progress
+assignee: 김종곤
+branch: feature/audio-04
 area: AUDIO
 depends_on: [AUDIO-03]
 created: 2026-12-06
