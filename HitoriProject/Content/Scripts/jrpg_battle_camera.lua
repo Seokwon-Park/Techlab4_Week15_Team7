@@ -23,6 +23,7 @@
 --   BattleCam.FocusOn(actor, attacker)             적 공격 중: 피격 아군 뒤 어깨 너머에서 아군+공격하는 적
 --   BattleCam.HitShot(defender, attacker, sec)     적 공격 적중: 같은 구도로 확대했다가 sec 뒤 직전 샷으로
 --   BattleCam.CloseUp(a, b, seconds)               판정 성공 확대 (ImpactShot 별칭/호환)
+--   BattleCam.VictoryShot(heroes)                  승리: 아군 앞에서 파티 전원을 정면으로 (3D) / 파티 쪽 확대 (2D)
 --   BattleCam.Exit()                               전투 종료 시 탑뷰 초점을 플레이어로 복귀
 -- ============================================================================
 
@@ -511,6 +512,44 @@ function BattleCam.Exit()
     Frame = nil
     ActiveActor = nil
     View.SetFocus(nil, nil, View.DefaultWidth)
+end
+
+-- 승리: 아군 앞(적 쪽)에서 돌아서 파티 전원이 한 화면에 들어오게 본다.
+-- 거리 = 파티 좌우 폭(+양쪽 Margin)이 가로 화각 HalfFovDeg 안에 들어오는 거리, [Dist, DistMax].
+-- 적보다 멀리 나가면(쓰러진 적 너머) 넘어간 만큼 OverEnemyLift 비율로 높여 내려다본다
+BattleCam.VictoryShotPose = {
+    Dist = 5.0, DistMax = 11.0, Margin = 1.4, HalfFovDeg = 26.0,
+    Up = 1.75, LookUp = 1.0, OverEnemyLift = 0.35,
+}
+BattleCam.VictoryBlendTime = 0.9
+
+function BattleCam.VictoryShot(heroes)
+    if not Frame then return end
+    local list = {}
+    for _, a in ipairs(heroes or Frame.Allies or {}) do
+        if a and a:IsValid() then table.insert(list, a) end
+    end
+    local c = Average(list) or Frame.Origin
+
+    local minR, maxR = 0, 0
+    local _, rc = ToFrame(c)
+    for _, a in ipairs(list) do
+        local _, r = ToFrame(a.Location)
+        minR, maxR = math.min(minR, r - rc), math.max(maxR, r - rc)
+    end
+    local width = maxR - minR
+
+    local p = BattleCam.VictoryShotPose
+    local fit = (width * 0.5 + p.Margin) / math.tan(math.rad(p.HalfFovDeg))
+    local dist = math.max(p.Dist, math.min(p.DistMax, fit))
+    local over = math.max(0, dist - Dist2D(c, Frame.Enemy) * 0.8)
+    local pos = ToWorld(c, dist, 0, p.Up + over * p.OverEnemyLift)
+    local look = V(c.x, c.y, c.z + p.LookUp)
+    MoveTo(pos, look, BattleCam.VictoryBlendTime)   -- 진행 중인 타격 컷·복귀도 이걸로 끊긴다
+
+    if not Evo.Has("3D") then                         -- 2D 탑뷰: 파티 쪽으로 확대
+        View.SetFocus(c, Frame.Yaw, math.max(7.0, width + 5.0))
+    end
 end
 
 function BattleCam.GetFrame() return Frame end

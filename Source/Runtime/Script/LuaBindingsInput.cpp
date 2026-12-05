@@ -270,6 +270,32 @@ namespace LuaBindingsDetail
 				return false;
 			});
 
+		// TopDownPlayerController의 마우스 시점 회전을 켜고 끈다. 다른 컨트롤러면 false (EVO-03: 대화 중 시점 고정)
+		Lua.set_function("SetCameraLookEnabled",
+			[](sol::this_environment Env, bool bEnable) -> bool
+			{
+				UWorld* World = WorldFromEnv(Env, "SetCameraLookEnabled");
+				if (auto* PC = Cast<ATopDownPlayerController>(World->GetPlayerController()))
+				{
+					PC->bCameraLookEnabled = bEnable;
+					return true;
+				}
+				return false;
+			});
+
+		// 플레이어 컨트롤러의 시점 Yaw(도)를 정한다. 숄더뷰 스프링암(UseControlRot)이 이 방향으로 돈다 (EVO-03: 대화 NPC 바라보기)
+		Lua.set_function("SetControlYaw",
+			[](sol::this_environment Env, float Yaw) -> bool
+			{
+				UWorld* World = WorldFromEnv(Env, "SetControlYaw");
+				if (APlayerController* PC = World->GetPlayerController())
+				{
+					PC->ControlRotation.Yaw = Yaw;
+					return true;
+				}
+				return false;
+			});
+
 		Lua.set_function("GetPlayerPawn",
 			[](sol::this_environment Env) -> sol::optional<FLuaActorRef>
 			{

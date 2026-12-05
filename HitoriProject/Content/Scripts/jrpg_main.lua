@@ -16,6 +16,7 @@ local Text   = require("jrpg_text")
 local Present = require("jrpg_present")
 local FX     = require("jrpg_fx")
 local Evo    = require("jrpg_evolution")
+local EvoCut = require("jrpg_evo_cutscene")
 
 local Actors, Run, W, SOUNDS = S.Actors, S.Run, UI.W, Util.SOUNDS
 local SafePlaySound = Util.SafePlaySound
@@ -62,6 +63,33 @@ local function UnlockEvo(key)
         end
     end
     print("[JRPG] 모르는 unlockFeature: " .. tostring(key))
+end
+
+-- 보스 격파 시 7단계 진화 연출(슬로모 → 정지 → 배너 → 기능 켜짐 → 결과 요약 → 필드 복귀 → 새 길 카메라)을 재생한다
+local function PlayBossEvolution(key, opts)
+    local featureId = EVO_FEATURE[key]
+    if not featureId then
+        print("[JRPG] 모르는 unlockFeature: " .. tostring(key))
+        return false
+    end
+    local targetStage = nil
+    for stage, feature in ipairs(Evo.Features) do
+        if feature.Id == featureId then targetStage = stage break end
+    end
+    if not targetStage or targetStage <= S.GetEvoStage() or EvoCut.IsPlaying() then
+        return false
+    end
+    opts = opts or {}
+    return EvoCut.Play({
+        Feature  = featureId,
+        BossName = opts.bossName,
+        Stats    = opts.stats,
+        OnField  = opts.onField,
+        ReturnTarget = opts.returnTarget,
+        -- Run.evoStage까지 맞추되, 동료 합류 배너는 진화 배너와 겹치지 않게 연출이 끝난 뒤 띄운다
+        ApplyStage = function(stage) S.SetEvoStage(stage, true) end,
+        OnDone     = function() S.NotifyHeroJoinsForStage(targetStage) end,
+    }) == true
 end
 
 -- 타이밍 바와 입력 잠금이 실제 시간으로 흐르므로 공격 슬로모를 켤 수 있다
@@ -139,6 +167,7 @@ EnterBootSplash = function()
 end
 
 local function EnterTitle()
+    EvoCut.StopEndingPanorama()
     S.State = "TITLE"
     S.InputLock = 0.25
     TitleCursor = 1
@@ -174,6 +203,7 @@ end
 local function EnterEndingCutscene()
     S.State = "ENDING_CUTSCENE"
     Present.OnEnding()
+    EvoCut.StartEndingPanorama()
     StartCameraFade(0.8, 0.0, 0.6, 1.0, 0.96, 0.85, false)
     UI.StartDialogue(Text.ENDING_DIALOGUE, true, function()
         EnterStaffRoll("RESULT_RANK")
@@ -218,7 +248,7 @@ EnterStaffRoll = function(returnState)
     S.InputLock = 0.25
     ShowOnlyScreen(W.Credits, 25)
     UI.RefreshCreditsPage(CreditsPageIndex, CreditsReturnState)
-    if Actors.TitleCamera then
+    if Actors.TitleCamera and not (EvoCut.Path and EvoCut.Path.IsEndingPanoramaActive()) then
         SetViewTargetWithBlend(Actors.TitleCamera, 0.8, "EaseInOut", 2.0)
     end
     StartCameraFade(0.7, 0.0, 0.5, 0.0, 0.0, 0.0, false)
@@ -241,6 +271,12 @@ local function AdvanceCredits(skipAll)
 end
 
 EnterResultScreen = function()
+    -- 파노라마가 다른 카메라(EvoEndingCam)를 쓰고 있었다면 멈춘 화면이 남지 않게 타이틀 오르빗 카메라로 넘긴다
+    local panorama = EvoCut.Path.IsEndingPanoramaActive()
+    EvoCut.StopEndingPanorama()
+    if panorama and Actors.TitleCamera and Actors.TitleCamera:IsValid() then
+        SetViewTargetWithBlend(Actors.TitleCamera, 0.8, "EaseInOut", 2.0)
+    end
     S.State = "RESULT_RANK"
     S.InputLock = 0.25
     ShowOnlyScreen(W.Result, 25)
@@ -284,6 +320,7 @@ Battle.Flow.EnterField = EnterField
 Battle.Flow.EnterEndingCutscene = EnterEndingCutscene
 Battle.Flow.EnterGameOver = EnterGameOver
 Battle.Flow.UnlockEvo = UnlockEvo
+Battle.Flow.PlayBossEvolution = PlayBossEvolution
 
 -- ============================================================================
 -- 버튼 연결
@@ -442,10 +479,13 @@ function Tick(dt)
         Actors.Player:StopPathFollowing()
         Actors.Player.Location = S.LockedPlayerPos
     end
-    -- 점프(Space)는 필드 이동 중에만. 대화·도움말·전투에서 Space가 캐릭터 점프로 새지 않게 (EVO-02)
+    -- 점프(Space)는 필드 이동 중에만. 대화·도움말·전투·진화 연출(결과 요약의 Space 확인)에서 캐릭터 점프로 새지 않게 (EVO-02/03)
+    local fieldControl = S.State == "FIELD" and not S.HelpOpen and not EvoCut.IsJumpBlocked()
     if Actors.Player and Actors.Player:IsValid() and Actors.Player.SetJumpEnabled then
-        Actors.Player:SetJumpEnabled(S.State == "FIELD" and not S.HelpOpen)
+        Actors.Player:SetJumpEnabled(fieldControl)
     end
+    -- 마우스 시점 회전도 같은 조건: NPC·진화 스토리 대화(NPC_DIALOGUE), 도움말, 진화 연출 중에는 시점을 고정한다 (EVO-03)
+    if type(SetCameraLookEnabled) == "function" then SetCameraLookEnabled(fieldControl) end
 
     if S.InputLock <= 0 and (pressed["F1"] or pressed["H"]) and S.State ~= "BOOT_SPLASH" then
         UI.ToggleHelp()
@@ -485,7 +525,8 @@ function Tick(dt)
     end
 
     if (S.State == "BOOT_SPLASH" or S.State == "TITLE" or S.State == "STAFF_ROLL" or S.State == "RESULT_RANK")
-       and Actors.TitleCamera and Actors.TitleCamera:IsValid() then
+       and Actors.TitleCamera and Actors.TitleCamera:IsValid()
+       and not (EvoCut.Path and EvoCut.Path.IsEndingPanoramaActive()) then
         TitleOrbitAngle = TitleOrbitAngle + safeDt * 0.14
         local cx = 2.0 + math.cos(TitleOrbitAngle) * 18.0
         local cy = -13.5 + math.sin(TitleOrbitAngle * 0.7) * 4.0
