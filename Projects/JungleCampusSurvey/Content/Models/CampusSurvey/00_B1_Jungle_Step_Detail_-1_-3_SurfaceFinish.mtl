@@ -1,0 +1,14 @@
+newmtl Paint_00_Wood
+Kd 0.6824 0.5333 0.3922
+d 1
+map_Kd Finishes/Wood.png
+
+newmtl Paint_01_Wood
+Kd 0.8196 0.7098 0.5647
+d 1
+map_Kd Finishes/Wood.png
+
+newmtl Paint_02_Wood
+Kd 0.7216 0.5961 0.451
+d 1
+map_Kd Finishes/Wood.png

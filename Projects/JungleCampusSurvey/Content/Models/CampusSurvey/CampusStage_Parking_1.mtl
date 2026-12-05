@@ -1,0 +1,4 @@
+newmtl Paint_00
+Kd 0.3255 0.4353 0.5725
+d 1.0
+map_Kd Finishes/Tile.png

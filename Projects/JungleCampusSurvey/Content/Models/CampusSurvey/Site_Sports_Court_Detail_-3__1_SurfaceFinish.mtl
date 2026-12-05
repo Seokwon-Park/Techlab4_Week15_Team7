@@ -1,0 +1,19 @@
+newmtl Paint_00_SportsCoating
+Kd 0.2824 0.3294 0.4353
+d 1
+map_Kd Finishes/SportsCoating.png
+
+newmtl Paint_01_SportsCoating
+Kd 0.5451 0.6235 0.7294
+d 1
+map_Kd Finishes/SportsCoating.png
+
+newmtl Paint_02_Paint
+Kd 0.3137 0.3412 0.3176
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_03_Paint
+Kd 0.3294 0.3608 0.3373
+d 1
+map_Kd Finishes/Paint.png

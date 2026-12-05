@@ -1,0 +1,36 @@
+{
+  "Properties": {
+    "bRenderBeforeDOF": false,
+    "bTwoSided": false
+  },
+  "MaterialDomain": "Surface",
+  "BlendMode": "Translucent",
+  "ShadingModel": "Unlit",
+  "BaseColor": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1,
+    "W": 1
+  },
+  "SpecularColor": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+  },
+  "Shininess": 32,
+  "UVScrollSpeed": {
+    "X": 0,
+    "Y": 0
+  },
+  "FlipNormalY": false,
+  "Metallic": 0,
+  "Roughness": 0.2,
+  "EmissiveIntensity": 0,
+  "SamplerState": "LinearClamp",
+  "BlendState": "AlphaBlend",
+  "PSOType": 1,
+  "Textures": [
+    "Content/Materials/Glazing/Glass_4F6065A6.png",
+    ""
+  ]
+}

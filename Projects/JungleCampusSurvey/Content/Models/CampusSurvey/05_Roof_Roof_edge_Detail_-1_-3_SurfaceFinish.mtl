@@ -1,0 +1,9 @@
+newmtl Paint_00_CoatedMetal
+Kd 0.349 0.3804 0.3804
+d 1
+map_Kd Finishes/CoatedMetal.png
+
+newmtl Paint_01_Metal
+Kd 0.2549 0.2941 0.3137
+d 1
+map_Kd Finishes/Metal.png

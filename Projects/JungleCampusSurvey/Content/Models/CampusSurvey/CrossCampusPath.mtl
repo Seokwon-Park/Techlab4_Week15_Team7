@@ -1,0 +1,4 @@
+newmtl Paint_00
+Kd 0.6353 0.6431 0.6392
+d 1.0
+map_Kd ../../Terrain/grey-concrete-blocks_1k_color.jpg

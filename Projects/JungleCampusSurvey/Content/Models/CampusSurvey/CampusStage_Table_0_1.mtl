@@ -1,0 +1,4 @@
+newmtl Paint_00
+Kd 0.6745 0.6275 0.5255
+d 1.0
+map_Kd Finishes/Concrete.png

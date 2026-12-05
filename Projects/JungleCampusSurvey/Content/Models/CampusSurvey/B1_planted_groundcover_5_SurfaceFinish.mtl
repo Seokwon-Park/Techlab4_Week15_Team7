@@ -1,0 +1,5 @@
+newmtl Paint_00_Groundcover
+Kd 0.9202 0.9153 0.8913
+d 1
+map_Kd ../../Materials/ivy-ground-cover_1k_color.jpg
+map_bump ../../Materials/ivy-ground-cover_1k_normaldx.jpg
