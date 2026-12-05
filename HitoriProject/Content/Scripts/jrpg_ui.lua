@@ -24,6 +24,7 @@ end
 local W, Actors, Run = M.W, S.Actors, S.Run
 local SOUNDS = Util.SOUNDS
 local TEX_DIR = "Content/UI/JRPG/Textures/"
+local DESIGN_W, DESIGN_H = 1920.0, 1080.0   -- 위젯 DesignSize (화면 비율 좌표 -> 디자인 픽셀)
 
 -- 마우스 판정 영역 (화면 비율). JRPG_Title.widget / JRPG_FieldHUD.widget 좌표와 동기화 유지.
 -- 기존 jrpg_main.lua의 idx 1~4(NewGame / Help / Credits / Quit) 매핑 호환 유지.
@@ -86,6 +87,8 @@ local TurnOrderExternal = false     -- true면 RefreshTurnOrder가 턴 순서 �
 local LastEnemies = nil             -- RefreshMultiEnemies 마지막 입력 (클릭 대상 생존 확인용)
 local JudgeTimer, JudgeDuration = 0.0, 0.0
 local DamageTimers = {}             -- 위젯 이름 -> { t, dur }
+local LastBattleRef = nil           -- RefreshBattle이 마지막으로 받은 전투 상태 (머리 위 HP 바·커맨드 위치용)
+local PlaceDamageNumber             -- 피해 숫자를 머리 위로 옮기는 함수 (UI-12, 아래에서 정의)
 local TutorialTimer = 0.0           -- 0 이하 = 수동으로 숨길 때까지 유지
 local NoticeTimer = 0.0
 local CurrentUITier = nil           -- 마지막으로 적용한 UI 진화 티어 (0/1/2)
@@ -946,6 +949,7 @@ end
 -- Battle: 전투 상태(읽기만 한다), active: 지금 행동할 직업, turnOrder: 속도순 슬롯 번호
 function M.RefreshBattle(Battle, active, turnOrder)
     AutoTick()
+    LastBattleRef = Battle
     local e = Battle.enemy
     if not e then return end
     local isIntro = (Battle.subState == "INTRO")
@@ -1528,6 +1532,7 @@ function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration)
     SetChildRenderScale(W.Battle, name, 1.28, 1.28)
     local dur = duration or 0.8
     DamageTimers[name] = { t = dur, dur = dur }
+    PlaceDamageNumber(name, DamageTimers[name])
 end
 
 -- 남은 시간의 마지막 35% 동안 페이드아웃 (매 프레임 호출)
@@ -1769,6 +1774,277 @@ end
 
 local TickMageQte     -- 아래 마법사 키캡 구역에서 채운다 (UI-14)
 local TickChargeRing  -- 아래 궁수 차징 링 구역에서 채운다 (UI-14)
+-- ---------------------------------------------------------------- 머리 위 HP 바 · 피해 숫자 · 캐릭터 옆 커맨드 (UI-12)
+-- 위치는 매 프레임 다시 잡는다. 3D는 액터 머리 위를 화면에 투영하고, 2D(3D 해금 전)는 사이드뷰 유닛 위젯 좌표를 읽는다.
+-- 빨강은 회피 격자 전용이라 남은 HP는 진영 색(아군 직업색, 적 중립 회보라)으로, 맞은 잔상은 밝은 금빛으로 그린다.
+M.OVERHEAD = {
+    headZAlly   = 2.2,    -- 3D: 발밑에서 바까지 높이 (m). 액터 Scale.z를 곱하고, 적 데이터에 overheadZ가 있으면 그 값을 쓴다
+    headZEnemy  = 2.4,
+    headZBoss   = 3.6,
+    lift2DAlly  = 100.0,  -- 2D: 유닛 중심에서 바 바닥까지 (px)
+    lift2DEnemy = 80.0,
+    lift2DBoss  = 104.0,
+    marginX     = 0.03,   -- 머리가 화면 좌우 끝에서 이만큼 안쪽에 없으면 숨긴다 (비율)
+    minY        = 0.15,   -- 바가 올라갈 수 있는 위 한계 (비율, 상단 적 HP 바·버프 줄 아래)
+    follow      = 20.0,   -- 위치 따라가기 속도 (클수록 바로 붙는다)
+    trailHold   = 0.28,   -- 맞은 뒤 잔상이 줄기 시작할 때까지 (초)
+    trailColor  = { 1.00, 0.93, 0.70, 0.95 },
+    dmgLift     = 26.0,   -- 피해 숫자를 바 위로 띄우는 거리 (px)
+}
+local OH_W, OH_H, OH_TEXT_RIGHT = 236.0, 30.0, 118.0   -- JRPG_Battle.widget Overhead_* 크기, 바 가운데에서 숫자 오른쪽 끝까지
+
+-- 하단 파티 HUD (PartyCardBg1~3, SharedApPanel): 이 열(x0 오른쪽)에서는 y0 아래로 내려오지 않는다
+M.HUD_SAFE = { x0 = 0.595, y0 = 0.735, bottom = 0.92 }
+
+M.COMMAND_FOLLOW = {
+    chestZ = 1.3,     -- 3D: 활성 영웅 가슴 높이 (m)
+    gap3D  = 170.0,   -- 가슴에서 패널 가장자리까지 (px)
+    gap2D  = 110.0,
+    dy     = -30.0,   -- 패널 세로 가운데를 가슴보다 이만큼 위로 (px)
+    minX   = 0.02, maxX = 0.98,
+    minY   = 0.15,
+    follow = 12.0,
+}
+
+local OH_KEYS = { "Ally1", "Ally2", "Ally3", "Enemy1", "Enemy2", "Enemy3" }
+local Overhead = {}     -- key -> { shown, x, y, headX, headY, unit, target, trail, hold }
+local DamageHome = {}   -- 피해 숫자 위젯 이름 -> 원래 Anchors/Offsets (따라갈 머리가 없을 때 되돌린다)
+local CmdHome = nil     -- CommandPanel 원래 Anchors
+local CmdPos = nil      -- 지금 커맨드 패널 왼쪽 위 (px). 패널이 다시 나타나면 nil로 두고 바로 붙인다
+
+local function Is3DBattle()
+    return S.HasEvoFeature ~= nil and S.HasEvoFeature("3d") == true
+end
+
+local function OverheadUnit(side, idx, Battle)
+    if side == "Ally" then return Run.party[idx] end
+    local list = Battle.enemies
+    if list then return list[idx] end
+    return (idx == 1) and Battle.enemy or nil
+end
+
+-- 3D 액터 한 점을 디자인 픽셀로. 화면 뒤면 nil
+local function ProjectActor(a, z)
+    if not (ProjectWorldToScreen and a and a:IsValid()) then return nil end
+    local sc = a.Scale
+    if sc and sc.z and sc.z > 0 then z = z * sc.z end
+    local p = a.Location
+    local x, y, ok = ProjectWorldToScreen(FVector(p.x, p.y, p.z + z))
+    if not ok then return nil end
+    return x * DESIGN_W, y * DESIGN_H
+end
+
+-- 2D 사이드뷰 유닛 가운데 (JRPG_Battle2DStage.widget Hero2D_* / Enemy2D_*의 Offsets = 가운데 좌표)
+local function Stage2DUnitPos(side, idx)
+    local stage = W.Battle2DStage
+    if not (stage and stage:IsValid() and stage.Visible) then return nil end
+    local w = stage:Find(((side == "Ally") and "Hero2D_" or "Enemy2D_") .. idx)
+    if not (w and w.Visible) then return nil end
+    local x, y = w:GetOffsets()
+    return x, y
+end
+
+local function HeadScreenPos(side, idx, unit)
+    local cfg = M.OVERHEAD
+    local isBoss = unit and unit.isBoss == true
+    if Is3DBattle() then
+        local a
+        if side == "Ally" then
+            a = Actors["BattleHero_" .. idx]
+        else
+            a = (unit and unit.actor) or ((idx == 1) and Actors.BattleEnemy or nil)
+        end
+        local z = (side == "Ally") and cfg.headZAlly or (isBoss and cfg.headZBoss or cfg.headZEnemy)
+        if side ~= "Ally" and unit and unit.overheadZ then z = unit.overheadZ end
+        return ProjectActor(a, z)
+    end
+    local x, y = Stage2DUnitPos(side, idx)
+    if not x then return nil end
+    local lift = (side == "Ally") and cfg.lift2DAlly or (isBoss and cfg.lift2DBoss or cfg.lift2DEnemy)
+    return x, y - lift
+end
+
+-- rightX (px)가 파티 HUD 열에 걸치면 HUD 위까지, 아니면 화면 아래 한계까지
+local function HudBottomLimit(rightX)
+    local hs = M.HUD_SAFE
+    if rightX >= hs.x0 * DESIGN_W then return hs.y0 * DESIGN_H end
+    return hs.bottom * DESIGN_H
+end
+
+local function OverheadAllowed(Battle)
+    if not Battle or S.State ~= "BATTLE" then return false end
+    if Battle.subState == "INTRO" or HudHidden then return false end
+    local P = Present()
+    if P and P.IsEvolutionRevealActive and P.IsEvolutionRevealActive() then return false end
+    return true
+end
+
+-- 매 프레임 표시 상태를 다시 쓴다 (위젯을 새로 만들어도 어긋나지 않게).
+-- Overhead_*는 Visibility 3(클릭 통과) 표시 전용이라 Visible 대신 Opacity로 켜고 끈다 (Visible = true는 클릭을 막는다)
+local function SetOverheadShown(key, st, shown)
+    st.shown = shown
+    SetChildShown(W.Battle, "Overhead_" .. key, shown)
+    if not shown then
+        st.x, st.y, st.headX, st.headY, st.unit = nil, nil, nil, nil, nil
+    end
+end
+
+local function TickOverheads(dt)
+    local cfg = M.OVERHEAD
+    local Battle = LastBattleRef
+    local allowed = OverheadAllowed(Battle)
+    for _, key in ipairs(OH_KEYS) do
+        local st = Overhead[key]
+        if not st then
+            st = {}
+            Overhead[key] = st
+        end
+        local side, idxStr = string.match(key, "^(%a+)(%d)$")
+        local idx = tonumber(idxStr)
+        local unit = allowed and OverheadUnit(side, idx, Battle) or nil
+        local hp = unit and math.max(0, unit.hp or 0) or 0
+        local maxHp = unit and math.max(1, unit.maxHp or hp) or 1
+        local ratio = math.max(0.0, math.min(1.0, hp / maxHp))
+
+        -- 같은 유닛이 막 쓰러졌으면 잔상이 다 줄 때까지 보여 준다
+        local alive = hp > 0 or (st.unit == unit and st.trail ~= nil and st.trail > ratio + 0.002)
+        local hx, hy
+        if unit and alive then hx, hy = HeadScreenPos(side, idx, unit) end
+        if hx and (hx < cfg.marginX * DESIGN_W or hx > (1.0 - cfg.marginX) * DESIGN_W) then hx = nil end
+
+        if not hx then
+            SetOverheadShown(key, st, false)
+        else
+            hy = math.min(hy, HudBottomLimit(hx + OH_TEXT_RIGHT))
+            hy = math.max(hy, cfg.minY * DESIGN_H + OH_H)
+            local fresh = (st.unit ~= unit) or (not st.x)
+            if fresh then
+                st.x, st.y = hx, hy
+                st.unit, st.target, st.trail, st.hold = unit, ratio, ratio, 0.0
+                local c = (side == "Ally") and M.GetHeroColor(unit.id) or M.ENEMY_COLOR
+                local barName = "OverheadHpBar_" .. key
+                SetChildColor(W.Battle, barName, c[1], c[2], c[3], 1.0)
+                local tc = cfg.trailColor
+                SetChildTrailColor(W.Battle, barName, tc[1], tc[2], tc[3], tc[4])
+            else
+                local k = 1.0 - math.exp(-cfg.follow * dt)
+                st.x = st.x + (hx - st.x) * k
+                st.y = st.y + (hy - st.y) * k
+                if ratio < st.target - 0.001 then
+                    st.hold = cfg.trailHold
+                elseif ratio > st.target + 0.001 then
+                    st.trail, st.hold = ratio, 0.0   -- 회복은 잔상 없이 바로
+                end
+                st.target = ratio
+            end
+            if st.hold > 0.0 then
+                st.hold = math.max(0.0, st.hold - dt)
+            elseif st.trail > st.target then
+                local speed = math.max(0.18, (st.trail - st.target) * 3.5)
+                st.trail = math.max(st.target, st.trail - speed * dt)
+            else
+                st.trail = st.target
+            end
+
+            local panel = W.Battle:Find("Overhead_" .. key)
+            if panel then panel:SetOffsets(st.x, st.y, OH_W, OH_H) end
+            st.headX, st.headY = st.x, st.y - OH_H
+            SetChildPercent(W.Battle, "OverheadHpBar_" .. key, ratio)
+            SetChildTrailPercent(W.Battle, "OverheadHpBar_" .. key, (st.trail > ratio + 0.002) and st.trail or 0.0)
+            SetChildText(W.Battle, "OverheadHpText_" .. key, tostring(math.floor(hp)))
+            SetOverheadShown(key, st, true)
+        end
+    end
+end
+
+-- 피해 숫자를 맞은 유닛의 머리 위 바 위에 붙인다. 머리를 잃으면 마지막 자리에 남고, 한 번도 못 찾았으면 위젯 원래 자리
+PlaceDamageNumber = function(name, tm)
+    local w = W.Battle and W.Battle:IsValid() and W.Battle:Find(name)
+    if not w then return end
+    local st = Overhead[string.sub(name, #"DamageNum_" + 1)]
+    if st and st.headX then tm.x, tm.y = st.headX, st.headY end
+    if not DamageHome[name] then
+        local a1, a2, a3, a4 = w:GetAnchors()
+        local o1, o2, o3, o4 = w:GetOffsets()
+        DamageHome[name] = { a = { a1, a2, a3, a4 }, o = { o1, o2, o3, o4 }, moved = false }
+    end
+    local home = DamageHome[name]
+    if tm.x then
+        w:SetAnchors(0.0, 0.0, 0.0, 0.0)
+        w:SetOffsets(tm.x - 100.0, tm.y - M.OVERHEAD.dmgLift - 52.0, 200.0, 52.0)
+        home.moved = true
+    elseif home.moved then
+        w:SetAnchors(home.a[1], home.a[2], home.a[3], home.a[4])
+        w:SetOffsets(home.o[1], home.o[2], home.o[3], home.o[4])
+        home.moved = false
+    end
+end
+
+-- 커맨드 메뉴를 행동 중인 영웅 옆 (기본 오른쪽, 자리가 없으면 왼쪽)으로 옮긴다
+local function TickCommandFollow(dt)
+    local panel = W.Battle:Find("CommandPanel")
+    if not panel then return end
+    if not CmdHome then
+        local a1, a2, a3, a4 = panel:GetAnchors()
+        CmdHome = { a1, a2, a3, a4 }
+    end
+    local Battle = LastBattleRef
+    if not (panel.Visible and Battle and S.State == "BATTLE") then
+        CmdPos = nil
+        return
+    end
+    local cfg = M.COMMAND_FOLLOW
+    local slot = Battle.activeSlot or 1
+    local hx, hy, gap
+    if Is3DBattle() then
+        hx, hy = ProjectActor(Actors["BattleHero_" .. slot], cfg.chestZ)
+        gap = cfg.gap3D
+    else
+        hx, hy = Stage2DUnitPos("Ally", slot)
+        gap = cfg.gap2D
+    end
+    if not hx then return end   -- 영웅을 못 찾으면 지금 자리에 둔다
+
+    local pw = (CmdHome[3] - CmdHome[1]) * DESIGN_W
+    local ph = (CmdHome[4] - CmdHome[2]) * DESIGN_H
+    local minX, maxX = cfg.minX * DESIGN_W, cfg.maxX * DESIGN_W
+    local left = hx + gap
+    if left + pw > maxX then left = hx - gap - pw end
+    left = math.max(minX, math.min(maxX - pw, left))
+    local top = hy + cfg.dy - ph * 0.5
+    top = math.max(cfg.minY * DESIGN_H, math.min(HudBottomLimit(left + pw) - ph, top))
+
+    if not CmdPos then
+        CmdPos = { left, top }
+    else
+        local k = 1.0 - math.exp(-cfg.follow * dt)
+        CmdPos[1] = CmdPos[1] + (left - CmdPos[1]) * k
+        CmdPos[2] = CmdPos[2] + (top - CmdPos[2]) * k
+    end
+    panel:SetAnchors(CmdPos[1] / DESIGN_W, CmdPos[2] / DESIGN_H,
+        (CmdPos[1] + pw) / DESIGN_W, (CmdPos[2] + ph) / DESIGN_H)
+end
+
+local function ResetOverheads()
+    for _, key in ipairs(OH_KEYS) do
+        local st = Overhead[key] or {}
+        Overhead[key] = st
+        SetOverheadShown(key, st, false)
+    end
+    for name, home in pairs(DamageHome) do
+        local w = home.moved and W.Battle and W.Battle:IsValid() and W.Battle:Find(name)
+        if w then
+            w:SetAnchors(home.a[1], home.a[2], home.a[3], home.a[4])
+            w:SetOffsets(home.o[1], home.o[2], home.o[3], home.o[4])
+        end
+        home.moved = false
+    end
+    local panel = CmdHome and W.Battle and W.Battle:IsValid() and W.Battle:Find("CommandPanel")
+    if panel then panel:SetAnchors(CmdHome[1], CmdHome[2], CmdHome[3], CmdHome[4]) end
+    CmdPos = nil
+    LastBattleRef = nil
+end
+
 function M.TickBattleOverlays(dt)
     if TickMageQte then TickMageQte(dt) end
     if TickChargeRing then TickChargeRing(dt) end
@@ -1787,7 +2063,12 @@ function M.TickBattleOverlays(dt)
             SetChildOpacity(W.Battle, "JudgePopupText", FadeAlpha(JudgeTimer, JudgeDuration))
         end
     end
+    if W.Battle and W.Battle:IsValid() then
+        TickOverheads(dt)
+        TickCommandFollow(dt)
+    end
     for name, tm in pairs(DamageTimers) do
+        PlaceDamageNumber(name, tm)
         tm.t = tm.t - dt
         if tm.t <= 0 then
             SetChildShown(W.Battle, name, false)
@@ -1824,7 +2105,6 @@ end
 -- ---------------------------------------------------------------- 궁수 정밀사격 차징 링 (UI-14)
 -- 궁수 오른쪽에 도넛 링(ChargeRingPanel)을 띄운다. 12시부터 시계방향으로 차고, 다 차면 최대 차징.
 -- 눈금 3개(4시·8시·12시)가 1·2·최대 단계 문턱이다 (차징 1.2초 기준 1/3, 2/3, 끝).
-local DESIGN_W, DESIGN_H = 1920.0, 1080.0   -- 위젯 기준 해상도 (링 위치 px 계산용)
 M.ARCHER_RING = {
     chestZ = 1.2,                       -- 궁수 발밑에서 링 높이를 잴 기준 (m)
     offsetX = 160.0, offsetY = -20.0,   -- 그 화면 위치에서 오른쪽으로 (1920x1080 기준 px)
@@ -2128,6 +2408,7 @@ function M.ResetBattleOverlays()
         end
     end
     DamageTimers = {}
+    ResetOverheads()
     ResetBattleMotion()
     M.RefreshBarbarianRhythm(false)
     M.RefreshArcherCharge(false)
@@ -2233,10 +2514,12 @@ end
         AddSkin("EnemySlot" .. i,      "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.92 }, { 0.08, 0.09, 0.12, 0.92 })
         AddSkin("EnemySelected" .. i,  "T_UI_PartyCardActive.png", { 0.95, 0.87, 0.69, 1.00 }, { 0.94, 0.78, 0.34, 0.25 })
     end
-    AddSkin("RibbonBg_Attack", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
-    AddSkin("RibbonBg_Skill",  "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
-    AddSkin("RibbonBg_Skill2", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
-    AddSkin("RibbonBg_Switch", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Attack", "T_UI_CmdBrushPlate.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Skill",  "T_UI_CmdBrushPlate.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Skill2", "T_UI_CmdBrushPlate.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Switch", "T_UI_CmdBrushPlate.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    -- UI-12 초록·검정 브러시 커맨드: Tier 0은 스워시를 숨긴다 (단색 상자 판만 남긴다)
+    AddSkin("CmdBrushSwash",   "T_UI_CmdBrushSwash.png", { 1, 1, 1, 0.92 }, { 0, 0, 0, 0 })
     AddSkin("QteKeyBg",        "T_UI_KeycapFrame.png",   { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
     for _, cap in ipairs({ "Parry1", "DodgeLR1", "DodgeLR2", "DodgeUD1", "DodgeUD2" }) do
         AddSkin("KeyGuideCap_" .. cap, "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.86 })

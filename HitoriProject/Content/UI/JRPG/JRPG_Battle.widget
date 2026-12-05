@@ -3555,6 +3555,37 @@
                                       "Class":  "UBorder",
                                       "Children":  [
                                                        {
+                                                           "Class":  "UImage",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  1,
+                                                                                              "W":  1
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  "-70",
+                                                                                              "Y":  "-30",
+                                                                                              "Z":  "-10",
+                                                                                              "W":  "-40"
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "CmdBrushSwash",
+                                                                              "ZOrder":  0,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  1,
+                                                                                                      "G":  1,
+                                                                                                      "B":  1,
+                                                                                                      "A":  0.92
+                                                                                                  },
+                                                                              "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CmdBrushSwash.png"
+                                                                          }
+                                                       },
+                                                       {
                                                            "Class":  "UTextBlock",
                                                            "Properties":  {
                                                                               "AlignmentX":  0.0,
@@ -3619,7 +3650,7 @@
                                                                                                                            "B":  1,
                                                                                                                            "A":  0.96
                                                                                                                        },
-                                                                                                   "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CommandRibbon.png"
+                                                                                                   "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CmdBrushPlate.png"
                                                                                                }
                                                                             },
                                                                             {
@@ -3684,16 +3715,16 @@
                                                                                                   "A":  0
                                                                                               },
                                                                               "HoveredColor":  {
-                                                                                                   "R":  0.88,
-                                                                                                   "G":  0.72,
-                                                                                                   "B":  0.38,
-                                                                                                   "A":  0.1
+                                                                                                   "R":  0.36,
+                                                                                                   "G":  0.92,
+                                                                                                   "B":  0.52,
+                                                                                                   "A":  0.12
                                                                                                },
                                                                               "PressedColor":  {
-                                                                                                   "R":  0.95,
-                                                                                                   "G":  0.82,
-                                                                                                   "B":  0.5,
-                                                                                                   "A":  0.2
+                                                                                                   "R":  0.36,
+                                                                                                   "G":  0.92,
+                                                                                                   "B":  0.52,
+                                                                                                   "A":  0.22
                                                                                                }
                                                                           }
                                                        },
@@ -3728,7 +3759,7 @@
                                                                                                                            "B":  1,
                                                                                                                            "A":  0.96
                                                                                                                        },
-                                                                                                   "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CommandRibbon.png"
+                                                                                                   "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CmdBrushPlate.png"
                                                                                                }
                                                                             },
                                                                             {
@@ -3793,16 +3824,16 @@
                                                                                                   "A":  0
                                                                                               },
                                                                               "HoveredColor":  {
-                                                                                                   "R":  0.88,
-                                                                                                   "G":  0.72,
-                                                                                                   "B":  0.38,
-                                                                                                   "A":  0.1
+                                                                                                   "R":  0.36,
+                                                                                                   "G":  0.92,
+                                                                                                   "B":  0.52,
+                                                                                                   "A":  0.12
                                                                                                },
                                                                               "PressedColor":  {
-                                                                                                   "R":  0.95,
-                                                                                                   "G":  0.82,
-                                                                                                   "B":  0.5,
-                                                                                                   "A":  0.2
+                                                                                                   "R":  0.36,
+                                                                                                   "G":  0.92,
+                                                                                                   "B":  0.52,
+                                                                                                   "A":  0.22
                                                                                                }
                                                                           }
                                                        },
@@ -3837,7 +3868,7 @@
                                                                                                                            "B":  1,
                                                                                                                            "A":  0.96
                                                                                                                        },
-                                                                                                   "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CommandRibbon.png"
+                                                                                                   "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CmdBrushPlate.png"
                                                                                                }
                                                                             },
                                                                             {
@@ -3902,16 +3933,16 @@
                                                                                                   "A":  0
                                                                                               },
                                                                               "HoveredColor":  {
-                                                                                                   "R":  0.88,
-                                                                                                   "G":  0.72,
-                                                                                                   "B":  0.38,
-                                                                                                   "A":  0.1
+                                                                                                   "R":  0.36,
+                                                                                                   "G":  0.92,
+                                                                                                   "B":  0.52,
+                                                                                                   "A":  0.12
                                                                                                },
                                                                               "PressedColor":  {
-                                                                                                   "R":  0.95,
-                                                                                                   "G":  0.82,
-                                                                                                   "B":  0.5,
-                                                                                                   "A":  0.2
+                                                                                                   "R":  0.36,
+                                                                                                   "G":  0.92,
+                                                                                                   "B":  0.52,
+                                                                                                   "A":  0.22
                                                                                                }
                                                                           }
                                                        },
@@ -3946,7 +3977,7 @@
                                                                                                                            "B":  1,
                                                                                                                            "A":  0.96
                                                                                                                        },
-                                                                                                   "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CommandRibbon.png"
+                                                                                                   "TexturePath":  "Content/UI/JRPG/Textures/T_UI_CmdBrushPlate.png"
                                                                                                }
                                                                             },
                                                                             {
@@ -4011,16 +4042,16 @@
                                                                                                   "A":  0
                                                                                               },
                                                                               "HoveredColor":  {
-                                                                                                   "R":  0.88,
-                                                                                                   "G":  0.72,
-                                                                                                   "B":  0.38,
-                                                                                                   "A":  0.1
+                                                                                                   "R":  0.36,
+                                                                                                   "G":  0.92,
+                                                                                                   "B":  0.52,
+                                                                                                   "A":  0.12
                                                                                                },
                                                                               "PressedColor":  {
-                                                                                                   "R":  0.95,
-                                                                                                   "G":  0.82,
-                                                                                                   "B":  0.5,
-                                                                                                   "A":  0.2
+                                                                                                   "R":  0.36,
+                                                                                                   "G":  0.92,
+                                                                                                   "B":  0.52,
+                                                                                                   "A":  0.22
                                                                                                }
                                                                           }
                                                        }
@@ -8756,6 +8787,804 @@
                                                          "ZOrder":  8,
                                                          "bAutoSize":  false
                                                      }
+                                  },
+                                  {
+                                      "Class":  "UCanvasPanel",
+                                      "Properties":  {
+                                                         "AlignmentX":  0.5,
+                                                         "AlignmentY":  1,
+                                                         "Anchors":  {
+                                                                         "X":  0,
+                                                                         "Y":  0,
+                                                                         "Z":  0,
+                                                                         "W":  0
+                                                                     },
+                                                         "Offsets":  {
+                                                                         "X":  960,
+                                                                         "Y":  540,
+                                                                         "Z":  236,
+                                                                         "W":  30
+                                                                     },
+                                                         "RenderOpacity":  0,
+                                                         "Visibility":  3,
+                                                         "WidgetName":  "Overhead_Ally1",
+                                                         "ZOrder":  3,
+                                                         "bAutoSize":  false
+                                                     },
+                                      "Children":  [
+                                                       {
+                                                           "Class":  "UImage",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  52,
+                                                                                              "Y":  7,
+                                                                                              "Z":  184,
+                                                                                              "W":  20
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadBg_Ally1",
+                                                                              "ZOrder":  0,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.02,
+                                                                                                      "G":  0.04,
+                                                                                                      "B":  0.03,
+                                                                                                      "A":  0.72
+                                                                                                  },
+                                                                              "TexturePath":  ""
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UProgressBar",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  56,
+                                                                                              "Y":  11,
+                                                                                              "Z":  122,
+                                                                                              "W":  12
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpBar_Ally1",
+                                                                              "ZOrder":  1,
+                                                                              "bAutoSize":  false,
+                                                                              "Percent":  1,
+                                                                              "BarFillType":  "LeftToRight",
+                                                                              "FillColorAndOpacity":  {
+                                                                                                          "R":  0.8,
+                                                                                                          "G":  0.78,
+                                                                                                          "B":  0.86,
+                                                                                                          "A":  1
+                                                                                                      },
+                                                                              "BackgroundColor":  {
+                                                                                                      "R":  0.05,
+                                                                                                      "G":  0.06,
+                                                                                                      "B":  0.06,
+                                                                                                      "A":  0.92
+                                                                                                  },
+                                                                              "BorderPadding":  {
+                                                                                                    "X":  1.5,
+                                                                                                    "Y":  1.5
+                                                                                                }
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UTextBlock",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  182,
+                                                                                              "Y":  5,
+                                                                                              "Z":  54,
+                                                                                              "W":  24
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpText_Ally1",
+                                                                              "ZOrder":  2,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.94,
+                                                                                                      "G":  0.98,
+                                                                                                      "B":  0.94,
+                                                                                                      "A":  1
+                                                                                                  },
+                                                                              "FontPath":  "Content/Fonts/Galmuri11.json",
+                                                                              "FontSize":  16,
+                                                                              "Justification":  0,
+                                                                              "Text":  "100"
+                                                                          }
+                                                       }
+                                                   ]
+                                  },
+                                  {
+                                      "Class":  "UCanvasPanel",
+                                      "Properties":  {
+                                                         "AlignmentX":  0.5,
+                                                         "AlignmentY":  1,
+                                                         "Anchors":  {
+                                                                         "X":  0,
+                                                                         "Y":  0,
+                                                                         "Z":  0,
+                                                                         "W":  0
+                                                                     },
+                                                         "Offsets":  {
+                                                                         "X":  960,
+                                                                         "Y":  540,
+                                                                         "Z":  236,
+                                                                         "W":  30
+                                                                     },
+                                                         "RenderOpacity":  0,
+                                                         "Visibility":  3,
+                                                         "WidgetName":  "Overhead_Ally2",
+                                                         "ZOrder":  3,
+                                                         "bAutoSize":  false
+                                                     },
+                                      "Children":  [
+                                                       {
+                                                           "Class":  "UImage",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  52,
+                                                                                              "Y":  7,
+                                                                                              "Z":  184,
+                                                                                              "W":  20
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadBg_Ally2",
+                                                                              "ZOrder":  0,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.02,
+                                                                                                      "G":  0.04,
+                                                                                                      "B":  0.03,
+                                                                                                      "A":  0.72
+                                                                                                  },
+                                                                              "TexturePath":  ""
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UProgressBar",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  56,
+                                                                                              "Y":  11,
+                                                                                              "Z":  122,
+                                                                                              "W":  12
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpBar_Ally2",
+                                                                              "ZOrder":  1,
+                                                                              "bAutoSize":  false,
+                                                                              "Percent":  1,
+                                                                              "BarFillType":  "LeftToRight",
+                                                                              "FillColorAndOpacity":  {
+                                                                                                          "R":  0.8,
+                                                                                                          "G":  0.78,
+                                                                                                          "B":  0.86,
+                                                                                                          "A":  1
+                                                                                                      },
+                                                                              "BackgroundColor":  {
+                                                                                                      "R":  0.05,
+                                                                                                      "G":  0.06,
+                                                                                                      "B":  0.06,
+                                                                                                      "A":  0.92
+                                                                                                  },
+                                                                              "BorderPadding":  {
+                                                                                                    "X":  1.5,
+                                                                                                    "Y":  1.5
+                                                                                                }
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UTextBlock",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  182,
+                                                                                              "Y":  5,
+                                                                                              "Z":  54,
+                                                                                              "W":  24
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpText_Ally2",
+                                                                              "ZOrder":  2,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.94,
+                                                                                                      "G":  0.98,
+                                                                                                      "B":  0.94,
+                                                                                                      "A":  1
+                                                                                                  },
+                                                                              "FontPath":  "Content/Fonts/Galmuri11.json",
+                                                                              "FontSize":  16,
+                                                                              "Justification":  0,
+                                                                              "Text":  "100"
+                                                                          }
+                                                       }
+                                                   ]
+                                  },
+                                  {
+                                      "Class":  "UCanvasPanel",
+                                      "Properties":  {
+                                                         "AlignmentX":  0.5,
+                                                         "AlignmentY":  1,
+                                                         "Anchors":  {
+                                                                         "X":  0,
+                                                                         "Y":  0,
+                                                                         "Z":  0,
+                                                                         "W":  0
+                                                                     },
+                                                         "Offsets":  {
+                                                                         "X":  960,
+                                                                         "Y":  540,
+                                                                         "Z":  236,
+                                                                         "W":  30
+                                                                     },
+                                                         "RenderOpacity":  0,
+                                                         "Visibility":  3,
+                                                         "WidgetName":  "Overhead_Ally3",
+                                                         "ZOrder":  3,
+                                                         "bAutoSize":  false
+                                                     },
+                                      "Children":  [
+                                                       {
+                                                           "Class":  "UImage",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  52,
+                                                                                              "Y":  7,
+                                                                                              "Z":  184,
+                                                                                              "W":  20
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadBg_Ally3",
+                                                                              "ZOrder":  0,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.02,
+                                                                                                      "G":  0.04,
+                                                                                                      "B":  0.03,
+                                                                                                      "A":  0.72
+                                                                                                  },
+                                                                              "TexturePath":  ""
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UProgressBar",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  56,
+                                                                                              "Y":  11,
+                                                                                              "Z":  122,
+                                                                                              "W":  12
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpBar_Ally3",
+                                                                              "ZOrder":  1,
+                                                                              "bAutoSize":  false,
+                                                                              "Percent":  1,
+                                                                              "BarFillType":  "LeftToRight",
+                                                                              "FillColorAndOpacity":  {
+                                                                                                          "R":  0.8,
+                                                                                                          "G":  0.78,
+                                                                                                          "B":  0.86,
+                                                                                                          "A":  1
+                                                                                                      },
+                                                                              "BackgroundColor":  {
+                                                                                                      "R":  0.05,
+                                                                                                      "G":  0.06,
+                                                                                                      "B":  0.06,
+                                                                                                      "A":  0.92
+                                                                                                  },
+                                                                              "BorderPadding":  {
+                                                                                                    "X":  1.5,
+                                                                                                    "Y":  1.5
+                                                                                                }
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UTextBlock",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  182,
+                                                                                              "Y":  5,
+                                                                                              "Z":  54,
+                                                                                              "W":  24
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpText_Ally3",
+                                                                              "ZOrder":  2,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.94,
+                                                                                                      "G":  0.98,
+                                                                                                      "B":  0.94,
+                                                                                                      "A":  1
+                                                                                                  },
+                                                                              "FontPath":  "Content/Fonts/Galmuri11.json",
+                                                                              "FontSize":  16,
+                                                                              "Justification":  0,
+                                                                              "Text":  "100"
+                                                                          }
+                                                       }
+                                                   ]
+                                  },
+                                  {
+                                      "Class":  "UCanvasPanel",
+                                      "Properties":  {
+                                                         "AlignmentX":  0.5,
+                                                         "AlignmentY":  1,
+                                                         "Anchors":  {
+                                                                         "X":  0,
+                                                                         "Y":  0,
+                                                                         "Z":  0,
+                                                                         "W":  0
+                                                                     },
+                                                         "Offsets":  {
+                                                                         "X":  960,
+                                                                         "Y":  540,
+                                                                         "Z":  236,
+                                                                         "W":  30
+                                                                     },
+                                                         "RenderOpacity":  0,
+                                                         "Visibility":  3,
+                                                         "WidgetName":  "Overhead_Enemy1",
+                                                         "ZOrder":  3,
+                                                         "bAutoSize":  false
+                                                     },
+                                      "Children":  [
+                                                       {
+                                                           "Class":  "UImage",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  52,
+                                                                                              "Y":  7,
+                                                                                              "Z":  184,
+                                                                                              "W":  20
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadBg_Enemy1",
+                                                                              "ZOrder":  0,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.02,
+                                                                                                      "G":  0.04,
+                                                                                                      "B":  0.03,
+                                                                                                      "A":  0.72
+                                                                                                  },
+                                                                              "TexturePath":  ""
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UProgressBar",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  56,
+                                                                                              "Y":  11,
+                                                                                              "Z":  122,
+                                                                                              "W":  12
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpBar_Enemy1",
+                                                                              "ZOrder":  1,
+                                                                              "bAutoSize":  false,
+                                                                              "Percent":  1,
+                                                                              "BarFillType":  "LeftToRight",
+                                                                              "FillColorAndOpacity":  {
+                                                                                                          "R":  0.8,
+                                                                                                          "G":  0.78,
+                                                                                                          "B":  0.86,
+                                                                                                          "A":  1
+                                                                                                      },
+                                                                              "BackgroundColor":  {
+                                                                                                      "R":  0.05,
+                                                                                                      "G":  0.06,
+                                                                                                      "B":  0.06,
+                                                                                                      "A":  0.92
+                                                                                                  },
+                                                                              "BorderPadding":  {
+                                                                                                    "X":  1.5,
+                                                                                                    "Y":  1.5
+                                                                                                }
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UTextBlock",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  182,
+                                                                                              "Y":  5,
+                                                                                              "Z":  54,
+                                                                                              "W":  24
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpText_Enemy1",
+                                                                              "ZOrder":  2,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.94,
+                                                                                                      "G":  0.98,
+                                                                                                      "B":  0.94,
+                                                                                                      "A":  1
+                                                                                                  },
+                                                                              "FontPath":  "Content/Fonts/Galmuri11.json",
+                                                                              "FontSize":  16,
+                                                                              "Justification":  0,
+                                                                              "Text":  "100"
+                                                                          }
+                                                       }
+                                                   ]
+                                  },
+                                  {
+                                      "Class":  "UCanvasPanel",
+                                      "Properties":  {
+                                                         "AlignmentX":  0.5,
+                                                         "AlignmentY":  1,
+                                                         "Anchors":  {
+                                                                         "X":  0,
+                                                                         "Y":  0,
+                                                                         "Z":  0,
+                                                                         "W":  0
+                                                                     },
+                                                         "Offsets":  {
+                                                                         "X":  960,
+                                                                         "Y":  540,
+                                                                         "Z":  236,
+                                                                         "W":  30
+                                                                     },
+                                                         "RenderOpacity":  0,
+                                                         "Visibility":  3,
+                                                         "WidgetName":  "Overhead_Enemy2",
+                                                         "ZOrder":  3,
+                                                         "bAutoSize":  false
+                                                     },
+                                      "Children":  [
+                                                       {
+                                                           "Class":  "UImage",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  52,
+                                                                                              "Y":  7,
+                                                                                              "Z":  184,
+                                                                                              "W":  20
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadBg_Enemy2",
+                                                                              "ZOrder":  0,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.02,
+                                                                                                      "G":  0.04,
+                                                                                                      "B":  0.03,
+                                                                                                      "A":  0.72
+                                                                                                  },
+                                                                              "TexturePath":  ""
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UProgressBar",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  56,
+                                                                                              "Y":  11,
+                                                                                              "Z":  122,
+                                                                                              "W":  12
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpBar_Enemy2",
+                                                                              "ZOrder":  1,
+                                                                              "bAutoSize":  false,
+                                                                              "Percent":  1,
+                                                                              "BarFillType":  "LeftToRight",
+                                                                              "FillColorAndOpacity":  {
+                                                                                                          "R":  0.8,
+                                                                                                          "G":  0.78,
+                                                                                                          "B":  0.86,
+                                                                                                          "A":  1
+                                                                                                      },
+                                                                              "BackgroundColor":  {
+                                                                                                      "R":  0.05,
+                                                                                                      "G":  0.06,
+                                                                                                      "B":  0.06,
+                                                                                                      "A":  0.92
+                                                                                                  },
+                                                                              "BorderPadding":  {
+                                                                                                    "X":  1.5,
+                                                                                                    "Y":  1.5
+                                                                                                }
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UTextBlock",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  182,
+                                                                                              "Y":  5,
+                                                                                              "Z":  54,
+                                                                                              "W":  24
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpText_Enemy2",
+                                                                              "ZOrder":  2,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.94,
+                                                                                                      "G":  0.98,
+                                                                                                      "B":  0.94,
+                                                                                                      "A":  1
+                                                                                                  },
+                                                                              "FontPath":  "Content/Fonts/Galmuri11.json",
+                                                                              "FontSize":  16,
+                                                                              "Justification":  0,
+                                                                              "Text":  "100"
+                                                                          }
+                                                       }
+                                                   ]
+                                  },
+                                  {
+                                      "Class":  "UCanvasPanel",
+                                      "Properties":  {
+                                                         "AlignmentX":  0.5,
+                                                         "AlignmentY":  1,
+                                                         "Anchors":  {
+                                                                         "X":  0,
+                                                                         "Y":  0,
+                                                                         "Z":  0,
+                                                                         "W":  0
+                                                                     },
+                                                         "Offsets":  {
+                                                                         "X":  960,
+                                                                         "Y":  540,
+                                                                         "Z":  236,
+                                                                         "W":  30
+                                                                     },
+                                                         "RenderOpacity":  0,
+                                                         "Visibility":  3,
+                                                         "WidgetName":  "Overhead_Enemy3",
+                                                         "ZOrder":  3,
+                                                         "bAutoSize":  false
+                                                     },
+                                      "Children":  [
+                                                       {
+                                                           "Class":  "UImage",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  52,
+                                                                                              "Y":  7,
+                                                                                              "Z":  184,
+                                                                                              "W":  20
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadBg_Enemy3",
+                                                                              "ZOrder":  0,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.02,
+                                                                                                      "G":  0.04,
+                                                                                                      "B":  0.03,
+                                                                                                      "A":  0.72
+                                                                                                  },
+                                                                              "TexturePath":  ""
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UProgressBar",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  56,
+                                                                                              "Y":  11,
+                                                                                              "Z":  122,
+                                                                                              "W":  12
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpBar_Enemy3",
+                                                                              "ZOrder":  1,
+                                                                              "bAutoSize":  false,
+                                                                              "Percent":  1,
+                                                                              "BarFillType":  "LeftToRight",
+                                                                              "FillColorAndOpacity":  {
+                                                                                                          "R":  0.8,
+                                                                                                          "G":  0.78,
+                                                                                                          "B":  0.86,
+                                                                                                          "A":  1
+                                                                                                      },
+                                                                              "BackgroundColor":  {
+                                                                                                      "R":  0.05,
+                                                                                                      "G":  0.06,
+                                                                                                      "B":  0.06,
+                                                                                                      "A":  0.92
+                                                                                                  },
+                                                                              "BorderPadding":  {
+                                                                                                    "X":  1.5,
+                                                                                                    "Y":  1.5
+                                                                                                }
+                                                                          }
+                                                       },
+                                                       {
+                                                           "Class":  "UTextBlock",
+                                                           "Properties":  {
+                                                                              "AlignmentX":  0,
+                                                                              "AlignmentY":  0,
+                                                                              "Anchors":  {
+                                                                                              "X":  0,
+                                                                                              "Y":  0,
+                                                                                              "Z":  0,
+                                                                                              "W":  0
+                                                                                          },
+                                                                              "Offsets":  {
+                                                                                              "X":  182,
+                                                                                              "Y":  5,
+                                                                                              "Z":  54,
+                                                                                              "W":  24
+                                                                                          },
+                                                                              "RenderOpacity":  1,
+                                                                              "Visibility":  3,
+                                                                              "WidgetName":  "OverheadHpText_Enemy3",
+                                                                              "ZOrder":  2,
+                                                                              "bAutoSize":  false,
+                                                                              "ColorAndOpacity":  {
+                                                                                                      "R":  0.94,
+                                                                                                      "G":  0.98,
+                                                                                                      "B":  0.94,
+                                                                                                      "A":  1
+                                                                                                  },
+                                                                              "FontPath":  "Content/Fonts/Galmuri11.json",
+                                                                              "FontSize":  16,
+                                                                              "Justification":  0,
+                                                                              "Text":  "100"
+                                                                          }
+                                                       }
+                                                   ]
                                   }
                               ],
                  "Properties":  {
