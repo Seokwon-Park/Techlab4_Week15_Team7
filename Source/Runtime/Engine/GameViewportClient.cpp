@@ -20,6 +20,7 @@
 #include "Launch/LaunchEngineLoop.h"
 #include "Debug/DrawDebugHelpers.h"
 #include "Render/LineBatcher.h"
+#include "Input/InputSystem.h"
 
 FGameViewportClient::FGameViewportClient()
 {
@@ -46,7 +47,7 @@ bool FGameViewportClient::InputKey(FViewport* Viewport, int32 Key, bool bDown)
 {
 	if (HandleUIKey(Key, bDown))
 		return true;
-	if (bDown && Key == static_cast<int32>(EKeyCode::Escape))
+	if (bDown && Key == static_cast<int32>(EKeyCode::Escape) && !ShouldForwardEscapeToGame())
 	{
 		bExitRequested = true;
 		return true;
@@ -154,7 +155,13 @@ void FGameViewportClient::SetWorld(UWorld* InWorld)
 	RenderData.ResetScene();
 	CameraComponent = nullptr;
 	bExitRequested = false;
+	bEscapeHandledByGame = false;
 	World = InWorld;
+}
+
+bool FGameViewportClient::ShouldForwardEscapeToGame() const
+{
+	return bEscapeHandledByGame && !FInputSystem::IsKeyDown(EKeyCode::Shift);
 }
 
 FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
@@ -374,6 +381,7 @@ void FGameViewportClient::Reset()
 	RenderData.ResetScene();
 	LostFocus();
 	bExitRequested = false;
+	bEscapeHandledByGame = false;
 	World = nullptr;
 	GameInstance = nullptr;
 	Engine = nullptr;

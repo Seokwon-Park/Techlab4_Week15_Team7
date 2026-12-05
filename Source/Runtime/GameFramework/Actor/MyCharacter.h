@@ -38,6 +38,11 @@ public:
 	void DetectedHit(const FHitResult& Hit);
 	void SetIsHit();
 
+	// 좌클릭 공격·우클릭 테스트 이동 (데모 씬용). JRPG 필드는 Lua SetDemoActionsEnabled(false)로 끈다
+	bool bDemoActionsEnabled = true;
+	// 점프 입력을 받을지. JRPG는 대화·전투 중에 Lua SetJumpEnabled(false)로 끈다
+	bool bJumpEnabled = true;
+
 	USpringArmComponent* SpringArmComponent = nullptr;
 	UCameraComponent* CameraComponent = nullptr;
 

@@ -54,6 +54,7 @@ void AMyCharacter::SetupPlayerInputComponent(UEnhancedInputComponent* PlayerInpu
 
 	AddInputMappingContext(CharacterMappingContext, 1);
 	// 이전 MyPlayerController처럼 눌린 순간에만 한 번 실행한다
+	// 공격·테스트 이동은 bDemoActionsEnabled가 꺼지면 무시한다 (JRPG 필드)
 	PlayerInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &AMyCharacter::Jump);
 	PlayerInputComponent->BindAction(AttackAction, ETriggerEvent::Started, this, &AMyCharacter::Attack);
 	PlayerInputComponent->BindAction(NavMoveAction, ETriggerEvent::Started, this, &AMyCharacter::StartTestNavMove);
@@ -73,7 +74,7 @@ void AMyCharacter::BeginPlay()
 
 void AMyCharacter::Attack()
 {
-	if (!CharacterMovementComponent->IsActive())
+	if (!bDemoActionsEnabled || !CharacterMovementComponent->IsActive())
 		return;
 
 	UAnimInstance* AnimInstance = SkeletalMeshComponent->GetAnimInstance();
@@ -91,8 +92,8 @@ void AMyCharacter::Attack()
 
 void AMyCharacter::Jump()
 {
-	// 공중이면 무시 (이중 점프 없음)
-	if (!CanJump())
+	// 점프를 끈 상태(대화 중 등)거나 공중이면 무시 (이중 점프 없음)
+	if (!bJumpEnabled || !CanJump())
 		return;
 
 	Super::Jump();
@@ -143,5 +144,6 @@ FRotator AMyCharacter::GetMovementInputRotation() const
 
 void AMyCharacter::StartTestNavMove()
 {
+	if (!bDemoActionsEnabled) return;
 	RequestMoveTo(FVector(4.0f, 0.0f, 2.4834f));
 }

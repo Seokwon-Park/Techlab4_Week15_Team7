@@ -80,7 +80,7 @@ void UUserWidget::SetGeometry(const FUIRect& InRect, float InScale)
 {
 	Super::SetGeometry(InRect, InScale);
 	if (RootWidget)
-		RootWidget->Arrange({ CachedRect, InScale });
+		RootWidget->Arrange({ CachedRect, CachedScale });   // RenderScale까지 반영된 배율 (UI-09)
 }
 
 void UUserWidget::Paint(FUIDrawList& DrawList, float ParentOpacity) const

@@ -31,6 +31,11 @@ public:
 	void SetPercent(float InPercent);
 	float GetPercent() const { return Percent; }
 
+	// 선택형 칩 데미지 잔상 (기본 0 = 미사용). Lua에서 Percent보다 크게 두면 뒤쪽 잔상 바를 그린다.
+	void SetTrailPercent(float InPercent);
+	float GetTrailPercent() const { return TrailPercent; }
+	void SetTrailColor(const FLinearColor& InColor) { TrailColor = InColor; }
+
 	void SetFillColorAndOpacity(const FLinearColor& InColor) { FillColorAndOpacity = InColor; }
 
 	virtual void Paint(FUIDrawList& DrawList, float ParentOpacity) const override;
@@ -46,4 +51,8 @@ public:
 	// 디자인 해상도 기준 픽셀. 배경 안쪽으로 채움을 줄이는 여백이다.
 	UPROPERTY(EditAnywhere)
 	FVector2 BorderPadding = FVector2(2.0f, 2.0f);
+
+	// 런타임 전용 잔상 상태 (직렬화하지 않음)
+	float TrailPercent = 0.0f;
+	FLinearColor TrailColor = FLinearColor(0.95f, 0.87f, 0.69f, 0.85f);
 };

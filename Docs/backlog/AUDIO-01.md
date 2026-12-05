@@ -1,9 +1,9 @@
 ---
 id: AUDIO-01
 title: Replace Placeholder Sounds With Final BGM, Combat/UI SFX and Cues
-status: Waiting
+status: In Progress
 assignee: 황성민
-branch:
+branch: feature/audio-01
 area: AUDIO
 depends_on: [EVO-04]
 created: 2026-12-04

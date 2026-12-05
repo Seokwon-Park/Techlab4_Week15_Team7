@@ -62,6 +62,7 @@ local AnimBool = {
     Support = { Bool = "DoSupport",  Once = true },
     Hit     = { Bool = "DoHit",      Once = true },
     Dodge   = { Bool = "DoEvade",    Once = true },
+    Parry   = { Bool = "DoParry",    Once = true },
     Land    = { Bool = "DoLand",     Once = true },
     Jump    = { Bool = "IsJumping" },
     Crouch  = { Bool = "IsCrouching" },
@@ -249,6 +250,8 @@ function Tweens.Revive(s, opts)
     return TweenField(s, "Tilt", "Tilt", 0, Action.RecenterTime, EaseInOut, opts.OnDone)
 end
 
+Tweens.Parry = Tweens.Attack
+
 -- ── 애니메이션 모드 ─────────────────────────────────────────────────────
 
 local function PlayAnim(s, graph, action, opts)
@@ -268,9 +271,24 @@ local function PlayAnim(s, graph, action, opts)
     -- 자리 이동은 애니메이션이어도 트윈으로 (격자 칸 위치)
     if action == "Dodge" then
         local dir = opts.Dir or "Left"
-        if dir == "Up" then graph:SetBool("DoEvade", false); graph:SetBool("IsJumping", true); Tweens.Jump(s, opts)
-        elseif dir == "Down" then graph:SetBool("DoEvade", false); graph:SetBool("IsCrouching", true)
-        else Tweens.Dodge(s, opts) end
+        if dir == "Up" then
+            graph:SetBool("DoEvade", false)
+            graph:SetBool("IsJumping", true)
+            Tweens.Jump(s, opts)
+        elseif dir == "Down" then
+            graph:SetBool("DoEvade", false)
+            graph:SetBool("IsCrouching", true)
+        elseif dir == "Left" then
+            graph:SetBool("DoEvade", false)
+            graph:SetBool("DoEvadeLeft", true)
+            Tweens.Dodge(s, opts)
+        elseif dir == "Right" then
+            graph:SetBool("DoEvade", false)
+            graph:SetBool("DoEvadeRight", true)
+            Tweens.Dodge(s, opts)
+        else
+            Tweens.Dodge(s, opts)
+        end
     elseif action == "Jump" then
         Tweens.Jump(s, opts)
     end

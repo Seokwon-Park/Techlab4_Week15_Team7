@@ -27,14 +27,37 @@ local TEX_DIR = "Content/UI/JRPG/Textures/"
 
 -- 마우스 판정 영역 (화면 비율). JRPG_Title.widget / JRPG_FieldHUD.widget 좌표와 동기화 유지.
 -- 기존 jrpg_main.lua의 idx 1~4(NewGame / Help / Credits / Quit) 매핑 호환 유지.
+M.TITLE_CONTINUE_IDX = 5   -- 이어하기는 기존 1~4 번호를 지키려고 5번을 쓴다 (화면 순서는 새 게임 바로 아래)
+M.TITLE_SETTINGS_IDX = 6   -- 설정 (화면 순서는 이어하기 아래, 조작 방법 위)
+
 M.TITLE_BTN_RECTS = {
-    { idx = 1, x0 = 0.11, y0 = 0.390, x1 = 0.44, y1 = 0.458 }, -- BtnNewGame
-    { idx = 2, x0 = 0.11, y0 = 0.550, x1 = 0.44, y1 = 0.618 }, -- BtnHowToPlay
-    { idx = 3, x0 = 0.11, y0 = 0.630, x1 = 0.44, y1 = 0.698 }, -- BtnCredits
-    { idx = 4, x0 = 0.11, y0 = 0.710, x1 = 0.44, y1 = 0.778 }, -- BtnQuit
+    { idx = 1,                    x0 = 0.11, y0 = 0.380, x1 = 0.44, y1 = 0.442 }, -- BtnNewGame
+    { idx = M.TITLE_SETTINGS_IDX, x0 = 0.11, y0 = 0.524, x1 = 0.44, y1 = 0.586 }, -- BtnSettings
+    { idx = 2,                    x0 = 0.11, y0 = 0.596, x1 = 0.44, y1 = 0.658 }, -- BtnHowToPlay
+    { idx = 3,                    x0 = 0.11, y0 = 0.668, x1 = 0.44, y1 = 0.730 }, -- BtnCredits
+    { idx = 4,                    x0 = 0.11, y0 = 0.740, x1 = 0.44, y1 = 0.802 }, -- BtnQuit
 }
 
-M.TITLE_CONTINUE_RECT = { x0 = 0.11, y0 = 0.470, x1 = 0.44, y1 = 0.538 } -- BtnContinue
+M.TITLE_CONTINUE_RECT = { x0 = 0.11, y0 = 0.452, x1 = 0.44, y1 = 0.514 } -- BtnContinue
+
+-- 이어하기를 보일지. jrpg_main이 현재 레벨 기준 판정(Field.HasContinueCheckpoint)으로 바꿔 끼운다.
+M.ContinueAvailable = function() return GetGameValue("Checkpoint.Valid", 0) > 0 end
+
+-- 키보드 위아래 이동 순서 (화면 위에서 아래로)
+function M.GetTitleOrder()
+    if M.ContinueAvailable() then return { 1, M.TITLE_CONTINUE_IDX, M.TITLE_SETTINGS_IDX, 2, 3, 4 } end
+    return { 1, M.TITLE_SETTINGS_IDX, 2, 3, 4 }
+end
+
+-- 마우스가 올라간 타이틀 버튼 번호. 이어하기가 숨겨져 있으면 그 자리는 비어 있다.
+function M.HitTestTitle(nx, ny)
+    if not nx or not ny then return nil end
+    local r = M.TITLE_CONTINUE_RECT
+    if M.ContinueAvailable() and nx >= r.x0 and nx <= r.x1 and ny >= r.y0 and ny <= r.y1 then
+        return M.TITLE_CONTINUE_IDX
+    end
+    return Util.HitTestNormRects(M.TITLE_BTN_RECTS, nx, ny)
+end
 
 M.FIELD_PARTY_RECTS = {
     { idx = 1, x0 = 0.028, y0 = 0.815, x1 = 0.196, y1 = 0.968 },
@@ -48,6 +71,7 @@ local HudHidden = false
 local CheckpointStatusText = nil
 local HelpAttached = false
 local PauseAttached = false
+local SettingsAttached = false
 local NoticeAttached = false
 local ToastTimer = 0.0
 
@@ -80,10 +104,12 @@ function M.CreateWidgets()
     W.Result   = CreateWidget("Content/UI/JRPG/JRPG_Result.widget")
     W.GameOver = CreateWidget("Content/UI/JRPG/JRPG_GameOver.widget")
     W.Pause        = CreateWidget("Content/UI/JRPG/JRPG_Pause.widget")
+    W.Settings      = CreateWidget("Content/UI/JRPG/JRPG_Settings.widget")
     W.Notice        = CreateWidget("Content/UI/JRPG/JRPG_Notice.widget")
     W.Transition2D  = CreateWidget("Content/UI/JRPG/JRPG_Transition2D.widget")
     W.Battle2DStage = CreateWidget("Content/UI/JRPG/JRPG_Battle2DStage.widget")
     M.ApplyUIEvolution(GetGameValue("Evo.Stage", 0), true)
+    M.ApplySavedSettings()
     -- 진화 단계가 바뀌면 UI 티어·안내 배너·효과음이 자동으로 따라가게 연결
     local P = Present()
     if P then P.AttachEvolution() end
@@ -103,6 +129,7 @@ function M.DestroyWidgets()
     CheckpointStatusText = nil
     HelpAttached = false
     PauseAttached = false
+    SettingsAttached = false
     NoticeAttached = false
     SpiralPlaying = false
     DiamondActive = false
@@ -202,9 +229,44 @@ local function SetChildOpacity(root, name, alpha)
     if w then w.Opacity = math.max(0.0, math.min(1.0, alpha or 0.0)) end
 end
 
-M.SetChildText    = SetChildText
-M.SetChildVisible = SetChildVisible
-M.SetChildSlider  = SetChildSlider
+local function SetChildRenderOffset(root, name, dx, dy)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.SetRenderOffset then w:SetRenderOffset(dx or 0.0, dy or 0.0) end
+end
+
+local function SetChildRenderScale(root, name, sx, sy)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.SetRenderScale then w:SetRenderScale(sx or 1.0, sy or sx or 1.0) end
+end
+
+local function ResetChildTransform(root, name)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.ResetRenderTransform then w:ResetRenderTransform() end
+end
+
+local function SetChildTrailPercent(root, name, val)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.SetTrailPercent then w:SetTrailPercent(math.max(0.0, math.min(1.0, val or 0.0))) end
+end
+
+local function SetChildTrailColor(root, name, r, g, b, a)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.SetTrailColor then w:SetTrailColor(r, g, b, a or 0.85) end
+end
+
+M.SetChildText         = SetChildText
+M.SetChildVisible      = SetChildVisible
+M.SetChildSlider       = SetChildSlider
+M.SetChildRenderOffset = SetChildRenderOffset
+M.SetChildRenderScale  = SetChildRenderScale
+M.ResetChildTransform  = ResetChildTransform
+M.SetChildTrailPercent = SetChildTrailPercent
+M.SetChildTrailColor   = SetChildTrailColor
 M.SetChildPercent = SetChildPercent
 M.SetChildColor   = SetChildColor
 M.SetChildTexture = SetChildTexture
@@ -291,6 +353,163 @@ function M.TogglePause(forceState)
         end
     end
     return PauseAttached
+end
+
+function M.IsPauseOpen()
+    return PauseAttached
+end
+
+-- 일시정지 메뉴 커서 (1 계속하기 / 2 설정 / 3 타이틀로 / 4 게임 종료)
+M.PAUSE_OPTION_COUNT = 4
+function M.RefreshPauseMenu(cursor)
+    local labels = {
+        { "LblResume",        "계속하기  [ESC]" },
+        { "LblPauseSettings", "설정" },
+        { "LblPauseTitle",    "타이틀로 돌아가기" },
+        { "LblPauseQuit",     "게임 종료" },
+    }
+    for i, item in ipairs(labels) do
+        local prefix = (i == cursor) and "▶  " or ""
+        SetChildText(W.Pause, item[1], prefix .. item[2])
+    end
+end
+
+-- ============================================================================
+-- 설정 메뉴 (UI-13): 마우스 감도, 전체·배경음악·효과음 음량. 값은 이번 실행 동안 GameValue에 둔다 (디스크 저장 없음)
+-- ============================================================================
+local function AudioUnlocked()
+    -- 진화 모듈은 처음 쓸 때 불러온다 (서로 require가 물리지 않게)
+    local ok, Evo = pcall(require, "jrpg_evolution")
+    if ok and Evo and Evo.Has then return Evo.Has("Audio") end
+    return GetGameValue("Evo.Stage", 0) >= 3
+end
+
+-- 엔진 바인딩이 없는 빌드에서도 메뉴는 열리게 한다 (UI-13 C++ 미반영 에디터)
+local function ApplyLook(v)
+    if type(SetCameraLookSensitivity) == "function" then pcall(SetCameraLookSensitivity, v) end
+end
+local function ApplyVolume(channel, v)
+    if type(SetUserVolume) == "function" then pcall(SetUserVolume, channel, v) end
+end
+local function FmtPercent(v) return string.format("%d", math.floor(v * 100 + 0.5)) end
+
+M.SETTINGS = {
+    { key = "Settings.LookSensitivity", label = "마우스 감도", min = 0.25, max = 2.5, step = 0.05, default = 1.0,
+      fmt = function(v) return string.format("x%.2f", v) end,
+      apply = ApplyLook },
+    { key = "Settings.Volume.Master", label = "전체 음량", min = 0, max = 1, step = 0.05, default = 1.0, audio = true,
+      fmt = FmtPercent, apply = function(v) ApplyVolume("Master", v) end },
+    { key = "Settings.Volume.Music", label = "배경음악", min = 0, max = 1, step = 0.05, default = 1.0, audio = true,
+      fmt = FmtPercent, apply = function(v) ApplyVolume("Music", v) end },
+    { key = "Settings.Volume.Effects", label = "효과음", min = 0, max = 1, step = 0.05, default = 1.0, audio = true,
+      fmt = FmtPercent, apply = function(v) ApplyVolume("Effects", v) end },
+}
+M.SETTINGS_BACK_ROW = #M.SETTINGS + 1      -- 마지막 줄 = 돌아가기 버튼
+M.SETTINGS_ROW_COUNT = M.SETTINGS_BACK_ROW
+
+local SettingsCursor = 1
+local SettingsShown = {}                   -- 행 -> 위젯에 마지막으로 넣은 값 (마우스 드래그 감지용)
+
+function M.GetSettingValue(row)
+    local s = M.SETTINGS[row]
+    if not s then return nil end
+    local v = GetGameValue(s.key, s.default)
+    return math.max(s.min, math.min(s.max, v))
+end
+
+-- 값을 저장하고 바로 엔진에 적용한다. 범위를 자르고 step에 맞춘다.
+function M.SetSettingValue(row, v)
+    local s = M.SETTINGS[row]
+    if not s then return end
+    if s.step and s.step > 0 then v = s.min + math.floor((v - s.min) / s.step + 0.5) * s.step end
+    v = math.max(s.min, math.min(s.max, v))
+    SetGameValue(s.key, v)
+    s.apply(v)
+end
+
+-- 씬 시작 때 저장된 값(없으면 기본값)을 엔진에 넣는다
+function M.ApplySavedSettings()
+    for row, s in ipairs(M.SETTINGS) do
+        s.apply(M.GetSettingValue(row))
+    end
+end
+
+function M.IsSettingsOpen()
+    return SettingsAttached
+end
+
+function M.RefreshSettingsMenu(cursor)
+    if cursor then SettingsCursor = cursor end
+    local root = W.Settings
+    if not root or not root:IsValid() then return end
+    local audioOk = AudioUnlocked()
+    for row, s in ipairs(M.SETTINGS) do
+        local v = M.GetSettingValue(row)
+        local locked = s.audio and not audioOk
+        local prefix = (row == SettingsCursor) and "▶  " or ""
+        SetChildText(root, "LblSetting" .. row, prefix .. s.label)
+        SetChildText(root, "ValSetting" .. row, locked and "-" or s.fmt(v))
+        local slider = root:Find("SliderSetting" .. row)
+        if slider then
+            slider:SetValue(v)
+            slider.Opacity = locked and 0.35 or 1.0
+        end
+        SettingsShown[row] = v
+        SetChildOpacity(root, "LblSetting" .. row, locked and 0.45 or 1.0)
+    end
+    SetChildShown(root, "SettingsAudioNote", not audioOk)
+    local backPrefix = (SettingsCursor == M.SETTINGS_BACK_ROW) and "▶  " or ""
+    SetChildText(root, "LblSettingsBack", backPrefix .. "돌아가기  [ESC]")
+end
+
+function M.ToggleSettings(forceState)
+    local nextOpen = (forceState ~= nil) and forceState or (not SettingsAttached)
+    if W.Settings and W.Settings:IsValid() then
+        if nextOpen and not SettingsAttached then
+            W.Settings:AddToViewport(48)      -- 일시정지(45) 위, 도움말(50) 아래
+            W.Settings.Visible = true
+            SettingsAttached = true
+            M.RefreshSettingsMenu(1)
+        elseif not nextOpen and SettingsAttached then
+            W.Settings:RemoveFromViewport()
+            SettingsAttached = false
+        end
+    end
+    return SettingsAttached
+end
+
+-- 키보드: dir = -1(A/왼쪽) 또는 +1(D/오른쪽). 잠긴 음량 줄은 무시한다.
+function M.AdjustSetting(row, dir)
+    local s = M.SETTINGS[row]
+    if not s then return false end
+    if s.audio and not AudioUnlocked() then return false end
+    M.SetSettingValue(row, M.GetSettingValue(row) + dir * (s.step or 0.05))
+    M.RefreshSettingsMenu()
+    return true
+end
+
+-- 매 프레임 (설정이 열려 있을 때): 마우스로 끈 슬라이더 값을 반영한다. 잠긴 줄은 원래 값으로 되돌린다.
+function M.TickSettings()
+    local root = W.Settings
+    if not SettingsAttached or not root or not root:IsValid() then return end
+    local audioOk = AudioUnlocked()
+    local changed = false
+    for row, s in ipairs(M.SETTINGS) do
+        local slider = root:Find("SliderSetting" .. row)
+        if slider then
+            local v = slider:GetValue()
+            if math.abs(v - (SettingsShown[row] or v)) > 1e-4 then
+                if s.audio and not audioOk then
+                    slider:SetValue(SettingsShown[row])
+                else
+                    M.SetSettingValue(row, v)
+                    SettingsCursor = row
+                    changed = true
+                end
+            end
+        end
+    end
+    if changed then M.RefreshSettingsMenu() end
 end
 
 function M.EnsureNoticeAttached()
@@ -390,21 +609,24 @@ end
 -- ============================================================================
 function M.RefreshTitleMenu(cursor)
     local labels = {
-        { "LblNewGame",   "새 게임 시작  (New Game)" },
-        { "LblHowToPlay", "조작 방법  (How to Play · F1)" },
-        { "LblCredits",   "제작진  (Credits)" },
-        { "LblQuit",      "게임 종료  (Quit)" },
+        { 1,                    "LblNewGame",   "새 게임 시작  (New Game)" },
+        { M.TITLE_SETTINGS_IDX, "LblSettings",  "설정  (Settings)" },
+        { 2,                    "LblHowToPlay", "조작 방법  (How to Play · F1)" },
+        { 3,                    "LblCredits",   "제작진  (Credits)" },
+        { 4,                    "LblQuit",      "게임 종료  (Quit)" },
     }
-    for i, item in ipairs(labels) do
-        local prefix = (i == cursor) and "▶  " or "   "
-        SetChildText(W.Title, item[1], prefix .. item[2])
+    for _, item in ipairs(labels) do
+        local prefix = (item[1] == cursor) and "▶  " or "   "
+        SetChildText(W.Title, item[2], prefix .. item[3])
     end
 
-    local hasCheckpoint = GetGameValue("Checkpoint.Valid", 0) > 0
+    local hasCheckpoint = M.ContinueAvailable()
     SetChildVisible(W.Title, "BtnContinue", hasCheckpoint)
     if hasCheckpoint then
-        SetChildText(W.Title, "LblContinue", "   이어하기  (Continue)")
-        local evoStage = math.floor(GetGameValue("Evo.Stage", 0))
+        local prefix = (cursor == M.TITLE_CONTINUE_IDX) and "▶  " or "   "
+        SetChildText(W.Title, "LblContinue", prefix .. "이어하기  (Continue)")
+        -- 체크포인트에 저장된 진화 단계 (jrpg_checkpoint가 "Checkpoint." 아래에 둔다)
+        local evoStage = math.floor(GetGameValue("Checkpoint.Evo.Stage", GetGameValue("Evo.Stage", 0)))
         SetChildText(W.Title, "TitleBestScore", string.format("저장된 체크포인트: 진화 단계 %d / 9", evoStage))
     else
         local best = math.floor(GetGameValue("JRPG_BestScore", 0))
@@ -724,7 +946,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
 
     local showCombatHud = not isIntro
     SetChildVisible(W.Battle, "TurnOrderPanel", showCombatHud)
-    SetChildVisible(W.Battle, "BattleLogPanel", showCombatHud)
+    SetChildVisible(W.Battle, "BattleLogPanel", false)
     SetChildVisible(W.Battle, "SharedApPanel", showCombatHud)
     SetChildVisible(W.Battle, "EnemyHpText", showCombatHud and EnemyModeIsBoss)
     SetChildVisible(W.Battle, "EnemyIntentText", showCombatHud and EnemyModeIsBoss)
@@ -829,7 +1051,9 @@ function M.RefreshBattle(Battle, active, turnOrder)
     end
     SetChildText(W.Battle, "EnemyName", e.name .. phaseTag)
     SetChildText(W.Battle, "EnemyHpText", string.format("HP  %d / %d", Battle.enemyHp, e.maxHp))
-    SetChildSlider(W.Battle, "EnemyHpBar", Battle.enemyHp / math.max(1, e.maxHp))
+    local bossHpRatio = math.max(0.0, math.min(1.0, Battle.enemyHp / math.max(1, e.maxHp)))
+    SetChildSlider(W.Battle, "EnemyHpBar", bossHpRatio)
+    if M._SyncBossHpTrail then M._SyncBossHpTrail(bossHpRatio, e) end
 
     local intentText = string.format("ROUND %d  ·  전투 태세", Battle.round)
     if Battle.enemyCharged then
@@ -847,6 +1071,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
     for i = 1, 3 do
         local m = Run.party[i]
         local isCurrent = (not isIntro) and (not isEnemyTurn) and (i == Battle.activeSlot) and (m.hp > 0)
+        if M._SetPartyCardLiftTarget then M._SetPartyCardLiftTarget(i, isCurrent and -14.0 or 0.0) end
         local cardAlpha = (m.hp <= 0) and 0.45 or ((isCurrent or isIntro) and 1.0 or 0.78)
         SetChildOpacity(W.Battle, "PartyCardBg" .. i, cardAlpha)
         SetChildOpacity(W.Battle, "PartyName" .. i, cardAlpha)
@@ -892,6 +1117,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
     end
 
     -- 5. Bottom-Left Command Menu (공격 / 기술 / 사제 두 번째 기술 / 교체)
+    SetChildVisible(W.Battle, "CommandTitle", false)
     if active then
         local effAtk = S.GetHeroEffectiveAtk(active)
         local effSpd = S.GetHeroEffectiveSpd(active)
@@ -916,8 +1142,12 @@ function M.RefreshBattle(Battle, active, turnOrder)
             SetChildVisible(W.Battle, "BtnSkill2", true)
             SetChildText(W.Battle, "LblSkill2",
                 string.format("[3]  %s  (%s)", active.skill2Name, cost2Label))
+            local btnSw = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
+            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
         else
             SetChildVisible(W.Battle, "BtnSkill2", false)
+            local btnSw = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
+            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.070, 0.64, 0.950, 0.64) end
         end
 
         SetChildText(W.Battle, "LblSwitch",
@@ -1144,6 +1374,8 @@ function M.ShowJudgePopup(grade, duration)
     SetChildText(W.Battle, "JudgePopupText", st[1])
     SetChildColor(W.Battle, "JudgePopupText", st[2], st[3], st[4], 1.0)
     SetChildShown(W.Battle, "JudgePopupText", true)
+    SetChildRenderOffset(W.Battle, "JudgePopupText", 0.0, 8.0)
+    SetChildRenderScale(W.Battle, "JudgePopupText", 1.32, 1.32)
     JudgeDuration = duration or 0.9
     JudgeTimer = JudgeDuration
 end
@@ -1161,6 +1393,8 @@ function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration)
         SetChildColor(W.Battle, name, 1.00, 0.88, 0.35, 1.0)
     end
     SetChildShown(W.Battle, name, true)
+    SetChildRenderOffset(W.Battle, name, 0.0, 6.0)
+    SetChildRenderScale(W.Battle, name, 1.28, 1.28)
     local dur = duration or 0.8
     DamageTimers[name] = { t = dur, dur = dur }
 end
@@ -1168,6 +1402,126 @@ end
 -- 남은 시간의 마지막 35% 동안 페이드아웃 (매 프레임 호출)
 local function FadeAlpha(t, dur)
     return math.min(1.0, t / math.max(0.01, dur * 0.35))
+end
+
+local function EaseOutCubic(t)
+    local u = 1.0 - math.max(0.0, math.min(1.0, t))
+    return 1.0 - u * u * u
+end
+
+-- UI-09 키네틱 모션 상태 (커맨드 슬라이드인 / 활성 영웅 카드 리프트 / 보스 HP 칩 데미지 잔상)
+local CMD_STAGGER_BTNS = { "BtnAttack", "BtnSkill", "BtnSkill2", "BtnSwitch" }
+-- 파티 카드는 루트 캔버스에 형제로 놓인 여러 위젯으로 이뤄진다. 배경만 올리면 글자·HP 바·클릭 영역이 제자리에 남으므로 함께 올린다
+local PARTY_CARD_PARTS = { "PartyCardBg", "PartyActiveBar", "PartyName", "PartyStatus", "PartyHpText", "PartyHpBar", "BtnPartySlot" }
+local function SetPartyCardOffset(slotIdx, dy)
+    for _, part in ipairs(PARTY_CARD_PARTS) do
+        SetChildRenderOffset(W.Battle, part .. slotIdx, 0.0, dy)
+    end
+end
+local CmdMenuWasVisible = false
+local CmdSlideElapsed = 1.0
+local PartyCardTargetLift = { 0.0, 0.0, 0.0 }
+local PartyCardCurLift    = { 0.0, 0.0, 0.0 }
+local BossHpTrail     = 1.0
+local BossHpTarget    = 1.0
+local BossHpHoldTimer = 0.0
+local BossHpKey       = nil   -- 지금 바가 보여 주는 적 (선택 대상이 바뀌면 잔상 없이 바로 맞춘다)
+
+function M._SetPartyCardLiftTarget(slotIdx, targetY)
+    if slotIdx >= 1 and slotIdx <= 3 then
+        PartyCardTargetLift[slotIdx] = targetY or 0.0
+    end
+end
+
+-- enemyKey: 바가 보여 주는 적 (Battle.enemy 테이블). 다른 적으로 바뀌었으면 피해가 아니므로 잔상을 만들지 않는다
+function M._SyncBossHpTrail(hpRatio, enemyKey)
+    if enemyKey ~= BossHpKey then
+        BossHpKey = enemyKey
+        BossHpTrail, BossHpTarget, BossHpHoldTimer = hpRatio, hpRatio, 0.0
+        return
+    end
+    if hpRatio < BossHpTarget - 0.001 then
+        BossHpHoldTimer = 0.28
+    elseif hpRatio > BossHpTarget + 0.001 then
+        BossHpTrail = hpRatio
+        BossHpHoldTimer = 0.0
+    end
+    BossHpTarget = hpRatio
+end
+
+local function ResetBattleMotion()
+    CmdMenuWasVisible = false
+    CmdSlideElapsed = 1.0
+    ResetChildTransform(W.Battle, "CommandPanel")
+    for _, btnName in ipairs(CMD_STAGGER_BTNS) do
+        ResetChildTransform(W.Battle, btnName)
+    end
+    for i = 1, 3 do
+        PartyCardTargetLift[i] = 0.0
+        PartyCardCurLift[i] = 0.0
+        for _, part in ipairs(PARTY_CARD_PARTS) do ResetChildTransform(W.Battle, part .. i) end
+    end
+    BossHpKey = nil
+    BossHpTrail = 1.0
+    BossHpTarget = 1.0
+    BossHpHoldTimer = 0.0
+    SetChildTrailColor(W.Battle, "EnemyHpBar", 0.96, 0.86, 0.64, 0.88)
+    SetChildTrailPercent(W.Battle, "EnemyHpBar", 0.0)
+end
+
+local function TickBattleMotion(dt)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+
+    -- 1. CommandPanel 스태거 슬라이드인 (표시 전환 시 자동 재생)
+    local cmdPanel = W.Battle:Find("CommandPanel")
+    local cmdVis = (cmdPanel ~= nil) and cmdPanel.Visible or false
+    if cmdVis and not CmdMenuWasVisible then
+        CmdSlideElapsed = 0.0
+    end
+    CmdMenuWasVisible = cmdVis
+    if cmdVis and CmdSlideElapsed < 0.34 then
+        CmdSlideElapsed = CmdSlideElapsed + dt
+        local panelT = EaseOutCubic(CmdSlideElapsed / 0.18)
+        SetChildRenderOffset(W.Battle, "CommandPanel", -22.0 * (1.0 - panelT), 0.0)
+        for idx, btnName in ipairs(CMD_STAGGER_BTNS) do
+            local delay = (idx - 1) * 0.035
+            local btnT = EaseOutCubic((CmdSlideElapsed - delay) / 0.18)
+            SetChildRenderOffset(W.Battle, btnName, -38.0 * (1.0 - btnT), 0.0)
+        end
+        -- 끝난 프레임에 한 번만 제자리로 둔다 (매 프레임 0을 쓰면 다른 코드가 준 오프셋을 덮는다)
+        if CmdSlideElapsed >= 0.34 then
+            SetChildRenderOffset(W.Battle, "CommandPanel", 0.0, 0.0)
+            for _, btnName in ipairs(CMD_STAGGER_BTNS) do
+                SetChildRenderOffset(W.Battle, btnName, 0.0, 0.0)
+            end
+        end
+    end
+
+    -- 2. 활성 영웅 카드 부드러운 수직 리프트
+    local k = math.min(1.0, dt * 14.0)
+    for i = 1, 3 do
+        local cur = PartyCardCurLift[i]
+        local tgt = PartyCardTargetLift[i]
+        if math.abs(tgt - cur) > 0.05 then
+            cur = cur + (tgt - cur) * k
+            PartyCardCurLift[i] = cur
+            SetPartyCardOffset(i, cur)
+        elseif cur ~= tgt then
+            PartyCardCurLift[i] = tgt
+            SetPartyCardOffset(i, tgt)
+        end
+    end
+
+    -- 3. 보스 HP 바 지연 칩 데미지 잔상
+    if BossHpHoldTimer > 0.0 then
+        BossHpHoldTimer = math.max(0.0, BossHpHoldTimer - dt)
+    elseif BossHpTrail > BossHpTarget then
+        local speed = math.max(0.18, (BossHpTrail - BossHpTarget) * 3.5)
+        BossHpTrail = math.max(BossHpTarget, BossHpTrail - speed * dt)
+    else
+        BossHpTrail = BossHpTarget
+    end
+    SetChildTrailPercent(W.Battle, "EnemyHpBar", (BossHpTrail > BossHpTarget + 0.002) and BossHpTrail or 0.0)
 end
 
 local DiamondActive = false
@@ -1287,17 +1641,36 @@ local TickMageQteAnim
 function M.TickBattleOverlays(dt)
     if JudgeTimer > 0 then
         JudgeTimer = JudgeTimer - dt
-        SetChildOpacity(W.Battle, "JudgePopupText", JudgeTimer > 0 and FadeAlpha(JudgeTimer, JudgeDuration) or 0.0)
+        if JudgeTimer <= 0 then
+            SetChildOpacity(W.Battle, "JudgePopupText", 0.0)
+            ResetChildTransform(W.Battle, "JudgePopupText")
+        else
+            local elapsed = JudgeDuration - JudgeTimer
+            local popT = EaseOutCubic(elapsed / 0.16)
+            local scale = 1.32 - 0.32 * popT
+            local riseT = EaseOutCubic(elapsed / math.max(0.01, JudgeDuration))
+            SetChildRenderScale(W.Battle, "JudgePopupText", scale, scale)
+            SetChildRenderOffset(W.Battle, "JudgePopupText", 0.0, 8.0 - 18.0 * riseT)
+            SetChildOpacity(W.Battle, "JudgePopupText", FadeAlpha(JudgeTimer, JudgeDuration))
+        end
     end
     for name, tm in pairs(DamageTimers) do
         tm.t = tm.t - dt
         if tm.t <= 0 then
             SetChildShown(W.Battle, name, false)
+            ResetChildTransform(W.Battle, name)
             DamageTimers[name] = nil
         else
+            local elapsed = tm.dur - tm.t
+            local popT = EaseOutCubic(elapsed / 0.15)
+            local scale = 1.28 - 0.28 * popT
+            local riseT = EaseOutCubic(elapsed / math.max(0.01, tm.dur))
+            SetChildRenderScale(W.Battle, name, scale, scale)
+            SetChildRenderOffset(W.Battle, name, 0.0, 6.0 - 48.0 * riseT)
             SetChildOpacity(W.Battle, name, FadeAlpha(tm.t, tm.dur))
         end
     end
+    TickBattleMotion(dt)
     TickDiamondPressAnim(dt)
     if TickMageQteAnim then TickMageQteAnim(dt) end
 end
@@ -1579,10 +1952,16 @@ function M.ResetBattleOverlays()
     M.ResetMageSequence()
     JudgeTimer = 0.0
     SetChildShown(W.Battle, "JudgePopupText", false)
+    ResetChildTransform(W.Battle, "JudgePopupText")
     for _, side in ipairs({ "Ally", "Enemy" }) do
-        for i = 1, 3 do SetChildShown(W.Battle, "DamageNum_" .. side .. i, false) end
+        for i = 1, 3 do
+            local dName = "DamageNum_" .. side .. i
+            SetChildShown(W.Battle, dName, false)
+            ResetChildTransform(W.Battle, dName)
+        end
     end
     DamageTimers = {}
+    ResetBattleMotion()
     M.RefreshBarbarianRhythm(false)
     M.RefreshArcherCharge(false)
 end
@@ -1687,8 +2066,11 @@ end
         AddSkin("EnemySlot" .. i,      "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.92 }, { 0.08, 0.09, 0.12, 0.92 })
         AddSkin("EnemySelected" .. i,  "T_UI_PartyCardActive.png", { 0.95, 0.87, 0.69, 1.00 }, { 0.94, 0.78, 0.34, 0.25 })
     end
-    AddSkin("CommandPanel", "T_UI_CommandBg.png",   { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0.10, 0.94 })  -- UBorder
-    AddSkin("QteKeyBg",     "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
+    AddSkin("RibbonBg_Attack", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Skill",  "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Skill2", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Switch", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("QteKeyBg",        "T_UI_KeycapFrame.png",   { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
 
 -- Tier 2에서만 보이는 장식 (모두 Visibility 3 표시 전용이라 Opacity로 제어)
 local TIER2_DECOR = { "TopLeftCrest" }
@@ -1780,6 +2162,20 @@ local NON_BATTLE_SKINS = {
       col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
     { w = "Pause",    name = "BtnPauseQuit",
       col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.16, 0.24, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "Pause",    name = "BtnPauseSettings",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+    { w = "Title",    name = "BtnSettings",
+      col = { [0] = { 0.15, 0.15, 0.17, 0.92 }, [1] = { 0.10, 0.18, 0.26, 0.92 }, [2] = { 0.08, 0.10, 0.15, 0.90 } } },
+
+    -- JRPG_Settings.widget
+    { w = "Settings", name = "SettingsCard",      tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
+      col = { [0] = { 0.08, 0.08, 0.09, 0.96 }, [1] = { 0.80, 0.90, 1.00, 0.95 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "Settings", name = "SettingsTopBar",
+      col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
+    { w = "Settings", name = "SettingsTitle",
+      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.60, 0.92, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+    { w = "Settings", name = "BtnSettingsBack",
+      col = { [0] = { 0.18, 0.18, 0.20, 0.94 }, [1] = { 0.12, 0.24, 0.34, 0.94 }, [2] = { 0.11, 0.14, 0.20, 0.92 } } },
 
     -- JRPG_Boot.widget
     { w = "Boot",     name = "TopAccent",
@@ -1825,6 +2221,12 @@ local NON_BATTLE_SKINS = {
     { w = "Notice",   name = "NoticeTopBar",
       col = { [0] = { 0.42, 0.42, 0.44, 0.90 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } },
 }
+
+-- 설정 슬라이더 채움 색 (SetColor = USlider FillColor)
+for row = 1, 4 do
+    table.insert(NON_BATTLE_SKINS, { w = "Settings", name = "SliderSetting" .. row,
+        col = { [0] = { 0.72, 0.72, 0.76, 1.00 }, [1] = { 0.36, 0.78, 0.94, 1.00 }, [2] = { 0.85, 0.73, 0.47, 1.00 } } })
+end
 
 local function ApplyNonBattleSkins(tier)
     for _, s in ipairs(NON_BATTLE_SKINS) do

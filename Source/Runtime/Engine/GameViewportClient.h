@@ -52,6 +52,12 @@ public:
 		bExitRequested = false;
 		return bRequested;
 	}
+	// 켜면 Esc를 종료 요청 대신 게임 입력으로 넘긴다(일시정지 메뉴). Shift+Esc는 그대로 종료 요청이다.
+	// 월드가 바뀌면 꺼진다.
+	void SetEscapeHandledByGame(bool bHandled) { bEscapeHandledByGame = bHandled; }
+	bool IsEscapeHandledByGame() const { return bEscapeHandledByGame; }
+	// 이 Esc 입력이 게임으로 가야 하면 true (Shift를 누르고 있지 않을 때만)
+	bool ShouldForwardEscapeToGame() const;
 
 	// 게임 카메라 시점 계산
 	FSceneView CalcSceneView(const FRect& InViewRect);
@@ -135,6 +141,7 @@ private:
 	UEngine* Engine = nullptr;
 	UCameraComponent* CameraComponent = nullptr;
 	bool bExitRequested = false;
+	bool bEscapeHandledByGame = false;
 
 	// 화면에서 이 뷰포트가 차지하는 영역. 마우스 좌표를 바꿀 때 쓴다.
 	FRect Rect{};

@@ -28,7 +28,8 @@
 - `Field.Flow`: `jrpg_main.lua`가 채우는 전환 콜백 (`StartBattle(encounterId)`)
 - `Field.Enter(showWelcomeToast)` / `Field.Tick(dt, pressed)`
 - `Field.SelectSlot(idx)` / `Field.SwapWithReserve()` / `Field.ExecuteInteraction(target)`
-- `Field.SaveCheckpoint()` / `Field.RestoreCheckpoint()` (전투 직전 스냅샷 저장·복원, `SetGameValue` 숫자 키 사용)
+- `Field.SaveCheckpoint(encounterId, returnPosition?)` saves the run state and the supplied return position (defaults to the player's current position) before combat. `Field.SetCheckpointLevel(levelName, capsuleHalfHeight?)` registers the owning scene and optionally its player's world-space capsule half-height. With that dimension configured, proximity encounters project their return position outside the trigger and raycast down from the player's head height. The scene's player start is used if the direction is undefined or the ray finds no surface below its origin. `Field.RestoreCheckpoint()` restores the snapshot and returns the encounter ID on a successful in-run retry. The caller then starts that encounter. `Field.RestoreContinueCheckpoint()` restores the saved field position, run state, and defeated field actors after returning to the title. Its caller enters the normal field flow. Tutorial flags and elapsed time stay live across retries and title resumes.
+- `Field.HasContinueCheckpoint()` (UI-03) returns whether a saved checkpoint can be resumed. `jrpg_main.lua` assigns it to `UI.ContinueAvailable`, and the Title Continue button calls `Field.RestoreContinueCheckpoint()` and then `EnterField(false)`. A checkpoint level must be registered (`Field.SetCheckpointLevel`) for Continue to appear. `JRPG_Prototype.scene` installs none, so Continue shows only in Role C checkpoint scenes (for example `Test_C_Stage01_Checkpoint.scene`).
 
 ### 1.4 `jrpg_ui.lua` (소유: D)
 - `UI.W`: 생성된 위젯 테이블 (`Boot`, `Title`, `Dialogue`, `FieldHUD`, `Battle`, `Help`, `Credits`, `Result`, `GameOver`, `Pause`, `Notice`)
@@ -42,6 +43,15 @@
 - Battle feedback helpers (Role A):
   - `UI.ShowDodgePromptFeedback(msg, isWarning)` — displays `Battle.InputLocked` / `Battle.InputBlocked2D` feedback on `DodgePromptText`.
   - `UI.RefreshBattleBuffs(buffs)` — renders `Battle.BuffChanged` payload (`{ { id, turns, slotIdx? }, ... }`) into `BattleBuffText`.
+- Title and pause helpers (Role D, `UI-03`):
+  - `UI.ContinueAvailable` — overridable function that decides whether the Title shows Continue. Default: `Checkpoint.Valid` game value. `jrpg_main.lua` replaces it with `Field.HasContinueCheckpoint`.
+  - `UI.TITLE_CONTINUE_IDX = 5` — Title option index of `BtnContinue`.
+  - `UI.GetTitleOrder()` — returns `{ 1, 5, 6, 2, 3, 4 }` when Continue is available, otherwise `{ 1, 6, 2, 3, 4 }` (`6` = `UI.TITLE_SETTINGS_IDX`, UI-13).
+  - `UI.HitTestTitle(nx, ny)` — normalized-coordinate hit test for Title buttons (mouse input).
+  - `UI.Title` shows the saved checkpoint evolution stage (`Checkpoint.Evo.Stage`) when a checkpoint exists.
+  - `UI.IsPauseOpen()` — whether `JRPG_Pause.widget` is open.
+  - `UI.PAUSE_OPTION_COUNT = 4` — Resume, Settings, Title, Quit (UI-13).
+  - `UI.RefreshPauseMenu(cursor)` — highlights the pause option at `cursor` (1..`PAUSE_OPTION_COUNT`).
 
 ### 1.5 `jrpg_present.lua` (소유: D)
 - 연출과 효과음의 창구다. 함수 목록은 파일 맨 위 주석에 있다
@@ -92,6 +102,40 @@
 - `FX.PlayVfx(key, targetOrPos, opts)` — plays the mapped VFX when `Evo.Has("Particle")` is true, or `Evo.HasFor(vfxActor | target | opts.sourceActor, "Particle")` is true (Stage 8 Boss `bossException = "particle"`), or `opts.bossException` / `opts.force` is set.
 - `FX.SFX` event feedback keys: `input_locked`, `input_blocked2d`, `buff_apply`, `buff_expire`, `heal`, `hidden_path` (in addition to existing combat/UI keys).
 - Hitstop/timestop durations (`perfectHitstopMs`, `goodHitstopMs`, `parryTimestopMs`, `dodgeTimestopMs`) are read directly from `jrpg_data_party.lua` (`JUDGE_CONFIG`).
+
+### 1.8 Pause menu & Escape routing (`jrpg_main.lua` Role A + engine binding Role B, `UI-03`)
+
+- Engine global `SetEscapeHandledByGame(bool)` (`Source/Runtime/Script/LuaBindingsInput.cpp`, backed by `FGameViewportClient::SetEscapeHandledByGame` / `IsEscapeHandledByGame` / `ShouldForwardEscapeToGame`):
+  - `true`: `Escape` is forwarded to the game instead of ending play. `Shift+Esc` always ends PIE or standalone play.
+  - The flag resets on `SetWorld` and `Reset`.
+  - `jrpg_main.lua` sets it `true` in every state except `BOOT_SPLASH` and `TITLE`, and sets it `false` on `EndPlay`.
+- Pause flow (`jrpg_main.lua`):
+  - `Esc` in `FIELD` or `BATTLE` opens `JRPG_Pause.widget` (Resume / Settings / Title / Quit). It is blocked during help, `InputLock`, the evolution cutscene (`EvoCut.IsPlaying`), the 2D spiral, dialogue, and transitions.
+  - While open, the world is frozen by calling `StartHitStop(0.10, 0.0001)` every frame, `Battle.Tick` is skipped so the battle clock stays frozen, and the player is locked.
+  - Keys: `W`/`Up` and `S`/`Down` move, `Enter`/`Space` select, `Esc` resumes. Mouse clicks go to `BtnResume`, `BtnPauseSettings`, `BtnPauseTitle`, and `BtnPauseQuit`.
+  - Settings (UI-13) opens the settings overlay from the pause card. Closing pause also closes settings.
+  - Title calls `EnterTitle`. Quit calls `EnterBootSplash` because no engine quit API is exposed.
+  - Resume clears the hitstop with `StartHitStop(0, 1)`.
+
+### 1.9 Settings menu & audio/look bindings (`jrpg_ui.lua` / `jrpg_main.lua` Role A + D, C++ bindings Role B, `UI-13`)
+
+- Entry points: Title (`BtnSettings`, between Continue and How to Play) and Pause (`BtnPauseSettings`, between Resume and Title). The widget is `JRPG_Settings.widget` (viewport Z 48: above Pause 45, below Help 50).
+- Engine globals (Role B, exposed via `sol2`; the Lua side wraps each call in `pcall` and skips it if the global is missing):
+  - `SetUserVolume(channel, volume)` / `GetUserVolume(channel)` — `channel` is `"Master"` | `"Music"` | `"Effects"`, `volume` is `0..1`. Implemented by `FAudioDevice::SetUserVolume` / `GetUserVolume` (`Source/Runtime/Audio/AudioDevice.*`) and multiplied in `ComputeSourceParams` independently of the evolution audio gate (`Evo.Has("Audio")`). `Music` covers sounds played through an AudioComponent (BGM actors); `Effects` covers component-less `PlaySound2D` / `PlaySoundAtLocation`.
+  - `SetCameraLookSensitivity(scale)` (`Source/Runtime/Script/LuaBindingsInput.cpp`) sets `ATopDownPlayerController::CameraLookSensitivity`, clamped to `0.1..3`, and multiplies mouse yaw in `OnCameraRotate`. Returns `false` for other controllers.
+- `UI.SETTINGS` row table (`jrpg_ui.lua`): each row has `key`, `label`, `min`, `max`, `step`, `default`, `audio`, `fmt`, `apply`.
+  - Row 1: mouse sensitivity, `x0.25..x2.50`, step `0.05`, default `1.0`.
+  - Rows 2-4: master / music / effects volume, `0..100` (stored as `0..1`, step `0.05` = 5 units), default `100`, `audio = true`.
+- `UI.SETTINGS_BACK_ROW` (= row 5) and `UI.SETTINGS_ROW_COUNT` (= 5) — the back button is the last row.
+- Helpers:
+  - `UI.GetSettingValue(row)` / `UI.SetSettingValue(row, v)` — `SetSettingValue` snaps to the row's step, stores via `SetGameValue`, and calls `apply`.
+  - `UI.ApplySavedSettings()` — re-applies stored values; called by `CreateWidgets`.
+  - `UI.IsSettingsOpen()` / `UI.ToggleSettings(open)` / `UI.RefreshSettingsMenu(cursor)` / `UI.AdjustSetting(row, dir)`.
+  - `UI.TickSettings()` — polls slider drags and reverts locked audio rows.
+  - `UI.TITLE_SETTINGS_IDX = 6`.
+- Game value keys (per run, no disk save): `Settings.LookSensitivity`, `Settings.Volume.Master`, `Settings.Volume.Music`, `Settings.Volume.Effects`.
+- Volume rows are locked (dimmed, value `-`, note shown in `SettingsAudioNote`) until `Evo.Has("Audio")` (Stage 3).
+- Input (`jrpg_main.lua`): `OpenSettings` / `CloseSettings` / `TickSettingsMenu`. `W`/`S` moves the row, `A`/`D` adjusts, `Esc` or `Backspace` closes, and `Enter`/`Space` on the back row closes. While settings is open, title and pause input is blocked. On Title, `SetEscapeHandledByGame` is `true` while settings is open so `Esc` closes it instead of ending PIE.
 
 ---
 

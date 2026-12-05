@@ -48,10 +48,28 @@ void UWidget::Arrange(const FUIGeometry& ParentGeometry)
 	SetGeometry(R, S);
 }
 
+void UWidget::SetRenderScale(float SX, float SY)
+{
+	RenderScale.X = (SX > 0.01f) ? SX : 0.01f;
+	RenderScale.Y = (SY > 0.01f) ? SY : 0.01f;
+}
+
 void UWidget::SetGeometry(const FUIRect& InRect, float InScale)
 {
-	CachedRect = InRect;
-	CachedScale = InScale;
+	FUIRect Adjusted = InRect;
+	if (RenderScale.X != 1.0f || RenderScale.Y != 1.0f)
+	{
+		const float NewW = Adjusted.W * RenderScale.X;
+		const float NewH = Adjusted.H * RenderScale.Y;
+		Adjusted.X += (Adjusted.W - NewW) * 0.5f;
+		Adjusted.Y += (Adjusted.H - NewH) * 0.5f;
+		Adjusted.W = NewW;
+		Adjusted.H = NewH;
+	}
+	Adjusted.X += RenderOffset.X * InScale;
+	Adjusted.Y += RenderOffset.Y * InScale;
+	CachedRect = Adjusted;
+	CachedScale = InScale * ((RenderScale.X < RenderScale.Y) ? RenderScale.X : RenderScale.Y);
 }
 
 UWidget* UWidget::HitTest(float X, float Y)
