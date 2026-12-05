@@ -5,6 +5,7 @@
 ## 1. Audio Gate & Free-License Sourcing Boundaries
 
 - **Pre-Audio Silence (`Evo.Stage < 3`)**: `jrpg_evo_audio.lua` (Role B) mutes all world sound (`PlaySound2D` and `AudioComponent:PlayAudio()`) via `SetAudioGate(0)`. BGM and SFX still trigger normally in Lua so audio fades in smoothly (`Audio.FadeTime = 1.0s`) the moment Stage 3 Boss (`공명의 수호자`) is defeated.
+- **3-Tier Audio Evolution (`Evo.Stage >= 3`, Planned in `AUDIO-05`)**: Mirrors UI evolution by progressing both BGM (5 tracks) and standard SFX (21 cues) from retro 8-bit chiptune to full modern arrangement as `Evo.Stage` advances (details in Section 6). Boss 3 exception cues under `Content/Sounds/Boss3/` remain isolated and unaffected.
 - **License Rules (Aligned with Role B `EVO-04`)**:
   - Allowed: `CC0` / Public Domain, `CC-BY 4.0` (with attribution in `jrpg_text.lua` `STAFF_ROLL_PAGES`), or original procedural/synthesized WAVs.
   - Forbidden: Commercial game rips, copyrighted anime/Eurobeat tracks, or unverified third-party audio. Prototype file `HitoriProject/Content/Sounds/Dejavu.mp3` is excluded from final shipping builds and will be replaced during `AUDIO-01`.
@@ -86,3 +87,23 @@ Every playable stage scene (and the reusable `STAGE-02` stage template) must inc
 - **Actor Placement**: Place near world origin `(0, 0, 0)` under a shared `Audio` folder/group; BGM playback is 2D/non-spatialized.
 - **Auto-Play Disabled**: `bAutoPlay` must be `false` so `FX.PlayBgm(key)` owns single-track exclusivity (`StopAudio()` on previous actor before `PlayAudio()` on the new actor).
 - **Missing Actor Safety**: If a test scene omits a BGM actor, `FX.PlayBgm` logs once per actor name and continues without error.
+
+## 6. Three-Tier Audio Evolution (`AUDIO-05`)
+
+To align sound design with the 9-stage engine evolution theme, unlocked BGM (5 tracks: `title`, `field`, `battle`, `boss`, `ending`) and standard SFX (21 cues in Section 3.1) evolve across 3 fidelity tiers based on `Evo.Stage`:
+
+| Audio Tier | `Evo.Stage` Range | Musical & Sound Character | Asset Subfolder Convention |
+|---|---|---|---|
+| Tier 0 (Muted) | `0..2` | Complete silence except Boss 3 exception SFX (`Content/Sounds/Boss3/`). | N/A (gated by `SetAudioGate(0)`) |
+| Tier 1 (`8-bit Chiptune`) | `3..5` | Retro NES/FC-style pulse/square melody, triangle bass, noise percussion; crisp 8-bit bleep/noise SFX. | `Content/Sounds/BGM/T1/` & `Content/Sounds/SFX/T1/` |
+| Tier 2 (`16-bit / Synth`) | `6..8` | 16-bit / FM-synth arrangement with richer polyphony, stereo/layered pads, and fuller synthesized SFX (aligns with Stage 6 Lighting unlock). | `Content/Sounds/BGM/T2/` & `Content/Sounds/SFX/T2/` |
+| Tier 3 (`Full Arrangement`) | `9+` (Final Boss & Ending) | Completed full-fidelity orchestral/electronic arrangement and polished combat/UI SFX. | `Content/Sounds/BGM/` & `Content/Sounds/SFX/` (canonical full paths, or `T3/` if separated) |
+
+### 6.1 Runtime Switching & Fallback Rules (`jrpg_fx.lua`)
+
+- **Asset Branching in Lua**: No C++ DSP filter or audio-engine rewrite is required. `jrpg_fx.lua` resolves the active tier via `FX.GetAudioTier(evoStage)` (`0` for `< 3`, `1` for `3..5`, `2` for `6..8`, `3` for `>= 9`) and selects the tier-specific WAV path for `FX.PlayBgm` and `FX.PlaySfx`.
+- **Single-Actor Compatibility**: `FX.PlayBgm` applies the resolved tier WAV path via `SetAudioSound(path)` before `PlayAudio()`, so scene BGM actors (`BGM_Field`, `BGM_Battle`, `BGM_Boss`, `BGM_Ending`) do not need tier-duplicated actors.
+- **Boundary Transition Refresh**: When `Evo.Stage` crosses a tier boundary (`2 -> 3`, `5 -> 6`, `8 -> 9`, or debug jump via `F7`/`F8`), `FX.OnAudioTierChanged(newStage)` re-triggers the currently active BGM track on the new tier cleanly.
+- **Graceful Fallback**: If a tier-specific WAV file is missing for any cue, `jrpg_fx.lua` falls back to the canonical Tier 3 / base path in `FX.BGM_PATHS` / `FX.SFX` without crashing.
+- **Path-Isolation Guarantee**: `boss3Only` keys (`FX.BOSS3_KEYS`) bypass tier lookup and always resolve strictly to `Content/Sounds/Boss3/` to preserve zero pre-Audio mute leaks.
+- **Asset Generation & Licensing**: Tier 1 and Tier 2 WAVs must obey Section 1 free-license rules (generated deterministically via `Tools/Audio/` Python scripts or verified CC0/CC-BY 4.0 sources with attribution in `STAFF_ROLL_PAGES`).
