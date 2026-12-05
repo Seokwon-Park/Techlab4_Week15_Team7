@@ -22,6 +22,12 @@ void UProgressBar::Paint(FUIDrawList& DrawList, float ParentOpacity) const
 
 	const float Opacity = ParentOpacity * RenderOpacity;
 
+	if (BarFillType == EProgressBarFillType::RadialClockwise)
+	{
+		PaintRadial(DrawList, Opacity);
+		return;
+	}
+
 	FLinearColor Background = BackgroundColor;
 	Background.A *= Opacity;
 	DrawList.AddRect(CachedRect, Background);
@@ -91,4 +97,39 @@ void UProgressBar::Paint(FUIDrawList& DrawList, float ParentOpacity) const
 		FillColor.A *= Opacity;
 		DrawList.AddRect(MakeFillRect(Ratio), FillColor);
 	}
+}
+
+void UProgressBar::PaintRadial(FUIDrawList& DrawList, float Opacity) const
+{
+	// 화면 좌표는 Y가 아래로 향하므로 각도가 커지면 시계방향이다. -π/2 = 12시.
+	constexpr float Pi = 3.14159265359f;
+	constexpr float Start = -Pi * 0.5f;
+	constexpr int32 FullSegments = 64;
+
+	const FVector2 Center(CachedRect.X + CachedRect.W * 0.5f, CachedRect.Y + CachedRect.H * 0.5f);
+	const float OuterR = FMath::Min(CachedRect.W, CachedRect.H) * 0.5f;
+	if (OuterR <= 0.0f) return;
+	const float InnerR = OuterR * FMath::Clamp(RadialInnerRatio, 0.0f, 0.98f);
+
+	// 테두리 여백은 링 두께 방향으로만 적용한다.
+	const float Pad = FMath::Max(0.0f, BorderPadding.X * CachedScale);
+	const float FillOuter = FMath::Max(InnerR, OuterR - Pad);
+	const float FillInner = FMath::Min(FillOuter, InnerR + Pad);
+
+	FLinearColor Background = BackgroundColor;
+	Background.A *= Opacity;
+	DrawList.AddArcBand(Center, InnerR, OuterR, Start, Start + Pi * 2.0f, Background, FullSegments);
+
+	auto DrawFill = [&](float R, FLinearColor Color)
+	{
+		if (R <= 0.0f || FillOuter <= FillInner) return;
+		Color.A *= Opacity;
+		const int32 Segments = FMath::Max(2, static_cast<int32>(FullSegments * R + 0.5f));
+		DrawList.AddArcBand(Center, FillInner, FillOuter, Start, Start + Pi * 2.0f * R, Color, Segments);
+	};
+
+	const float Ratio = FMath::Clamp(Percent, 0.0f, 1.0f);
+	const float TrailRatio = FMath::Clamp(TrailPercent, 0.0f, 1.0f);
+	if (TrailRatio > Ratio) DrawFill(TrailRatio, TrailColor);
+	DrawFill(Ratio, FillColorAndOpacity);
 }

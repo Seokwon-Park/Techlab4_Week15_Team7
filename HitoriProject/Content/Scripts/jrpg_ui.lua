@@ -179,10 +179,16 @@ local function SetChildVisible(root, name, visible)
     if w then w.Visible = visible end
 end
 
+local TIMING_TRACK_W = (780.0 - 36.0) * (0.94 - 0.06) -- TimingPanel(780, Padding 18*2) * Anchors(0.06..0.94)
 local function SetChildSlider(root, name, val)
     if not root or not root:IsValid() then return end
+    local v = math.max(0.0, math.min(1.0, val))
     local w = root:Find(name)
-    if w then w:SetValue(math.max(0.0, math.min(1.0, val))) end
+    if w then w:SetValue(v) end
+    if name == "TimingSlider" then
+        local needle = root:Find("TimingNeedle")
+        if needle then needle:SetRenderOffset((v - 0.5) * TIMING_TRACK_W, 0.0) end
+    end
 end
 
 local function SetChildPercent(root, name, val)
@@ -1160,7 +1166,7 @@ function M.RefreshQte(Battle, active)
     local mult = (Battle.qteHitMult and (hits * Battle.qteHitMult)) or (1.0 + hits * 0.28)
     local estDmg = active and math.floor(S.GetHeroEffectiveAtk(active) * mult) or 0
     SetChildSlider(W.Battle, "QteTimerBar", math.max(0, (Battle.qteTimer or 0) / math.max(0.1, Battle.qteDuration or 3.0)))
-    SetChildText(W.Battle, "QteTimerText", string.format("남은 시간 : %.1fs", math.max(0.0, Battle.qteTimer or 0.0)))
+    SetChildText(W.Battle, "QteTimerText", string.format("%.1f초", math.max(0.0, Battle.qteTimer or 0.0)))
     if Battle.qteSequenceText then
         SetChildText(W.Battle, "QteSeqText", Battle.qteSequenceText)
     end
@@ -1287,30 +1293,99 @@ end
 -- ---------------------------------------------------------------- 회피 격자 (5칸)
 local DODGE_CELLS = { "Center", "Up", "Down", "Left", "Right" }
 
+-- ---------------------------------------------------------------- 방어 키 가이드 (화면 좌측 하단, UI-14)
+-- 줄마다 키캡 + 행동 이름 + 아래 구분선. 2D에서는 W/S 줄을 숨기고, 속성 때문에 못 쓰는 행동은 흐리게 "불가"로 바꾼다.
+local KEY_GUIDE_ROWS = {
+    { id = "Parry",   label = "쳐내기",       blocked = "쳐내기 불가", keys = 1 },
+    { id = "DodgeLR", label = "회피",         blocked = "회피 불가",   keys = 2 },
+    { id = "DodgeUD", label = "점프 / 숙이기", blocked = "회피 불가",   keys = 2 },
+}
+
+local function SetKeyGuideRow(row, shown, blocked)
+    local parts = { "KeyGuideLabel_" .. row.id, "KeyGuideLine_" .. row.id }
+    for k = 1, row.keys do
+        table.insert(parts, "KeyGuideCap_" .. row.id .. k)
+        table.insert(parts, "KeyGuideKey_" .. row.id .. k)
+    end
+    for _, part in ipairs(parts) do
+        SetChildOpacity(W.Battle, part, (not shown) and 0.0 or (blocked and 0.38 or 1.0))
+    end
+    SetChildText(W.Battle, "KeyGuideLabel_" .. row.id, blocked and row.blocked or row.label)
+end
+
+-- element: "fire"면 쳐내기 불가, "electric"이면 회피 불가 (판정 규칙은 jrpg_battle_judge)
+function M.ShowDefenseKeyGuide(is3D, element)
+    SetChildVisible(W.Battle, "DefenseKeyGuide", true)
+    for _, row in ipairs(KEY_GUIDE_ROWS) do
+        local shown = is3D or row.id ~= "DodgeUD"
+        local blocked = (row.id == "Parry" and element == "fire")
+            or (row.id ~= "Parry" and element == "electric")
+        SetKeyGuideRow(row, shown, blocked)
+    end
+end
+
+function M.HideDefenseKeyGuide()
+    SetChildVisible(W.Battle, "DefenseKeyGuide", false)
+end
+
 -- attackCells: { center = true, left = true } 또는 { "center", "left" }
--- is3D == false 이면 위(W)/아래(S) 칸을 숨긴다.
-function M.ShowDodgeGrid(attackCells, is3D, promptText)
+-- is3D == false 이면 위(W)/아래(S) 칸을 숨긴다. element = 다음 타격 속성 (키 가이드 표시용, 선택)
+function M.ShowDodgeGrid(attackCells, is3D, promptText, element)
     local danger = {}
     for k, v in pairs(attackCells or {}) do
         if type(k) == "number" then danger[string.lower(v)] = true
         elseif v then danger[string.lower(k)] = true end
     end
+    local el = string.lower(tostring(element or "none"))
+    local dodgeOnly = (el == "fire")
+    local hasSafeDir = false
+    for _, dir in ipairs({ "Up", "Down", "Left", "Right" }) do
+        local en = is3D or (dir ~= "Up" and dir ~= "Down")
+        if en and not danger[string.lower(dir)] then hasSafeDir = true end
+    end
+    local parryOnly = (el == "electric") or (not hasSafeDir)
+
     SetChildVisible(W.Battle, "DodgeGridPanel", true)
+    M.SetDodgeGridFocus(nil, nil, 0.0)
     for _, cell in ipairs(DODGE_CELLS) do
         local enabled = is3D or (cell ~= "Up" and cell ~= "Down")
         local isDanger = enabled and danger[string.lower(cell)] == true
         SetChildShown(W.Battle, "DodgeCell_" .. cell, enabled)
         SetChildShown(W.Battle, "DodgeCellLabel_" .. cell, enabled)
-        if isDanger then
-            local d = M.DANGER_COLOR
-            SetChildColor(W.Battle, "DodgeCell_" .. cell, d[1], d[2], d[3], 0.78)
-        else
-            SetChildColor(W.Battle, "DodgeCell_" .. cell, 0.16, 0.18, 0.24, 0.55)
+        if enabled then
+            if cell == "Center" then
+                if dodgeOnly then
+                    local d = M.DANGER_COLOR
+                    SetChildColor(W.Battle, "DodgeCell_Center", d[1], d[2], d[3], 0.90)
+                    SetChildText(W.Battle, "DodgeCellLabel_Center", "!")
+                    SetChildColor(W.Battle, "DodgeCellLabel_Center", 1.0, 1.0, 1.0, 0.95)
+                elseif parryOnly then
+                    -- 쳐내기 전용(전기·전체 공격·2D 수평 베기): 중앙 코어를 금빛 [E]로 강하게 강조
+                    SetChildColor(W.Battle, "DodgeCell_Center", 1.00, 0.84, 0.28, 0.98)
+                    SetChildText(W.Battle, "DodgeCellLabel_Center", "E")
+                    SetChildColor(W.Battle, "DodgeCellLabel_Center", 0.16, 0.10, 0.02, 1.0)
+                else
+                    local d = M.DANGER_COLOR
+                    SetChildColor(W.Battle, "DodgeCell_Center", d[1], d[2], d[3], isDanger and 0.86 or 0.35)
+                    SetChildText(W.Battle, "DodgeCellLabel_Center", "E")
+                    SetChildColor(W.Battle, "DodgeCellLabel_Center", 1.00, 0.92, 0.56, 0.96)
+                end
+            else
+                if isDanger or parryOnly then
+                    local d = M.DANGER_COLOR
+                    SetChildColor(W.Battle, "DodgeCell_" .. cell, d[1], d[2], d[3], 0.84)
+                    SetChildColor(W.Battle, "DodgeCellLabel_" .. cell, 1.0, 0.72, 0.72, 0.48)
+                else
+                    -- 안전한 회피 방향 쐐기는 어두운 검/회색 + 밝은 흰 글자로 차분하게 구분
+                    SetChildColor(W.Battle, "DodgeCell_" .. cell, 0.22, 0.24, 0.28, 0.90)
+                    SetChildColor(W.Battle, "DodgeCellLabel_" .. cell, 0.95, 0.96, 0.98, 1.0)
+                end
+            end
         end
     end
-    SetChildText(W.Battle, "DodgePromptText", promptText
-        or (is3D and "회피 [A / D / W / S]   |   쳐내기 [E]" or "회피 [A / D]   |   쳐내기 [E]"))
+    SetChildText(W.Battle, "DodgePromptText", promptText or "")
     SetChildColor(W.Battle, "DodgePromptText", 0.94, 0.94, 0.96, 1.0)
+    M.ShowDefenseKeyGuide(is3D, element)
 end
 
 -- Battle.InputLocked / Battle.InputBlocked2D 이벤트 피드백 표시 (DodgePromptText)
@@ -1355,8 +1430,44 @@ function M.RefreshBattleBuffs(buffs)
     return #tags
 end
 
-function M.HideDodgeGrid()
+-- keepKeyGuide: 연타 사이처럼 적 턴이 이어질 때는 키 가이드를 남겨 깜빡이지 않게 한다
+function M.HideDodgeGrid(keepKeyGuide)
     SetChildVisible(W.Battle, "DodgeGridPanel", false)
+    ResetChildTransform(W.Battle, "DodgeGridPanel")
+    SetChildOpacity(W.Battle, "DodgeGridPanel", 1.0)
+    ResetChildTransform(W.Battle, "DodgeTimingRing")
+    SetChildOpacity(W.Battle, "DodgeTimingRing", 0.0)
+    if not keepKeyGuide then M.HideDefenseKeyGuide() end
+end
+
+-- 방향 쐐기 컴퍼스 + 수축 타이밍 링 (UI-14).
+-- 캐릭터 위가 아닌 하단 중앙 타이밍창 위치(Y=0.70)에 고정 표시하고, 외곽 마름모 링만 타격 순간에 맞춰 수축한다.
+M.DODGE_GRID = {
+    baseScale  = 0.86,   -- 고정 크기 (시선 흔들림 방지)
+    ringFrom   = 1.62,   -- 예고 직후 타이밍 링 배율
+    ringTo     = 0.84,   -- 타격 순간 타이밍 링 배율
+}
+
+-- screenX/Y는 하위 호환용으로 받되, 위치는 하단 중앙 타이밍창 자리에 고정 유지. t: 0(예고 직후) ~ 1(타격 순간)
+function M.SetDodgeGridFocus(screenX, screenY, t)
+    local cfg = M.DODGE_GRID
+    t = math.max(0.0, math.min(1.0, t or 0.0))
+    SetChildRenderOffset(W.Battle, "DodgeGridPanel", 0.0, 0.0)
+    local scale = cfg.baseScale
+    if t > 0.85 then scale = scale + 0.04 * math.sin((t - 0.85) / 0.15 * math.pi) end
+    SetChildRenderScale(W.Battle, "DodgeGridPanel", scale, scale)
+    local fadeIn = math.min(1.0, t / 0.12)
+    SetChildOpacity(W.Battle, "DodgeGridPanel", 0.35 + 0.65 * fadeIn)
+
+    -- 외곽 마름모 링이 타격 시각(t=1)에 맞춰 컴퍼스 코어로 수축
+    local ringScale = cfg.ringFrom + (cfg.ringTo - cfg.ringFrom) * t
+    SetChildRenderScale(W.Battle, "DodgeTimingRing", ringScale, ringScale)
+    SetChildOpacity(W.Battle, "DodgeTimingRing", 0.30 + 0.70 * t)
+    if t > 0.75 then
+        SetChildColor(W.Battle, "DodgeTimingRing", 1.00, 0.90, 0.38, 1.0)
+    else
+        SetChildColor(W.Battle, "DodgeTimingRing", 1.00, 0.46, 0.46, 0.90)
+    end
 end
 
 -- ---------------------------------------------------------------- 판정 팝업 · 피해 숫자
@@ -1636,9 +1747,11 @@ local function TickDiamondPressAnim(dt)
     end
 end
 
-local TickMageQteAnim
-
+local TickMageQte     -- 아래 마법사 키캡 구역에서 채운다 (UI-14)
+local TickChargeRing  -- 아래 궁수 차징 링 구역에서 채운다 (UI-14)
 function M.TickBattleOverlays(dt)
+    if TickMageQte then TickMageQte(dt) end
+    if TickChargeRing then TickChargeRing(dt) end
     if JudgeTimer > 0 then
         JudgeTimer = JudgeTimer - dt
         if JudgeTimer <= 0 then
@@ -1672,7 +1785,7 @@ function M.TickBattleOverlays(dt)
     end
     TickBattleMotion(dt)
     TickDiamondPressAnim(dt)
-    if TickMageQteAnim then TickMageQteAnim(dt) end
+    -- ── 전투 오버레이 틱 완료 ──
 end
 
 -- ---------------------------------------------------------------- 직업 기술 UI
@@ -1688,192 +1801,225 @@ function M.RefreshBarbarianRhythm(active, count, maxCount, flashAlpha)
     SetChildOpacity(W.Battle, "RhythmBeatFlash", flashAlpha or 0.0)
 end
 
--- 활 딜러 정밀사격: stageIdx 0~3 (판정 칸 100/60/35/20%), chargeRatio 0~1, mult = 표시 배율(생략 시 기본표)
-local CHARGE_ZONE_PCT  = { [0] = 100, 60, 35, 20 }
-local CHARGE_MULT      = { [0] = 2.0, 3.0, 4.0, 5.0 }
-function M.RefreshArcherCharge(active, stageIdx, chargeRatio, mult)
-    SetChildShown(W.Battle, "ChargeStageText", active)
-    SetChildShown(W.Battle, "ChargeBar", active)
-    SetChildShown(W.Battle, "TimingPrompt", not active)   -- 같은 자리에 겹치므로 차징 중에는 숨긴다
-    local stage = math.max(0, math.min(3, math.floor(stageIdx or 0)))
-    for z = 0, 3 do
-        SetChildShown(W.Battle, "ChargeZone_" .. z, active and z == stage)
-    end
-    if not active then return end
-    SetChildPercent(W.Battle, "ChargeBar", chargeRatio or 0.0)
-    SetChildText(W.Battle, "ChargeStageText",
-        string.format("차징 %d단계  ·  판정 칸 %d%%  ·  x%.1f", stage, CHARGE_ZONE_PCT[stage], mult or CHARGE_MULT[stage]))
-end
-
--- 마법사 주문 캐스팅: 앞 키를 누르면 커지며 알파 0으로 사라지고, 뒤 키들이 부드럽게 앞으로 밀려온다
-local MAGE_SLOT_MAX       = 10
-local MAGE_FRONT_X        = -215.0
-local MAGE_STEP_X         = 66.0
-local MAGE_FRONT_BG       = 74.0
-local MAGE_QUEUE_BG       = 54.0
-local MAGE_FRONT_FONT     = 36.0
-local MAGE_QUEUE_FONT     = 24.0
-local MAGE_PRESS_DUR      = 0.28
-local MAGE_PRESS_SCALE    = 1.90
-local MAGE_SLIDE_SPEED    = 18.0
-
-local MageQte = {
-    active = false,
-    count = 0,
-    currentIdx = 1,
-    slots = {},
+-- ---------------------------------------------------------------- 궁수 정밀사격 차징 링 (UI-14)
+-- 궁수 오른쪽에 도넛 링(ChargeRingPanel)을 띄운다. 12시부터 시계방향으로 차고, 다 차면 최대 차징.
+-- 눈금 3개(4시·8시·12시)가 1·2·최대 단계 문턱이다 (차징 1.2초 기준 1/3, 2/3, 끝).
+M.ARCHER_RING = {
+    chestZ = 1.2,                       -- 궁수 발밑에서 링 높이를 잴 기준 (m)
+    offsetX = 160.0, offsetY = -20.0,   -- 그 화면 위치에서 오른쪽으로 (1920x1080 기준 px)
+    follow = 14.0,                      -- 카메라가 움직일 때 따라가는 빠르기
+    minX = 0.08, maxX = 0.92, minY = 0.12, maxY = 0.78,
+    popSec = 0.18, popScale = 0.14,     -- 단계가 오를 때 한 번 튀는 크기
+    colors = { [0] = { 0.55, 0.72, 0.58 }, { 0.30, 0.92, 0.42 }, { 0.30, 1.00, 0.70 }, { 1.00, 0.84, 0.30 } },
+    labels = { [0] = "차징", "1단계", "2단계", "MAX" },
 }
+local CHARGE_MULT = { [0] = 2.0, 2.5, 3.5, 5.0 }
+local ChargeRing = { active = false, actor = nil, x = nil, y = nil, stage = 0, ratio = 0.0, pop = 0.0, t = 0.0 }
 
-function M.ResetMageSequence()
-    MageQte.active = false
-    MageQte.count = 0
-    MageQte.currentIdx = 1
-    MageQte.slots = {}
-    if W.Battle and W.Battle:IsValid() then
-        for i = 1, MAGE_SLOT_MAX do
-            SetChildVisible(W.Battle, "QteSlot_" .. i, false)
+-- stageIdx 0~3, chargeRatio 0~1, mult = 표시 배율(생략 시 기본표), actor = 링을 붙일 궁수 (없으면 화면 가운데 오른쪽)
+function M.RefreshArcherCharge(active, stageIdx, chargeRatio, mult, actor)
+    local cfg = M.ARCHER_RING
+    -- 예전 타이밍 바 차징 표시는 링이 대신한다
+    SetChildShown(W.Battle, "ChargeStageText", false)
+    SetChildShown(W.Battle, "ChargeBar", false)
+    for z = 0, 3 do SetChildShown(W.Battle, "ChargeZone_" .. z, false) end
+    SetChildShown(W.Battle, "TimingPrompt", false)
+
+    if not active then
+        if ChargeRing.active then
+            SetChildVisible(W.Battle, "ChargeRingPanel", false)
+            ResetChildTransform(W.Battle, "ChargeRingPanel")
+            ResetChildTransform(W.Battle, "ChargeRingGlow")
         end
-    end
-end
-
-local function ApplyMageSlot(i, x, y, bgSize, fontSize, opacity, r, g, b, tr, tg, tb)
-    if not (W.Battle and W.Battle:IsValid()) then return end
-    local slotW = W.Battle:Find("QteSlot_" .. i)
-    if not slotW then return end
-    slotW.Visible = (opacity > 0.01)
-    if not slotW.Visible then return end
-    pcall(function() slotW:SetPosition(x, y) end)
-    slotW.Opacity = math.max(0.0, math.min(1.0, opacity))
-
-    local bg = W.Battle:Find("QteSlotBg_" .. i)
-    if bg then
-        pcall(function() bg:SetOffsets(0.0, 0.0, bgSize, bgSize) end)
-        pcall(function() bg:SetColor(r, g, b, 0.96) end)
-    end
-    local txt = W.Battle:Find("QteSlotTxt_" .. i)
-    if txt then
-        pcall(function() txt:SetFontSize(fontSize) end)
-        pcall(function() txt:SetOffsets(0.0, 0.0, bgSize, bgSize) end)
-        pcall(function() txt:SetColor(tr, tg, tb, 1.0) end)
-    end
-end
-
-TickMageQteAnim = function(dt)
-    if not MageQte.active then return end
-    if not (W.Battle and W.Battle:IsValid()) then
-        MageQte.active = false
-        return
-    end
-    local qtePanel = W.Battle:Find("QtePanel")
-    if qtePanel and not qtePanel.Visible then
-        M.ResetMageSequence()
+        ChargeRing.active, ChargeRing.actor, ChargeRing.x, ChargeRing.y = false, nil, nil, nil
         return
     end
 
-    local lerpT = math.min(1.0, 1.0 - math.exp(-MAGE_SLIDE_SPEED * math.max(0.0, dt)))
-    local curIdx = MageQte.currentIdx
+    local stage = math.max(0, math.min(3, math.floor(stageIdx or 0)))
+    if not ChargeRing.active then
+        ChargeRing.active, ChargeRing.stage, ChargeRing.pop, ChargeRing.t = true, stage, 0.0, 0.0
+        SetChildVisible(W.Battle, "ChargeRingPanel", true)
+    elseif stage > ChargeRing.stage then
+        ChargeRing.pop = cfg.popSec
+    end
+    ChargeRing.stage = stage
+    ChargeRing.ratio = math.max(0.0, math.min(1.0, chargeRatio or 0.0))
+    if actor then ChargeRing.actor = actor end
 
-    for i = 1, MageQte.count do
-        local st = MageQte.slots[i]
-        if st then
-            if st.pressElapsed ~= nil then
-                st.pressElapsed = st.pressElapsed + dt
-                local t = math.min(1.0, st.pressElapsed / MAGE_PRESS_DUR)
-                if t >= 1.0 then
-                    SetChildVisible(W.Battle, "QteSlot_" .. i, false)
-                else
-                    local easeOut = 1.0 - (1.0 - t) * (1.0 - t)
-                    local scale = 1.0 + (MAGE_PRESS_SCALE - 1.0) * easeOut
-                    local bg = MAGE_FRONT_BG * scale
-                    local fs = MAGE_FRONT_FONT * scale
-                    local alpha = math.max(0.0, 1.0 - t)
-                    local y = -14.0 * easeOut
-                    ApplyMageSlot(i, st.x, y, bg, fs, alpha, 1.0, 0.92, 0.42, 1.0, 0.96, 0.60)
-                end
-            else
-                local rel = i - curIdx
-                local targetX = MAGE_FRONT_X + rel * MAGE_STEP_X
-                local targetBg = (rel == 0) and MAGE_FRONT_BG or MAGE_QUEUE_BG
-                local targetFs = (rel == 0) and MAGE_FRONT_FONT or MAGE_QUEUE_FONT
+    local c = cfg.colors[stage]
+    SetChildPercent(W.Battle, "ChargeRing", ChargeRing.ratio)
+    SetChildColor(W.Battle, "ChargeRing", c[1], c[2], c[3], 1.0)
+    SetChildColor(W.Battle, "ChargeRingGlow", c[1], c[2], c[3], 1.0)
+    SetChildText(W.Battle, "ChargeRingMult", string.format("x%.1f", mult or CHARGE_MULT[stage]))
+    SetChildText(W.Battle, "ChargeRingLabel", (ChargeRing.ratio <= 0.0) and "SPACE 홀드" or cfg.labels[stage])
+    SetChildColor(W.Battle, "ChargeRingLabel", c[1], c[2], c[3], 1.0)
+    SetChildColor(W.Battle, "ChargeRingMult", 1.0, stage == 3 and 0.92 or 1.0, stage == 3 and 0.62 or 1.0, 1.0)
+    for i = 1, 3 do   -- 지나온 문턱 눈금은 단계 색으로 물든다
+        if stage >= i then SetChildColor(W.Battle, "ChargeRingTick" .. i, c[1], c[2], c[3], 1.0)
+        else SetChildColor(W.Battle, "ChargeRingTick" .. i, 0.92, 0.96, 0.92, 0.85) end
+    end
+end
 
-                st.x = st.x + (targetX - st.x) * lerpT
-                st.bgSize = st.bgSize + (targetBg - st.bgSize) * lerpT
-                st.fontSize = st.fontSize + (targetFs - st.fontSize) * lerpT
-
-                local baseAlpha = (rel == 0) and 1.0 or 0.84
-                if st.x > 270.0 then
-                    baseAlpha = baseAlpha * math.max(0.0, 1.0 - (st.x - 270.0) / 70.0)
-                end
-
-                if rel == 0 then
-                    ApplyMageSlot(i, st.x, 0.0, st.bgSize, st.fontSize, baseAlpha, 1.0, 0.92, 0.44, 1.0, 0.95, 0.48)
-                else
-                    ApplyMageSlot(i, st.x, 0.0, st.bgSize, st.fontSize, baseAlpha, 0.78, 0.84, 1.0, 0.88, 0.92, 1.0)
-                end
-            end
+TickChargeRing = function(dt)
+    if not ChargeRing.active then return end
+    local cfg = M.ARCHER_RING
+    local tx, ty = cfg.offsetX, cfg.offsetY
+    local a = ChargeRing.actor
+    if a and a:IsValid() and ProjectWorldToScreen then
+        local p = a.Location
+        local x, y, ok = ProjectWorldToScreen(FVector(p.x, p.y, p.z + cfg.chestZ))
+        if ok then
+            tx = (x - 0.5) * DESIGN_W + cfg.offsetX
+            ty = (y - 0.5) * DESIGN_H + cfg.offsetY
         end
     end
+    tx = math.max((cfg.minX - 0.5) * DESIGN_W, math.min((cfg.maxX - 0.5) * DESIGN_W, tx))
+    ty = math.max((cfg.minY - 0.5) * DESIGN_H, math.min((cfg.maxY - 0.5) * DESIGN_H, ty))
+    if not ChargeRing.x then
+        ChargeRing.x, ChargeRing.y = tx, ty
+    else
+        local k = 1.0 - math.exp(-cfg.follow * dt)
+        ChargeRing.x = ChargeRing.x + (tx - ChargeRing.x) * k
+        ChargeRing.y = ChargeRing.y + (ty - ChargeRing.y) * k
+    end
+    SetChildRenderOffset(W.Battle, "ChargeRingPanel", ChargeRing.x, ChargeRing.y)
+
+    ChargeRing.t = ChargeRing.t + dt
+    ChargeRing.pop = math.max(0.0, ChargeRing.pop - dt)
+    local scale = 1.0 + cfg.popScale * EaseOutCubic(ChargeRing.pop / cfg.popSec)
+    local glowAlpha, glowScale = 0.10 + 0.25 * ChargeRing.ratio, 1.0
+    if ChargeRing.stage >= 3 then   -- 최대 차징: 링이 맥박치고 바깥 빛이 크게 숨쉰다
+        local wave = math.sin(ChargeRing.t * 9.0)
+        scale = scale + 0.03 * wave
+        glowAlpha, glowScale = 0.60 + 0.30 * wave, 1.06 + 0.06 * wave
+    end
+    SetChildRenderScale(W.Battle, "ChargeRingPanel", scale, scale)
+    SetChildOpacity(W.Battle, "ChargeRingGlow", glowAlpha)
+    SetChildRenderScale(W.Battle, "ChargeRingGlow", glowScale, glowScale)
 end
 
 -- 마법사 주문 캐스팅: keys = { "W", "A", ... }, currentIdx = 다음에 입력할 번호 (#keys + 1 이면 완료)
+-- ---------------------------------------------------------------- 마법사 주문 키캡 (UI-14)
+-- 키캡 10개를 한 줄로 늘어놓는다. 눌러야 할 키캡은 위로 살짝 올라와 금빛으로, 누른 키캡은 아래로 내려가 검게.
+-- 누를 때마다 그 키캡에서 작은 원(T_UI_QteRing)이 퍼진다. 위치·색 변화는 TickMageQte가 부드럽게 따라간다.
+M.MAGE_QTE = {
+    capCount = 10, capStep = 60,          -- JRPG_Battle.widget QteCap1..10 간격 (52px + 8px)
+    lift = -12.0, liftScale = 1.16,       -- 눌러야 할 키캡
+    sink = 4.0, sinkScale = 0.94,         -- 누른 키캡
+    follow = 18.0,                        -- 목표 위치로 따라가는 빠르기 (클수록 즉시)
+    ringSec = 0.32, ringFrom = 0.45, ringTo = 1.5,
+    capPending = { 0.96, 0.96, 0.98, 1.00 }, keyPending = { 0.12, 0.13, 0.16, 1.00 },
+    capCurrent = { 1.00, 0.95, 0.74, 1.00 }, keyCurrent = { 0.56, 0.34, 0.04, 1.00 },
+    capDone    = { 0.15, 0.16, 0.19, 0.92 }, keyDone    = { 0.40, 0.42, 0.46, 0.85 },
+}
+local QteCaps = {}        -- i → { y, s, ty, ts }
+local QteRings = {}       -- 1~3 → 남은 시간 (0이면 쉬는 중)
+local QteRingNext = 1
+local QteLastIdx, QteSignature = nil, nil
+local QteGlowX, QteGlowTX = 0.0, 0.0
+
+function M.ResetMageSequence()
+    QteSignature, QteLastIdx, QteCaps = nil, nil, {}
+    QteGlowX, QteGlowTX = 0.0, 0.0
+    if W.Battle and W.Battle:IsValid() then
+        SetChildShown(W.Battle, "QteActiveGlow", false)
+        for r = 1, 3 do
+            QteRings[r] = 0.0
+            SetChildOpacity(W.Battle, "QteRing" .. r, 0.0)
+        end
+    end
+end
+
+local function SpawnQteRing(capIdx)
+    local cfg = M.MAGE_QTE
+    local r = QteRingNext
+    QteRingNext = r % 3 + 1
+    QteRings[r] = cfg.ringSec
+    SetChildRenderOffset(W.Battle, "QteRing" .. r, (capIdx - 1) * cfg.capStep, 0.0)
+    SetChildRenderScale(W.Battle, "QteRing" .. r, cfg.ringFrom, cfg.ringFrom)
+    SetChildOpacity(W.Battle, "QteRing" .. r, 1.0)
+end
+
 function M.RefreshMageSequence(keys, currentIdx, remainSec, totalSec)
+    local cfg = M.MAGE_QTE
     keys = keys or {}
     currentIdx = currentIdx or 1
-    local count = math.min(MAGE_SLOT_MAX, #keys)
+    -- 예전 글자 표시는 키캡 줄이 대신한다
+    SetChildShown(W.Battle, "QteSeqText", false)
+    SetChildShown(W.Battle, "QteKeyBg", false)
+    SetChildShown(W.Battle, "QteKeyText", false)
 
-    -- 새 캐스팅 시작 시 슬롯 초기 배치
-    if (not MageQte.active) or currentIdx < MageQte.currentIdx or count ~= MageQte.count then
-        MageQte.active = true
-        MageQte.count = count
-        MageQte.currentIdx = currentIdx
-        MageQte.slots = {}
+    local signature = table.concat(keys, ",")
+    if signature ~= QteSignature then   -- 새 주문: 키캡 상태를 처음부터
+        QteSignature, QteLastIdx, QteCaps = signature, currentIdx, {}
+        QteGlowX, QteGlowTX = 0.0, 0.0
+        for r = 1, 3 do QteRings[r] = 0.0; SetChildOpacity(W.Battle, "QteRing" .. r, 0.0) end
+    elseif QteLastIdx and currentIdx > QteLastIdx then
+        for k = QteLastIdx, math.min(currentIdx - 1, cfg.capCount) do SpawnQteRing(k) end
+    end
+    QteLastIdx = currentIdx
 
-        -- 기존 정적 텍스트/단일 키캡은 숨기고 애니메이션 키 스트립을 표시
-        SetChildVisible(W.Battle, "QteSeqText", false)
-        SetChildVisible(W.Battle, "QteKeyBg", false)
-        SetChildVisible(W.Battle, "QteKeyText", false)
+    local activeValid = (currentIdx >= 1 and currentIdx <= #keys and currentIdx <= cfg.capCount)
+    SetChildShown(W.Battle, "QteActiveGlow", activeValid)
+    if activeValid then
+        QteGlowTX = (currentIdx - 1) * cfg.capStep
+    end
 
-        for i = 1, MAGE_SLOT_MAX do
-            if i <= count then
-                local rel = i - currentIdx
-                local initX = MAGE_FRONT_X + rel * MAGE_STEP_X
-                local initBg = (rel == 0) and MAGE_FRONT_BG or MAGE_QUEUE_BG
-                local initFs = (rel == 0) and MAGE_FRONT_FONT or MAGE_QUEUE_FONT
-                MageQte.slots[i] = {
-                    x = initX,
-                    bgSize = initBg,
-                    fontSize = initFs,
-                    pressElapsed = (i < currentIdx) and MAGE_PRESS_DUR or nil,
-                }
-                SetChildText(W.Battle, "QteSlotTxt_" .. i, tostring(keys[i]))
-                local baseAlpha = (rel == 0) and 1.0 or 0.84
-                if initX > 270.0 then
-                    baseAlpha = baseAlpha * math.max(0.0, 1.0 - (initX - 270.0) / 70.0)
-                end
-                if i < currentIdx then
-                    SetChildVisible(W.Battle, "QteSlot_" .. i, false)
-                elseif rel == 0 then
-                    ApplyMageSlot(i, initX, 0.0, initBg, initFs, baseAlpha, 1.0, 0.92, 0.44, 1.0, 0.95, 0.48)
-                else
-                    ApplyMageSlot(i, initX, 0.0, initBg, initFs, baseAlpha, 0.78, 0.84, 1.0, 0.88, 0.92, 1.0)
-                end
+    for i = 1, cfg.capCount do
+        local key = keys[i]
+        SetChildShown(W.Battle, "QteCap" .. i, key ~= nil)
+        SetChildShown(W.Battle, "QteCapKey" .. i, key ~= nil)
+        if key then
+            SetChildText(W.Battle, "QteCapKey" .. i, key)
+            local cap, txt, ty, ts
+            if i < currentIdx then
+                cap, txt, ty, ts = cfg.capDone, cfg.keyDone, cfg.sink, cfg.sinkScale
+            elseif i == currentIdx then
+                cap, txt, ty, ts = cfg.capCurrent, cfg.keyCurrent, cfg.lift, cfg.liftScale
             else
-                SetChildVisible(W.Battle, "QteSlot_" .. i, false)
+                cap, txt, ty, ts = cfg.capPending, cfg.keyPending, 0.0, 1.0
             end
+            SetChildColor(W.Battle, "QteCap" .. i, cap[1], cap[2], cap[3], cap[4])
+            SetChildColor(W.Battle, "QteCapKey" .. i, txt[1], txt[2], txt[3], txt[4])
+            local c = QteCaps[i] or { y = 0.0, s = 1.0 }
+            c.ty, c.ts = ty, ts
+            QteCaps[i] = c
         end
-    elseif currentIdx > MageQte.currentIdx then
-        -- 방금 입력한 키를 확대·페이드아웃 상태로 전환
-        for k = MageQte.currentIdx, math.min(count, currentIdx - 1) do
-            if MageQte.slots[k] and MageQte.slots[k].pressElapsed == nil then
-                MageQte.slots[k].pressElapsed = 0.0
-            end
-        end
-        MageQte.currentIdx = currentIdx
     end
 
     local remain = math.max(0.0, remainSec or 0.0)
-    SetChildSlider(W.Battle, "QteTimerBar", remain / math.max(0.1, totalSec or 3.0))
-    SetChildText(W.Battle, "QteTimerText", string.format("남은 시간 : %.1fs", remain))
+    local ratio = remain / math.max(0.1, totalSec or 3.0)
+    SetChildSlider(W.Battle, "QteTimerBar", ratio)
+    SetChildShown(W.Battle, "QteGaugeLeftTip", ratio > 0.015)
+    SetChildText(W.Battle, "QteTimerText", string.format("%.1f초", remain))
+end
+
+-- TickBattleOverlays가 매 프레임 부른다: 키캡 오르내림과 원 이펙트
+TickMageQte = function(dt)
+    local cfg = M.MAGE_QTE
+    local k = math.min(1.0, dt * cfg.follow)
+    for i, c in pairs(QteCaps) do
+        c.y = c.y + ((c.ty or 0.0) - c.y) * k
+        c.s = c.s + ((c.ts or 1.0) - c.s) * k
+        SetChildRenderOffset(W.Battle, "QteCap" .. i, 0.0, c.y)
+        SetChildRenderScale(W.Battle, "QteCap" .. i, c.s, c.s)
+        SetChildRenderOffset(W.Battle, "QteCapKey" .. i, 0.0, c.y)
+        SetChildRenderScale(W.Battle, "QteCapKey" .. i, c.s, c.s)
+    end
+    QteGlowX = QteGlowX + (QteGlowTX - QteGlowX) * k
+    local curCap = QteLastIdx and QteCaps[QteLastIdx] or nil
+    SetChildRenderOffset(W.Battle, "QteActiveGlow", QteGlowX, (curCap and curCap.y or 0.0))
+    for r = 1, 3 do
+        local t = QteRings[r] or 0.0
+        if t > 0.0 then
+            t = math.max(0.0, t - dt)
+            QteRings[r] = t
+            local p = EaseOutCubic(1.0 - t / cfg.ringSec)
+            local s = cfg.ringFrom + (cfg.ringTo - cfg.ringFrom) * p
+            SetChildRenderScale(W.Battle, "QteRing" .. r, s, s)
+            SetChildOpacity(W.Battle, "QteRing" .. r, (1.0 - p) * 0.95)
+        end
+    end
 end
 
 -- 클레르 옵스큐르 스타일 마름모 시계방향 타이밍 링 (UI-10: 실시간 좌표 보간)
@@ -2071,6 +2217,9 @@ end
     AddSkin("RibbonBg_Skill2", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
     AddSkin("RibbonBg_Switch", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
     AddSkin("QteKeyBg",        "T_UI_KeycapFrame.png",   { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
+    for _, cap in ipairs({ "Parry1", "DodgeLR1", "DodgeLR2", "DodgeUD1", "DodgeUD2" }) do
+        AddSkin("KeyGuideCap_" .. cap, "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.86 })
+    end
 
 -- Tier 2에서만 보이는 장식 (모두 Visibility 3 표시 전용이라 Opacity로 제어)
 local TIER2_DECOR = { "TopLeftCrest" }

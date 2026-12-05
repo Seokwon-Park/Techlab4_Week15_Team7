@@ -62,6 +62,10 @@ public:
 	// 게임 카메라 시점 계산
 	FSceneView CalcSceneView(const FRect& InViewRect);
 
+	// 마지막으로 그린 게임 카메라 기준 월드 위치 → 화면 비율 좌표 (0~1, 왼쪽 위가 0). 카메라 뒤면 false.
+	// UI를 캐릭터 위치에 붙일 때 쓴다 (UI-14). 아직 한 번도 그리지 않았으면 false.
+	bool ProjectWorldToScreen01(const FVector& WorldPos, FVector2& OutScreen01) const;
+
 	// 이 뷰포트의 월드를 자기 카메라로 InViewport의 타깃에 그린다. FViewport::Draw가 부른다.
 	// UE의 UGameViewportClient::Draw(FViewport*, FCanvas*)와 같다.
 	// 무엇을 어떻게 보여 줄지는 EngineShowFlags에서 읽는다.
@@ -135,6 +139,9 @@ private:
 	int32 UIMouseX = 0;
 	int32 UIMouseY = 0;
 	FVector2 InputMouseDelta{};
+
+	FMatrix LastViewProjection = FMatrix::Identity;   // CalcSceneView가 마지막으로 만든 행렬 (ProjectWorldToScreen01용)
+	bool bHasLastViewProjection = false;
 
 	UWorld* World = nullptr;
 	UGameInstance* GameInstance = nullptr;

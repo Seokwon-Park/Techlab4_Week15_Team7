@@ -6,6 +6,8 @@ local S       = require("jrpg_session")
 local UI      = require("jrpg_ui")
 local Present = require("jrpg_present")
 local Text    = require("jrpg_text")
+local Action  = require("jrpg_action")
+local VFX     = require("jrpg_evo_vfx")
 local Stage2D = require("jrpg_battle_2d_view")
 
 local M = {}
@@ -73,6 +75,21 @@ local function WarningPrompt(seq, h)
     end
 end
 
+-- 격자가 맞을 아군 쪽으로 다가가기 시작하는 시점 (타격까지 남은 ms). 짧을수록 막판에 확 다가간다 (UI-14)
+local GRID_FOCUS_MS = 480.0
+local GRID_HEAD_Z   = 2.4   -- 아군 발밑에서 격자를 띄울 높이 (m)
+
+-- 한 명만 노리는 타격이면 그 아군 머리 위의 화면 좌표, 파티 전체 공격이면 nil (격자는 가운데에 남는다)
+local function TargetScreenPos(seq)
+    if not ProjectWorldToScreen or not seq.targetSlots or #seq.targetSlots ~= 1 then return nil end
+    local a = HeroActor(seq.targetSlots[1])
+    if not (a and a:IsValid()) then return nil end
+    local p = a.Location
+    local x, y, ok = ProjectWorldToScreen(FVector(p.x, p.y, p.z + GRID_HEAD_Z))
+    if not ok then return nil end
+    return x, y
+end
+
 -- 적 턴 동안 매 프레임 부른다
 function M.UpdateDodgeGrid(Battle)
     local seq = Battle.rtSeq
@@ -82,7 +99,12 @@ function M.UpdateDodgeGrid(Battle)
         if not h.resolved and nowMs < h.timeMs then
             if h.warned and Battle.gridHitIdx ~= h.index then
                 Battle.gridHitIdx = h.index
-                Present.OnEnemyAttackWarning(h.cells, { is3D = seq.allowVertical, prompt = WarningPrompt(seq, h) })
+                Present.OnEnemyAttackWarning(h.cells, { is3D = seq.allowVertical, prompt = WarningPrompt(seq, h), hitElement = h.element })
+            end
+            if h.warned and Battle.gridHitIdx == h.index then
+                local t = 1.0 - math.max(0.0, math.min(1.0, (h.timeMs - nowMs) / GRID_FOCUS_MS))
+                local sx, sy = TargetScreenPos(seq)
+                UI.SetDodgeGridFocus(sx, sy, t)
             end
             return
         end
@@ -94,7 +116,7 @@ local function RestoreDodgeGrid(Battle)
     local seq = Battle.rtSeq
     local h = seq and Battle.gridHitIdx and seq.hits[Battle.gridHitIdx]
     if h and not h.resolved then
-        UI.ShowDodgeGrid(h.cells, seq.allowVertical, WarningPrompt(seq, h))
+        UI.ShowDodgeGrid(h.cells, seq.allowVertical, WarningPrompt(seq, h), h.element)
     end
 end
 
@@ -246,20 +268,48 @@ function M.NeedleRhythm(offsetMs, halfMs, keyLabel, subText, slotIdx)
     DrawDiamond(offsetMs, halfMs, halfMs * 3.4, keyLabel or "SPACE", subText or "광폭 연타", slotIdx)
 end
 
--- 정밀사격: 차징부터 조준이 끝날 때까지. tierIdx는 SKILL_CONFIG.snipe.tiers의 번호(1~4)
-function M.SnipeCharge(tierIdx, ratio, mult)
-    for _, name in ipairs({ "TimingGreatZone", "TimingPerfectZone", "TimingGreatZoneWide", "TimingPerfectZoneWide" }) do
-        UI.SetChildVisible(UI.W.Battle, name, false)   -- 정밀사격은 ChargeZone을 쓴다
-    end
-    UI.HideDiamondTiming()
-    UI.RefreshArcherCharge(true, tierIdx - 1, ratio, mult)
+-- 정밀사격 차징 중 궁수: 시위를 당긴 자세(Cast = StandingAimOverdraw) + 몸 주변 초록 기운 (UI-14)
+local SnipeDraw = { actor = nil, aura = false }
+
+local function StopSnipeAura()
+    if SnipeDraw.aura then VFX.StopArcherChargeAura(SnipeDraw.actor) end
+    SnipeDraw.aura = false
 end
 
-function M.SnipeEnd(keepDiamond)
+local function StopSnipeDraw()
+    StopSnipeAura()
+    if SnipeDraw.actor and SnipeDraw.actor:IsValid() then
+        Action.PlayAction(SnipeDraw.actor, "Cast", { On = false })
+    end
+    SnipeDraw.actor = nil
+end
+
+local function StartSnipeDraw(actor)
+    if not (actor and actor:IsValid()) or SnipeDraw.actor == actor then return end
+    StopSnipeDraw()
+    SnipeDraw.actor = actor
+    Action.PlayAction(actor, "Cast", { On = true })
+    VFX.StartArcherChargeAura(actor)
+    SnipeDraw.aura = true
+end
+
+-- 정밀사격: 차징부터 조준이 끝날 때까지. tierIdx는 SKILL_CONFIG.snipe.tiers의 번호(1~4), slotIdx = 궁수 슬롯
+function M.SnipeCharge(tierIdx, ratio, mult, slotIdx)
+    -- 차징 게이지는 궁수 옆 도넛 링이 보여 준다 (타이밍 바는 조준 단계에서만)
+    UI.SetChildVisible(UI.W.Battle, "TimingPanel", false)
+    UI.HideDiamondTiming()
+    local actor = HeroActor(slotIdx)
+    UI.RefreshArcherCharge(true, tierIdx - 1, ratio, mult, actor)
+    if (ratio or 0) > 0 then StartSnipeDraw(actor) end   -- 실제로 누르기 시작하면 시위를 당긴다
+end
+
+-- keepDraw: 손을 떼고 조준으로 넘어갈 때 true (링·오라만 끄고 당긴 자세는 사격까지 유지)
+function M.SnipeEnd(keepDiamond, keepDraw)
     if not keepDiamond then
         UI.HideDiamondTiming()
     end
     UI.RefreshArcherCharge(false)
+    if keepDraw then StopSnipeAura() else StopSnipeDraw() end
 end
 
 function M.MageSequence(Battle)
@@ -274,6 +324,7 @@ function M.CancelInput()
     Present.OnRhythmEnd()
     UI.HideDiamondTiming()
     UI.RefreshArcherCharge(false)
+    StopSnipeDraw()
 end
 
 -- 전투 화면을 떠날 때. Battle.Ended에서 부르면 마지막 피해 숫자와 승리 화면이 바로 지워진다.
