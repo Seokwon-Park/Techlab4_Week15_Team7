@@ -200,9 +200,44 @@ local function SetChildOpacity(root, name, alpha)
     if w then w.Opacity = math.max(0.0, math.min(1.0, alpha or 0.0)) end
 end
 
-M.SetChildText    = SetChildText
-M.SetChildVisible = SetChildVisible
-M.SetChildSlider  = SetChildSlider
+local function SetChildRenderOffset(root, name, dx, dy)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.SetRenderOffset then w:SetRenderOffset(dx or 0.0, dy or 0.0) end
+end
+
+local function SetChildRenderScale(root, name, sx, sy)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.SetRenderScale then w:SetRenderScale(sx or 1.0, sy or sx or 1.0) end
+end
+
+local function ResetChildTransform(root, name)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.ResetRenderTransform then w:ResetRenderTransform() end
+end
+
+local function SetChildTrailPercent(root, name, val)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.SetTrailPercent then w:SetTrailPercent(math.max(0.0, math.min(1.0, val or 0.0))) end
+end
+
+local function SetChildTrailColor(root, name, r, g, b, a)
+    if not root or not root:IsValid() then return end
+    local w = root:Find(name)
+    if w and w.SetTrailColor then w:SetTrailColor(r, g, b, a or 0.85) end
+end
+
+M.SetChildText         = SetChildText
+M.SetChildVisible      = SetChildVisible
+M.SetChildSlider       = SetChildSlider
+M.SetChildRenderOffset = SetChildRenderOffset
+M.SetChildRenderScale  = SetChildRenderScale
+M.ResetChildTransform  = ResetChildTransform
+M.SetChildTrailPercent = SetChildTrailPercent
+M.SetChildTrailColor   = SetChildTrailColor
 M.SetChildPercent = SetChildPercent
 M.SetChildColor   = SetChildColor
 M.SetChildTexture = SetChildTexture
@@ -722,7 +757,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
 
     local showCombatHud = not isIntro
     SetChildVisible(W.Battle, "TurnOrderPanel", showCombatHud)
-    SetChildVisible(W.Battle, "BattleLogPanel", showCombatHud)
+    SetChildVisible(W.Battle, "BattleLogPanel", false)
     SetChildVisible(W.Battle, "SharedApPanel", showCombatHud)
     SetChildVisible(W.Battle, "EnemyHpText", showCombatHud and EnemyModeIsBoss)
     SetChildVisible(W.Battle, "EnemyIntentText", showCombatHud and EnemyModeIsBoss)
@@ -827,7 +862,9 @@ function M.RefreshBattle(Battle, active, turnOrder)
     end
     SetChildText(W.Battle, "EnemyName", e.name .. phaseTag)
     SetChildText(W.Battle, "EnemyHpText", string.format("HP  %d / %d", Battle.enemyHp, e.maxHp))
-    SetChildSlider(W.Battle, "EnemyHpBar", Battle.enemyHp / math.max(1, e.maxHp))
+    local bossHpRatio = math.max(0.0, math.min(1.0, Battle.enemyHp / math.max(1, e.maxHp)))
+    SetChildSlider(W.Battle, "EnemyHpBar", bossHpRatio)
+    if M._SyncBossHpTrail then M._SyncBossHpTrail(bossHpRatio, e) end
 
     local intentText = string.format("ROUND %d  ·  전투 태세", Battle.round)
     if Battle.enemyCharged then
@@ -845,6 +882,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
     for i = 1, 3 do
         local m = Run.party[i]
         local isCurrent = (not isIntro) and (not isEnemyTurn) and (i == Battle.activeSlot) and (m.hp > 0)
+        if M._SetPartyCardLiftTarget then M._SetPartyCardLiftTarget(i, isCurrent and -14.0 or 0.0) end
         local cardAlpha = (m.hp <= 0) and 0.45 or ((isCurrent or isIntro) and 1.0 or 0.78)
         SetChildOpacity(W.Battle, "PartyCardBg" .. i, cardAlpha)
         SetChildOpacity(W.Battle, "PartyName" .. i, cardAlpha)
@@ -890,6 +928,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
     end
 
     -- 5. Bottom-Left Command Menu (공격 / 기술 / 사제 두 번째 기술 / 교체)
+    SetChildVisible(W.Battle, "CommandTitle", false)
     if active then
         local effAtk = S.GetHeroEffectiveAtk(active)
         local effSpd = S.GetHeroEffectiveSpd(active)
@@ -914,8 +953,12 @@ function M.RefreshBattle(Battle, active, turnOrder)
             SetChildVisible(W.Battle, "BtnSkill2", true)
             SetChildText(W.Battle, "LblSkill2",
                 string.format("[3]  %s  (%s)", active.skill2Name, cost2Label))
+            local btnSw = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
+            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
         else
             SetChildVisible(W.Battle, "BtnSkill2", false)
+            local btnSw = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
+            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.070, 0.64, 0.950, 0.64) end
         end
 
         SetChildText(W.Battle, "LblSwitch",
@@ -1142,6 +1185,8 @@ function M.ShowJudgePopup(grade, duration)
     SetChildText(W.Battle, "JudgePopupText", st[1])
     SetChildColor(W.Battle, "JudgePopupText", st[2], st[3], st[4], 1.0)
     SetChildShown(W.Battle, "JudgePopupText", true)
+    SetChildRenderOffset(W.Battle, "JudgePopupText", 0.0, 8.0)
+    SetChildRenderScale(W.Battle, "JudgePopupText", 1.32, 1.32)
     JudgeDuration = duration or 0.9
     JudgeTimer = JudgeDuration
 end
@@ -1159,6 +1204,8 @@ function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration)
         SetChildColor(W.Battle, name, 1.00, 0.88, 0.35, 1.0)
     end
     SetChildShown(W.Battle, name, true)
+    SetChildRenderOffset(W.Battle, name, 0.0, 6.0)
+    SetChildRenderScale(W.Battle, name, 1.28, 1.28)
     local dur = duration or 0.8
     DamageTimers[name] = { t = dur, dur = dur }
 end
@@ -1166,6 +1213,126 @@ end
 -- 남은 시간의 마지막 35% 동안 페이드아웃 (매 프레임 호출)
 local function FadeAlpha(t, dur)
     return math.min(1.0, t / math.max(0.01, dur * 0.35))
+end
+
+local function EaseOutCubic(t)
+    local u = 1.0 - math.max(0.0, math.min(1.0, t))
+    return 1.0 - u * u * u
+end
+
+-- UI-09 키네틱 모션 상태 (커맨드 슬라이드인 / 활성 영웅 카드 리프트 / 보스 HP 칩 데미지 잔상)
+local CMD_STAGGER_BTNS = { "BtnAttack", "BtnSkill", "BtnSkill2", "BtnSwitch" }
+-- 파티 카드는 루트 캔버스에 형제로 놓인 여러 위젯으로 이뤄진다. 배경만 올리면 글자·HP 바·클릭 영역이 제자리에 남으므로 함께 올린다
+local PARTY_CARD_PARTS = { "PartyCardBg", "PartyActiveBar", "PartyName", "PartyStatus", "PartyHpText", "PartyHpBar", "BtnPartySlot" }
+local function SetPartyCardOffset(slotIdx, dy)
+    for _, part in ipairs(PARTY_CARD_PARTS) do
+        SetChildRenderOffset(W.Battle, part .. slotIdx, 0.0, dy)
+    end
+end
+local CmdMenuWasVisible = false
+local CmdSlideElapsed = 1.0
+local PartyCardTargetLift = { 0.0, 0.0, 0.0 }
+local PartyCardCurLift    = { 0.0, 0.0, 0.0 }
+local BossHpTrail     = 1.0
+local BossHpTarget    = 1.0
+local BossHpHoldTimer = 0.0
+local BossHpKey       = nil   -- 지금 바가 보여 주는 적 (선택 대상이 바뀌면 잔상 없이 바로 맞춘다)
+
+function M._SetPartyCardLiftTarget(slotIdx, targetY)
+    if slotIdx >= 1 and slotIdx <= 3 then
+        PartyCardTargetLift[slotIdx] = targetY or 0.0
+    end
+end
+
+-- enemyKey: 바가 보여 주는 적 (Battle.enemy 테이블). 다른 적으로 바뀌었으면 피해가 아니므로 잔상을 만들지 않는다
+function M._SyncBossHpTrail(hpRatio, enemyKey)
+    if enemyKey ~= BossHpKey then
+        BossHpKey = enemyKey
+        BossHpTrail, BossHpTarget, BossHpHoldTimer = hpRatio, hpRatio, 0.0
+        return
+    end
+    if hpRatio < BossHpTarget - 0.001 then
+        BossHpHoldTimer = 0.28
+    elseif hpRatio > BossHpTarget + 0.001 then
+        BossHpTrail = hpRatio
+        BossHpHoldTimer = 0.0
+    end
+    BossHpTarget = hpRatio
+end
+
+local function ResetBattleMotion()
+    CmdMenuWasVisible = false
+    CmdSlideElapsed = 1.0
+    ResetChildTransform(W.Battle, "CommandPanel")
+    for _, btnName in ipairs(CMD_STAGGER_BTNS) do
+        ResetChildTransform(W.Battle, btnName)
+    end
+    for i = 1, 3 do
+        PartyCardTargetLift[i] = 0.0
+        PartyCardCurLift[i] = 0.0
+        for _, part in ipairs(PARTY_CARD_PARTS) do ResetChildTransform(W.Battle, part .. i) end
+    end
+    BossHpKey = nil
+    BossHpTrail = 1.0
+    BossHpTarget = 1.0
+    BossHpHoldTimer = 0.0
+    SetChildTrailColor(W.Battle, "EnemyHpBar", 0.96, 0.86, 0.64, 0.88)
+    SetChildTrailPercent(W.Battle, "EnemyHpBar", 0.0)
+end
+
+local function TickBattleMotion(dt)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+
+    -- 1. CommandPanel 스태거 슬라이드인 (표시 전환 시 자동 재생)
+    local cmdPanel = W.Battle:Find("CommandPanel")
+    local cmdVis = (cmdPanel ~= nil) and cmdPanel.Visible or false
+    if cmdVis and not CmdMenuWasVisible then
+        CmdSlideElapsed = 0.0
+    end
+    CmdMenuWasVisible = cmdVis
+    if cmdVis and CmdSlideElapsed < 0.34 then
+        CmdSlideElapsed = CmdSlideElapsed + dt
+        local panelT = EaseOutCubic(CmdSlideElapsed / 0.18)
+        SetChildRenderOffset(W.Battle, "CommandPanel", -22.0 * (1.0 - panelT), 0.0)
+        for idx, btnName in ipairs(CMD_STAGGER_BTNS) do
+            local delay = (idx - 1) * 0.035
+            local btnT = EaseOutCubic((CmdSlideElapsed - delay) / 0.18)
+            SetChildRenderOffset(W.Battle, btnName, -38.0 * (1.0 - btnT), 0.0)
+        end
+        -- 끝난 프레임에 한 번만 제자리로 둔다 (매 프레임 0을 쓰면 다른 코드가 준 오프셋을 덮는다)
+        if CmdSlideElapsed >= 0.34 then
+            SetChildRenderOffset(W.Battle, "CommandPanel", 0.0, 0.0)
+            for _, btnName in ipairs(CMD_STAGGER_BTNS) do
+                SetChildRenderOffset(W.Battle, btnName, 0.0, 0.0)
+            end
+        end
+    end
+
+    -- 2. 활성 영웅 카드 부드러운 수직 리프트
+    local k = math.min(1.0, dt * 14.0)
+    for i = 1, 3 do
+        local cur = PartyCardCurLift[i]
+        local tgt = PartyCardTargetLift[i]
+        if math.abs(tgt - cur) > 0.05 then
+            cur = cur + (tgt - cur) * k
+            PartyCardCurLift[i] = cur
+            SetPartyCardOffset(i, cur)
+        elseif cur ~= tgt then
+            PartyCardCurLift[i] = tgt
+            SetPartyCardOffset(i, tgt)
+        end
+    end
+
+    -- 3. 보스 HP 바 지연 칩 데미지 잔상
+    if BossHpHoldTimer > 0.0 then
+        BossHpHoldTimer = math.max(0.0, BossHpHoldTimer - dt)
+    elseif BossHpTrail > BossHpTarget then
+        local speed = math.max(0.18, (BossHpTrail - BossHpTarget) * 3.5)
+        BossHpTrail = math.max(BossHpTarget, BossHpTrail - speed * dt)
+    else
+        BossHpTrail = BossHpTarget
+    end
+    SetChildTrailPercent(W.Battle, "EnemyHpBar", (BossHpTrail > BossHpTarget + 0.002) and BossHpTrail or 0.0)
 end
 
 local DiamondActive = false
@@ -1283,17 +1450,36 @@ end
 function M.TickBattleOverlays(dt)
     if JudgeTimer > 0 then
         JudgeTimer = JudgeTimer - dt
-        SetChildOpacity(W.Battle, "JudgePopupText", JudgeTimer > 0 and FadeAlpha(JudgeTimer, JudgeDuration) or 0.0)
+        if JudgeTimer <= 0 then
+            SetChildOpacity(W.Battle, "JudgePopupText", 0.0)
+            ResetChildTransform(W.Battle, "JudgePopupText")
+        else
+            local elapsed = JudgeDuration - JudgeTimer
+            local popT = EaseOutCubic(elapsed / 0.16)
+            local scale = 1.32 - 0.32 * popT
+            local riseT = EaseOutCubic(elapsed / math.max(0.01, JudgeDuration))
+            SetChildRenderScale(W.Battle, "JudgePopupText", scale, scale)
+            SetChildRenderOffset(W.Battle, "JudgePopupText", 0.0, 8.0 - 18.0 * riseT)
+            SetChildOpacity(W.Battle, "JudgePopupText", FadeAlpha(JudgeTimer, JudgeDuration))
+        end
     end
     for name, tm in pairs(DamageTimers) do
         tm.t = tm.t - dt
         if tm.t <= 0 then
             SetChildShown(W.Battle, name, false)
+            ResetChildTransform(W.Battle, name)
             DamageTimers[name] = nil
         else
+            local elapsed = tm.dur - tm.t
+            local popT = EaseOutCubic(elapsed / 0.15)
+            local scale = 1.28 - 0.28 * popT
+            local riseT = EaseOutCubic(elapsed / math.max(0.01, tm.dur))
+            SetChildRenderScale(W.Battle, name, scale, scale)
+            SetChildRenderOffset(W.Battle, name, 0.0, 6.0 - 48.0 * riseT)
             SetChildOpacity(W.Battle, name, FadeAlpha(tm.t, tm.dur))
         end
     end
+    TickBattleMotion(dt)
     TickDiamondPressAnim(dt)
 end
 
@@ -1424,10 +1610,16 @@ function M.ResetBattleOverlays()
     M.HideDiamondTiming()
     JudgeTimer = 0.0
     SetChildShown(W.Battle, "JudgePopupText", false)
+    ResetChildTransform(W.Battle, "JudgePopupText")
     for _, side in ipairs({ "Ally", "Enemy" }) do
-        for i = 1, 3 do SetChildShown(W.Battle, "DamageNum_" .. side .. i, false) end
+        for i = 1, 3 do
+            local dName = "DamageNum_" .. side .. i
+            SetChildShown(W.Battle, dName, false)
+            ResetChildTransform(W.Battle, dName)
+        end
     end
     DamageTimers = {}
+    ResetBattleMotion()
     M.RefreshBarbarianRhythm(false)
     M.RefreshArcherCharge(false)
 end
@@ -1532,8 +1724,11 @@ end
         AddSkin("EnemySlot" .. i,      "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.92 }, { 0.08, 0.09, 0.12, 0.92 })
         AddSkin("EnemySelected" .. i,  "T_UI_PartyCardActive.png", { 0.95, 0.87, 0.69, 1.00 }, { 0.94, 0.78, 0.34, 0.25 })
     end
-    AddSkin("CommandPanel", "T_UI_CommandBg.png",   { 1, 1, 1, 0.96 }, { 0.06, 0.07, 0.10, 0.94 })  -- UBorder
-    AddSkin("QteKeyBg",     "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
+    AddSkin("RibbonBg_Attack", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Skill",  "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Skill2", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Switch", "T_UI_CommandRibbon.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("QteKeyBg",        "T_UI_KeycapFrame.png",   { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
 
 -- Tier 2에서만 보이는 장식 (모두 Visibility 3 표시 전용이라 Opacity로 제어)
 local TIER2_DECOR = { "TopLeftCrest" }
