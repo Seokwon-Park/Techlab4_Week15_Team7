@@ -620,7 +620,9 @@ local function UpdateStandee(entry)
             SetStandeeTex(entry.Standee, wantTex)
         end
     end
-    -- 필드 플레이어는 A/Left · D/Right 입력에 따라 스탠디 좌우 반전 (기본 +1 = 오른쪽)
+    -- 필드 플레이어는 A/Left · D/Right 입력에 따라 스탠디 좌우 반전 (기본 +1 = 오른쪽, -1 = 왼쪽)
+    -- bTwoSided 단일 쿼드이므로 음수 스케일 대신 회전(+180도)으로 완벽하게 좌우 반전한다
+    local flip = 1
     if entry.Actor.Name == Hero.FieldActor and type(IsInputKeyDown) == "function" then
         local left  = IsInputKeyDown("A") or IsInputKeyDown("Left")
         local right = IsInputKeyDown("D") or IsInputKeyDown("Right")
@@ -629,12 +631,7 @@ local function UpdateStandee(entry)
         elseif right and not left then
             entry.StandeeFlip = 1
         end
-        local flip = entry.StandeeFlip or 1
-        if entry.StandeeAppliedFlip ~= flip then
-            local sh = Hero.StandeeHeight * (entry.Scale or 1)
-            entry.Actor:SetComponentRelativeScale(Hero.StandeeName, FVector(sh, sh * flip, sh))
-            entry.StandeeAppliedFlip = flip
-        end
+        flip = entry.StandeeFlip or 1
     end
 
     -- 1단계(2D 탑다운): 위에서 내려다보는 카메라를 향하도록 눕히고 화면 축에 고정
@@ -643,8 +640,14 @@ local function UpdateStandee(entry)
     local wantPitch = 0.0
     local wantYaw = 0.0
     if not is3D then
-        wantPitch = 90.0
-        wantYaw = (GetTopDownYaw() - entry.Actor.Rotation.yaw) % 360
+        local baseYaw = (GetTopDownYaw() - entry.Actor.Rotation.yaw) % 360
+        if flip < 0 then
+            wantPitch = -90.0
+            wantYaw = (baseYaw + 180.0) % 360
+        else
+            wantPitch = 90.0
+            wantYaw = baseYaw
+        end
     else
         local cp
         if type(GetCameraLocation) == "function" then
@@ -662,6 +665,9 @@ local function UpdateStandee(entry)
                 local worldYaw = math.deg(math.atan(dy, dx))
                 wantYaw = (worldYaw - entry.Actor.Rotation.yaw) % 360
             end
+        end
+        if flip < 0 then
+            wantYaw = (wantYaw + 180.0) % 360
         end
     end
     if entry.StandeePitch ~= wantPitch or entry.StandeeYaw == nil or math.abs(entry.StandeeYaw - wantYaw) > 0.5 then

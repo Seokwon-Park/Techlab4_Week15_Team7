@@ -1,8 +1,8 @@
-# Upright double-sided 1m x 1m quad standee (feet at Y=0, head at Y=1; engine maps to Y=-0.5..0.5, Z=0..1, normal along +/-X)
+# Upright double-sided 1m x 1m quad standee (feet at Y=0, head at Y=1)
+# Front (+X) faces RIGHT; Back (-X) shares the same vertex UVs so rotating 180 deg mirrors cleanly to face LEFT even with backface culling.
 mtllib M_HeroStandee.mtl
 usemtl M_HeroStandee
 
-# Front face (+X in engine = -Z in OBJ)
 v -0.5 0.0  0.0
 v  0.5 0.0  0.0
 v  0.5 1.0  0.0
@@ -16,10 +16,10 @@ vt 0.0 1.0
 vn 0.0 0.0 -1.0
 vn 0.0 0.0  1.0
 
-# Front side (-Z in OBJ -> +X in engine)
+# Front side (+X in engine) -> facing RIGHT
 f 1/1/1 2/2/1 3/3/1
 f 1/1/1 3/3/1 4/4/1
 
-# Back side (+Z in OBJ -> -X in engine, mirrored U so sprite stays right-way-round)
-f 2/1/2 1/2/2 4/3/2
-f 2/1/2 4/3/2 3/4/2
+# Back side (-X in engine, same vertex UVs) -> visible and mirrored facing LEFT when rotated 180 deg
+f 2/2/2 1/1/2 4/4/2
+f 2/2/2 4/4/2 3/3/2
