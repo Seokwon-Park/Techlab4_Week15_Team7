@@ -76,6 +76,13 @@ public:
 	float GetCachedScale() const { return CachedScale; }
 	UPanelWidget* GetParent() const { return Parent; }
 
+	// 런타임 전용 모션/트윈 트랜스폼 (직렬화하지 않음, .widget JSON 호환 유지)
+	void SetRenderOffset(float DX, float DY) { RenderOffset = FVector2(DX, DY); }
+	const FVector2& GetRenderOffset() const { return RenderOffset; }
+	void SetRenderScale(float SX, float SY);
+	const FVector2& GetRenderScale() const { return RenderScale; }
+	void ResetRenderTransform() { RenderOffset = FVector2(0.0f, 0.0f); RenderScale = FVector2(1.0f, 1.0f); }
+
 	UPROPERTY(EditAnywhere)
 	FString WidgetName;
 	UPROPERTY(EditAnywhere)
@@ -103,4 +110,6 @@ protected:
 	UUserWidget* RootOwner = nullptr;   // 이 위젯을 루트로 가진 UUserWidget
 	FUIRect CachedRect;
 	float CachedScale = 1.0f;
+	FVector2 RenderOffset = FVector2(0.0f, 0.0f);   // 1920x1080 디자인 좌표 기준
+	FVector2 RenderScale = FVector2(1.0f, 1.0f);    // 위젯 중심 기준 배율
 };
