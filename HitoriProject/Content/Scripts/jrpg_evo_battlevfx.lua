@@ -282,6 +282,164 @@ Handlers["Battle.DamageApplied"] = function(p)
     if BattleVFX.HeavyIds[heroId] then VFX.PlayHeavyImpactDust(enemy) end
 end
 
+-- 보스 9(드래곤 브레스) 및 최종 보스(수료 심사) 전용 원거리 파티클 예고/공격:
+--   1) dragon_breath: 드래곤 입에서 화염 브레스가 1→2→3번 아군으로 순차 발사
+--   2) final_crimson_aoe: 바닥에서 붉은 결정/광선 폭발이 퉁-퉁-퉁 3단 전진 후 파티 전원 일괄 타격
+--   3) final_aoe_burst: 보스 주위 에너지 응집 후 파티 전체 광역 전기/번개 방출
+--   4) final_electric_step: 바닥 파란 전기 퉁-퉁-퉁 3단 전진 후 캐릭터 위치 번개 타격
+Handlers["Battle.DodgeWarn"] = function(p)
+    local B = State()
+    local e = B and B.enemies and B.enemies[B.activeEnemyIdx or 1]
+    local boss = EnemyActor(B and B.activeEnemyIdx or 1)
+    if not (e and boss) then return end
+    local slots = p.targetSlots or {}
+    local leadSec = math.max(0.42, (p.leadMs or 580) / 1000.0)
+    local vfxTag = p.vfx
+
+    -- 9보스 드래곤 브레스: 입(상단 전방)에서 대상 아군까지 화염 브레스 스트림 분사
+    if vfxTag == "dragon_breath" and #slots >= 1 then
+        local hero = HeroActor(slots[1])
+        if not hero then return end
+        -- 시작점: 입 본(Models.Boss_Dragon.MouthBone)의 지금 위치. 포효·비행 중 머리가 움직이므로 단계마다 다시 읽는다
+        local okE, EvoEnemy = pcall(require, "jrpg_evo_enemy")
+        local function MouthPos()
+            local m = okE and EvoEnemy.GetMouthPos and EvoEnemy.GetMouthPos(boss)
+            return m or (boss.Location + FVector(0, 0, 2.4))
+        end
+        local p1 = hero.Location + FVector(0, 0, 1.0)
+        StartCoroutine(function()
+            local steps = {
+                { at = leadSec * 0.15, frac = 0.25, scale = 1.15 },
+                { at = leadSec * 0.40, frac = 0.55, scale = 1.40 },
+                { at = leadSec * 0.65, frac = 0.80, scale = 1.65 },
+                { at = leadSec * 0.90, frac = 1.00, scale = 1.85 },
+            }
+            local elapsed = 0
+            for idx, st in ipairs(steps) do
+                while elapsed < st.at do elapsed = elapsed + GetDeltaTime(); wait_frame() end
+                if not (boss:IsValid() and hero:IsValid()) then return end
+                local p0 = MouthPos()
+                local pos = FVector(
+                    p0.x + (p1.x - p0.x) * st.frac,
+                    p0.y + (p1.y - p0.y) * st.frac,
+                    p0.z + (p1.z - p0.z) * st.frac)
+                pcall(VFX.PlayAtWorldPos, "FireMagic", boss, pos, {
+                    compName = "EvoVFX_DragonBreath_" .. tostring(idx),
+                    scale = st.scale,
+                    force = true,
+                })
+            end
+        end)
+        return
+    end
+
+    if not e.isFinalBoss then return end
+
+    -- 10보스 기본 광역 공격: 바닥에서 붉은 결정/광선 폭발(PS_FinalGroundBurst)이 퉁-퉁-퉁 3단 전진 -> 파티 전원 일괄 폭발
+    if vfxTag == "final_crimson_aoe" then
+        local p0 = boss.Location
+        local cx, cy, cz, cnt = 0, 0, 0, 0
+        for _, sIdx in ipairs(slots) do
+            local h = HeroActor(sIdx)
+            if h then
+                local loc = h.Location
+                cx, cy, cz, cnt = cx + loc.x, cy + loc.y, cz + loc.z, cnt + 1
+            end
+        end
+        if cnt == 0 then return end
+        local p1 = FVector(cx / cnt, cy / cnt, cz / cnt)
+        local groundZ = p1.z + 0.08
+        local function StepPos(frac)
+            return FVector(p0.x + (p1.x - p0.x) * frac, p0.y + (p1.y - p0.y) * frac, groundZ)
+        end
+        StartCoroutine(function()
+            local steps = {
+                { at = 0.00,           frac = 0.28, scale = 0.95, final = false },
+                { at = leadSec * 0.30, frac = 0.56, scale = 1.15, final = false },
+                { at = leadSec * 0.60, frac = 0.84, scale = 1.35, final = false },
+                { at = leadSec * 0.92, frac = 1.00, scale = 1.55, final = true  },
+            }
+            local elapsed = 0
+            for idx, st in ipairs(steps) do
+                while elapsed < st.at do elapsed = elapsed + GetDeltaTime(); wait_frame() end
+                if not boss:IsValid() then return end
+                if st.final then
+                    for _, sIdx in ipairs(slots) do
+                        local h = HeroActor(sIdx)
+                        if h then
+                            pcall(VFX.Play, "FinalGroundBurst", h, {
+                                compName = "EvoVFX_FinalGroundBurst_Hero",
+                                height = 0.08,
+                                scale = st.scale,
+                                force = true,
+                            })
+                        end
+                    end
+                else
+                    pcall(VFX.PlayAtWorldPos, "FinalGroundBurst", boss, StepPos(st.frac), {
+                        compName = "EvoVFX_FinalGroundBurst_" .. tostring(idx),
+                        scale = st.scale,
+                        force = true,
+                    })
+                end
+            end
+        end)
+        return
+    end
+
+    if vfxTag == "final_aoe_burst" or #slots >= 2 then
+        -- 광역 전기: 보스 앞에 전기 구체가 모였다가 -> 번개 고리로 터지고 -> 파티 전원 머리 위로 낙뢰
+        pcall(VFX.Play, "ElectricOrb", boss, { compName = "EvoVFX_FinalCharge", forward = 0.6, height = 1.6, scale = 1.3, force = true })
+        StartCoroutine(function()
+            local waited = 0
+            local burstAt = leadSec * 0.85
+            while waited < burstAt do waited = waited + GetDeltaTime(); wait_frame() end
+            if boss:IsValid() then
+                pcall(VFX.Play, "ElectricRingBurst", boss, { compName = "EvoVFX_FinalBurstCore", forward = 0.6, height = 1.6, scale = 1.6, force = true })
+            end
+            for _, sIdx in ipairs(slots) do
+                local h = HeroActor(sIdx)
+                if h then
+                    pcall(VFX.Play, "ElectricStrike", h, { compName = "EvoVFX_FinalStrike", scale = 1.1, force = true })
+                end
+            end
+        end)
+    elseif #slots == 1 then
+        -- 단일/순차 대상: 바닥 파란 전기 퉁-퉁-퉁 3단 전진 -> 타격 시점 캐릭터 위치 번개 타격
+        local hero = HeroActor(slots[1])
+        if not hero then return end
+        local p0 = boss.Location
+        local p1 = hero.Location
+        local groundZ = p1.z + 0.12
+        local function StepPos(frac)
+            return FVector(p0.x + (p1.x - p0.x) * frac, p0.y + (p1.y - p0.y) * frac, groundZ)
+        end
+        StartCoroutine(function()
+            local steps = {
+                { at = 0.00,           frac = 0.28, scale = 0.50, final = false },
+                { at = leadSec * 0.32, frac = 0.56, scale = 0.60, final = false },
+                { at = leadSec * 0.64, frac = 0.84, scale = 0.72, final = false },
+                { at = leadSec * 0.94, frac = 1.00, scale = 1.50, final = true  },
+            }
+            local elapsed = 0
+            for idx, st in ipairs(steps) do
+                while elapsed < st.at do elapsed = elapsed + GetDeltaTime(); wait_frame() end
+                if not (boss:IsValid() and hero:IsValid()) then return end
+                if st.final then
+                    pcall(VFX.Play, "ElectricStrike", hero, { compName = "EvoVFX_FinalStrike", scale = 1.2, force = true })
+                else
+                    -- 바닥을 따라 작은 낙뢰가 퉁-퉁-퉁 다가온다
+                    pcall(VFX.PlayAtWorldPos, "ElectricStrike", boss, StepPos(st.frac), {
+                        compName = "EvoVFX_FinalStep_" .. tostring(idx),
+                        scale = st.scale,
+                        force = true,
+                    })
+                end
+            end
+        end)
+    end
+end
+
 Handlers["Battle.DefenseJudge"] = function(p)
     LastDefenseHit = { idx = p.hitIdx, total = p.hitTotal }
     local didParry, didDodge = false, false
@@ -315,14 +473,16 @@ Handlers["Battle.DefenseJudge"] = function(p)
     end
 end
 
--- 새로 생긴 버프만 연출한다 (턴이 줄어드는 갱신은 무시)
+-- 새로 생기거나 재시전으로 턴이 늘어난 버프만 연출한다 (라운드 종료 시 턴 감소는 무시)
 local PrevBuffs = {}
 Handlers["Battle.BuffChanged"] = function(p)
     local now = {}
     for _, b in ipairs(p.buffs or {}) do
         local key = b.id .. "/" .. tostring(b.slotIdx)
-        now[key] = true
-        if not PrevBuffs[key] then
+        local turns = b.turns or 1
+        now[key] = turns
+        local prev = PrevBuffs[key]
+        if (not prev) or (turns > prev) then
             if b.id == "soft_skill" then
                 local S = Sess()
                 for i = 1, 3 do
@@ -353,7 +513,7 @@ end
 
 Handlers["Battle.Started"] = function() PrevBuffs = {}; ResetCombo() end
 Handlers["Battle.TurnStarted"] = function() ResetCombo() end
-Handlers["Battle.Ended"] = function() ResetCombo() end
+Handlers["Battle.Ended"] = function() PrevBuffs = {}; ResetCombo() end
 
 local function OnEvent(name, payload)
     local fn = Handlers[name]

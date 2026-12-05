@@ -110,8 +110,9 @@ function M.NewSequence(params)
 
     local hits = {}
     for i, h in ipairs(rawHits) do
-        local dHalf = BattleClock.ClampHalfWindowMs(cfg.dodgeHalfMs * dodgeMult)
-        local pHalf = BattleClock.ClampHalfWindowMs(cfg.parryHalfMs * parryMult)
+        local hWinMult = h.windowMult or 1.0
+        local dHalf = BattleClock.ClampHalfWindowMs(cfg.dodgeHalfMs * dodgeMult * hWinMult)
+        local pHalf = BattleClock.ClampHalfWindowMs(cfg.parryHalfMs * parryMult * hWinMult)
 
         -- 5장 미결정 #1 (제안안 옵션): 인접 타격 간격의 절반 이하로 판정 창 폭 제한
         if cfg.clampWindowToHalfInterval then
@@ -139,6 +140,10 @@ function M.NewSequence(params)
             dmg          = math.max(1, math.floor((params.enemyAtk or 20) * (h.dmgMult or 1.0) + 0.5)),
             telegraph    = h.telegraph or { "grid" },
             element      = params.allowElement ~= false and h.element or "none",
+            targetSlots  = h.targetSlots,
+            anim         = h.anim,
+            animLeadMs   = h.animLeadMs,
+            vfx          = h.vfx,
             dodgeHalfMs  = dHalf,
             parryHalfMs  = pHalf,
             maxHalfMs    = math.max(dHalf, pHalf),
@@ -191,10 +196,11 @@ function M.NewSequence(params)
         local counterDmg = 0
         local dmgTaken = 0
 
+        local hitSlots = h.targetSlots or seq.targetSlots
         if result == "PARRY" then
             seq.stats.parry = seq.stats.parry + 1
-            apGain = cfg.parryAoeApPerInput and 1 or #seq.targetSlots
-            counterDmg = math.max(1, math.floor(seq.counterAtk * 0.5 + 0.5)) * #seq.targetSlots
+            apGain = cfg.parryAoeApPerInput and 1 or #hitSlots
+            counterDmg = math.max(1, math.floor(seq.counterAtk * 0.5 + 0.5)) * #hitSlots
             seq.stats.apGain = seq.stats.apGain + apGain
             seq.stats.totalCounter = seq.stats.totalCounter + counterDmg
             clock:Pause(cfg.parryTimestopMs, "timestop")
@@ -208,7 +214,7 @@ function M.NewSequence(params)
         end
 
         Emit("Battle.DefenseJudge", {
-            targetSlots = seq.targetSlots,
+            targetSlots = hitSlots,
             hitIdx      = h.index,
             hitTotal    = #seq.hits,
             result      = result,
@@ -218,6 +224,8 @@ function M.NewSequence(params)
             apGain      = apGain,
             counterDmg  = counterDmg,
             element     = h.element,
+            vfx         = h.vfx,
+            patternId   = pattern.id,
         })
     end
 
@@ -309,7 +317,7 @@ function M.NewSequence(params)
             if not h.warned and nowMs >= (h.timeMs - self.warnLeadMs) then
                 h.warned = true
                 Emit("Battle.DodgeWarn", {
-                    targetSlots   = self.targetSlots,
+                    targetSlots   = h.targetSlots or self.targetSlots,
                     hitIdx        = h.index,
                     hitTotal      = #self.hits,
                     cells         = h.cells,
@@ -318,6 +326,9 @@ function M.NewSequence(params)
                     timeMs        = h.timeMs,
                     telegraph     = h.telegraph,
                     element       = h.element,
+                    vfx           = h.vfx,
+                    patternId     = self.pattern.id,
+                    isSeqAllies   = (self.pattern.targetRule == "seq_allies"),
                     allowVertical = self.allowVertical,
                 })
             end

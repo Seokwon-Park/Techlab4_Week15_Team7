@@ -22,6 +22,7 @@
 --   BattleCam.ImpactShot(attacker, target, sec?)   타격 순간 공격자+대상 동시 프레이밍 (축소 전환)
 --   BattleCam.FocusOn(actor, attacker)             적 공격 중: 피격 아군 뒤 어깨 너머에서 아군+공격하는 적
 --   BattleCam.HitShot(defender, attacker, sec)     적 공격 적중: 같은 구도로 확대했다가 sec 뒤 직전 샷으로
+--   BattleCam.WideShot()                           적 전체 공격: 크게 물러나 아군 전원+적을 한 화면에 (피격·방어 컷 확대 안 함)
 --   BattleCam.CloseUp(a, b, seconds)               판정 성공 확대 (ImpactShot 별칭/호환)
 --   BattleCam.VictoryShot(heroes)                  승리: 아군 앞에서 파티 전원을 정면으로 (3D) / 파티 쪽 확대 (2D)
 --   BattleCam.Exit()                               전투 종료 시 탑뷰 초점을 플레이어로 복귀
@@ -202,6 +203,7 @@ local function EaseInOut(a) return a < 0.5 and 2 * a * a or 1 - (-2 * a + 2) ^ 2
 
 -- 지금 위치에서 pos/look까지 seconds 동안 부드럽게
 local function MoveTo(pos, look, seconds)
+    BattleCam.WideActive = false   -- 다른 샷이 잡히면 넓은 샷 유지는 끝 (WideShot은 MoveTo 뒤에 다시 켠다)
     MoveToken = MoveToken + 1
     local my = MoveToken
     GoalPos, GoalLook = pos, look
@@ -229,6 +231,7 @@ local function MoveTo(pos, look, seconds)
 end
 
 local function Cut(pos, look)
+    BattleCam.WideActive = false
     MoveToken = MoveToken + 1   -- 진행 중인 이동을 멈춘다
     GoalPos, GoalLook = pos, look
     ImpactRestore = nil
@@ -462,7 +465,7 @@ end
 
 -- 맞는 아군 뒤에서 그 아군과 때리는 적을 함께 본다 (3D). 2D는 둘 사이로 탑뷰 확대
 function BattleCam.HitShot(defender, attacker, seconds)
-    if not Frame then return end
+    if not Frame or BattleCam.WideActive then return end   -- 전체 공격 중엔 넓은 샷 유지
     if not Evo.Has("3D") then BattleCam.ImpactShot(attacker, defender, seconds) return end
     local pos, look = BehindPose(defender, attacker)
     if pos then PlayImpactPose(pos, look, seconds or 0.70) end
@@ -504,7 +507,7 @@ end
 
 -- 쳐내기(PARRY)·회피(DODGE) 성공 시 전용 동적 카메라 리액션
 function BattleCam.DefenseShot(kind, defender, attacker)
-    if not Frame then return end
+    if not Frame or BattleCam.WideActive then return end   -- 전체 공격 중엔 넓은 샷 유지
     local pd = (defender and defender:IsValid()) and defender.Location or Frame.Origin
     local pa = (attacker and attacker:IsValid()) and attacker.Location or Frame.Enemy
     local mid = Lerp(pd, pa, 0.42)
@@ -520,11 +523,36 @@ function BattleCam.DefenseShot(kind, defender, attacker)
     MoveTo(pos, look, (kind == "PARRY") and BattleCam.ParryBlendTime or BattleCam.DodgeBlendTime)
 end
 
+-- 적 전체 공격: 파티 옆 대각선 뒤 높은 곳으로 크게 물러나 아군 전원 + 공격하는 적 + 광역 이펙트가 한 화면에 들어오게.
+-- 거리는 아군 중심~적 중심 거리에 비례 (Back = Base + 거리 × PerDist, 최대 Max)
+BattleCam.WideShotPose = {
+    Base = 6.0, PerDist = 0.55, Max = 13.0,
+    BackRatio = 0.80, SideRatio = 0.62, UpRatio = 0.42, UpMin = 3.2,
+    LookAt = 0.45, LookUp = 1.1,   -- 시선: 아군 중심 → 적 중심 45% 지점, 높이 1.1m
+}
+BattleCam.WideBlendTime = 0.55
+BattleCam.WideActive = false   -- true면 피격·방어 컷이 확대하지 않고 넓은 샷을 유지한다
+
+function BattleCam.WideShot()
+    if not Frame then return end
+    local s = BattleCam.WideShotPose
+    local d = Dist2D(Frame.Origin, Frame.Enemy)
+    local dist = math.min(s.Max, s.Base + d * s.PerDist)
+    local pos = ToWorld(Frame.Origin, -dist * s.BackRatio, dist * s.SideRatio, math.max(s.UpMin, dist * s.UpRatio))
+    local mid = Lerp(Frame.Origin, Frame.Enemy, s.LookAt)
+    MoveTo(pos, V(mid.x, mid.y, mid.z + s.LookUp), BattleCam.WideBlendTime)
+    BattleCam.WideActive = true
+    if not Evo.Has("3D") then
+        View.SetFocus(Frame.Center, Frame.Yaw, Frame.Width * 1.15)
+    end
+end
+
 function BattleCam.CloseUp(a, b, seconds)
     BattleCam.ImpactShot(a, b, seconds)
 end
 
 function BattleCam.Exit()
+    BattleCam.WideActive = false
     MoveToken = MoveToken + 1
     BreatheToken = BreatheToken + 1
     IsMoving = false

@@ -68,6 +68,13 @@ VFX.Templates = {
     Ribbon_Paladin   = "Evo/Effects/WeaponRibbon/PS_Ribbon_Paladin.particle",
 
     BossParticleAura = "Evo/Effects/BossAura/PS_BossParticleAura.particle",
+    FinalBossAura    = "Evo/Effects/BossAura/PS_FinalBossAura.particle",
+    IceBossDeath     = "Evo/Effects/IceBossDeath/PS_IceBossDeath.particle",
+    FinalGroundBurst = "Evo/Effects/FinalGroundBurst/PS_FinalGroundBurst.particle",
+    -- EVO-08: 최종 보스 전기 (가지 번개 플립북: 차지 구체 / 번개 고리 폭발 / 낙뢰)
+    ElectricOrb       = "Evo/Effects/Electric/PS_ElectricOrb.particle",
+    ElectricRingBurst = "Evo/Effects/Electric/PS_ElectricRingBurst.particle",
+    ElectricStrike    = "Evo/Effects/Electric/PS_ElectricStrike.particle",
 }
 
 -- 진화 8단계(Particle) 여부 검사. opts.force = true면 테스트 씬 등에서 단계 무관하게 재생
@@ -112,6 +119,26 @@ function VFX.Play(key, actor, opts)
         comp:ActivateParticle(true)
     end
     return comp
+end
+
+-- 월드 좌표(worldPos)에 원샷 재생: 기준 액터(anchorActor)의 로컬 좌표로 변환해 컴포넌트를 부착한다
+function VFX.PlayAtWorldPos(key, anchorActor, worldPos, opts)
+    if not (anchorActor and anchorActor.IsValid and anchorActor:IsValid() and worldPos) then return nil end
+    local c = anchorActor.Location
+    local dx, dy, dz = worldPos.x - c.x, worldPos.y - c.y, worldPos.z - c.z
+    local yaw = math.rad(anchorActor.Rotation.yaw or 0)
+    local cy, sy = math.cos(yaw), math.sin(yaw)
+    local lx = dx * cy + dy * sy
+    local ly = -dx * sy + dy * cy
+    local o = {
+        compName = (opts and opts.compName) or ("EvoVFX_Pos_" .. tostring(key)),
+        forward  = lx,
+        right    = ly,
+        height   = dz,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    }
+    return VFX.Play(key, anchorActor, o)
 end
 
 -- 1) 불속성 마법 공격 (대상 중심 높이 1.1m)

@@ -3,7 +3,7 @@
 -- ============================================================================
 -- 같은 상태 머신(상태 이름·bool 이름)을 두 스켈레톤에 쓴다. 상태마다 어떤 클립을 틀지만 세트가 다르다.
 --   UAL    : 마네킹 (Models/UAL1_Standard, Quaternius) — 씬 기본 메시
---   Mixamo : 아군 영웅 6명 (FBX/Hero_*, 공용 스켈레톤 FBX/Hero_Archer/Hero_Archer.skeleton) — 애니는 FBX/Anim_*
+--   Mixamo : 아군 영웅 6명 (FBX/Hero_*, 공용 스켈레톤 FBX/Hero_Archer/Hero_Archer.skeleton) — 공용 애니는 FBX/Anim/, 전용 애니는 각 FBX/Hero_*/
 -- 메시 경로로 세트를 고른다 (AnimSet.SetForMesh). 그래서 액터 스크립트가 BeginPlay에서 만들든,
 -- jrpg_evo_hero가 메시를 바꾼 뒤 다시 만들든 같은 결과가 된다.
 --
@@ -19,7 +19,8 @@
 local AnimSet = {}
 
 local function UAL(name) return "Content/Models/UAL1_Standard/UAL1_Standard_Armature_" .. name .. ".anim.bin" end
-local function Mixamo(name) return "Content/FBX/Anim_" .. name .. "/Anim_" .. name .. ".anim.bin" end
+local function Mixamo(name) return "Content/FBX/Anim/Anim_" .. name .. ".anim.bin" end
+local function HeroAnim(folder, name) return "Content/FBX/" .. folder .. "/Anim_" .. name .. ".anim.bin" end
 
 AnimSet.Sets = {
     UAL = {
@@ -39,7 +40,7 @@ AnimSet.Sets = {
         Attack  = Mixamo("TankerAttack"),               -- 직업별 공격은 AnimSet.HeroOverrides
         Skill   = Mixamo("MageCastShoot"),
         Cast    = Mixamo("MageCastLoop"),
-        Shoot   = Mixamo("StandingAimRecoil"),
+        Shoot   = HeroAnim("Hero_Archer", "StandingAimRecoil"),
         Support = Mixamo("PushButton"),
         Guard   = Mixamo("StandingBlock"),
         Parry   = Mixamo("ParryBlock"),
@@ -81,16 +82,16 @@ AnimSet.HeroOverrides = {
     -- 바바리안: 광폭 연타 첫 타(DoSkill)도 공격 동작. 첫 박자까지(0.75초) 안에 끝나게 빨리 튼다
     -- Ready: 자기 턴 시작(카메라가 그 캐릭터로 확대될 때) 한 번 트는 준비 동작 (DoReady)
     -- Field*: 바바리안·궁수만 필드 대기·걷기·달리기가 따로 있다 (EVO-07). 점프는 모두 공용
-    junwon   = { Attack = Mixamo("BarbarianAttack"), FieldAttack = Mixamo("BarbarianAttack"),
-                 Skill = Mixamo("BarbarianAttack"), SkillFitSec = 0.75, Ready = Mixamo("BarbarianReady"),
-                 FieldIdle = Mixamo("BarbarianIdle"), FieldWalk = Mixamo("BarbarianWalk"),
-                 FieldJog = Mixamo("BarbarianRun") },               -- 무겁고 거친 걸음
-    seongmin = { Attack = Mixamo("TankerAttack"), Support = Mixamo("TankerTaunt"), Ready = Mixamo("TankerPaladinReady") },           -- 회피 탱커 (스킬 도발 = DoSupport)
-    jonggon  = { Attack = Mixamo("BowAttack"), FieldAttack = Mixamo("BowAttack"), Ready = Mixamo("ArcherReady"),
-                 Cast = Mixamo("StandingAimOverdraw"),     -- 활 딜러 (Cast = 정밀사격 차징 중 시위 당기기, IsCasting)
-                 FieldIdle = Mixamo("FieldIdle02"), FieldWalk = Mixamo("ArcherWalk"), FieldJog = Mixamo("StandingRunForward") },                         -- 가볍고 날렵하게
+    junwon   = { Attack = HeroAnim("Hero_Barbarian", "BarbarianAttack"), FieldAttack = HeroAnim("Hero_Barbarian", "BarbarianAttack"),
+                 Skill = HeroAnim("Hero_Barbarian", "BarbarianAttack"), SkillFitSec = 0.75, Ready = HeroAnim("Hero_Barbarian", "BarbarianReady"),
+                 FieldIdle = HeroAnim("Hero_Barbarian", "BarbarianIdle"), FieldWalk = HeroAnim("Hero_Barbarian", "BarbarianWalk"),
+                 FieldJog = HeroAnim("Hero_Barbarian", "BarbarianRun") },               -- 무겁고 거친 걸음
+    seongmin = { Attack = Mixamo("TankerAttack"), Support = HeroAnim("Hero_WarriorTanker", "TankerTaunt"), Ready = Mixamo("TankerPaladinReady") },           -- 회피 탱커 (스킬 도발 = DoSupport)
+    jonggon  = { Attack = HeroAnim("Hero_Archer", "BowAttack"), FieldAttack = HeroAnim("Hero_Archer", "BowAttack"), Ready = HeroAnim("Hero_Archer", "ArcherReady"),
+                 Cast = HeroAnim("Hero_Archer", "StandingAimOverdraw"),     -- 활 딜러 (Cast = 정밀사격 차징 중 시위 당기기, IsCasting)
+                 FieldIdle = Mixamo("FieldIdle02"), FieldWalk = HeroAnim("Hero_Archer", "ArcherWalk"), FieldJog = Mixamo("StandingRunForward") },                         -- 가볍고 날렵하게
     seokwon  = { Attack = Mixamo("MageCastShoot"), FieldAttack = Mixamo("MageCastShoot"), Ready = Mixamo("MageClericReady") },      -- 마법사
-    seunghyun = { Attack = Mixamo("ClericAttack"), FieldAttack = Mixamo("ClericAttack"), Ready = Mixamo("MageClericReady") },     -- 사제
+    seunghyun = { Attack = HeroAnim("Hero_Cleric", "ClericAttack"), FieldAttack = HeroAnim("Hero_Cleric", "ClericAttack"), Ready = Mixamo("MageClericReady") },     -- 사제
     jeonghwan = { Attack = Mixamo("TankerAttack"), FieldAttack = Mixamo("TankerAttack"), Ready = Mixamo("TankerPaladinReady") },     -- 성기사 (성민 공격과 같은 동작)
 }
 
