@@ -264,7 +264,17 @@ function M.NewSequence(params)
         local offsetMs = nowMs - nearest.timeMs
 
         if wantParry then
-            local canParryElement = (nearest.element ~= "fire")
+            -- 2D 구간(W/S 잠김)에서 가로 공격 + 불 속성이 겹쳐 막을 키가 아예 없는 경우 E 쳐내기 허용
+            local hasAnyDodge = false
+            if nearest.element ~= "electric" then
+                for k, cell in pairs(M.KEY_TO_CELL) do
+                    if not nearest.cells[cell] and (self.allowVertical or (k ~= "W" and k ~= "S")) then
+                        hasAnyDodge = true
+                        break
+                    end
+                end
+            end
+            local canParryElement = (nearest.element ~= "fire") or (not hasAnyDodge)
             if canParryElement and absOff <= nearest.parryHalfMs then
                 ResolveHit(nearest, "PARRY", "E", offsetMs)
             else
@@ -334,9 +344,14 @@ function M.NewSequence(params)
             end
         end
 
-        -- 2. 플레이어 입력 처리 (타임스톱 중이 아닐 때)
+        -- 2. 플레이어 입력 처리 (타임스톱 중이어도 다음 타격 창 안의 유효 입력은 씹히지 않게 허용)
         if not clock:IsPaused() then
             self:HandleInput(pressed)
+        elseif pressed and (pressed.A or pressed.D or pressed.W or pressed.S or pressed.E) then
+            local nearest, absOff = FindNearestUnresolvedHit(nowMs)
+            if nearest and absOff and absOff <= nearest.maxHalfMs then
+                self:HandleInput(pressed)
+            end
         end
 
         -- 3. 판정 창이 닫힌 미해결 타격을 피격(HIT)으로 확정
