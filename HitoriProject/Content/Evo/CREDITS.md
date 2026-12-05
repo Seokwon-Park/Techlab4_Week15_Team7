@@ -11,3 +11,4 @@
 | `FBX/Mob_Rat` | Sketchfab "rat-enemy" (Blender로 다시 저장: 중복 본 이름 정리) | 확인 필요 |
 | `FBX/Mob_Spider` | Sketchfab "spider-enemy" (보스 7도 이 모델을 키워 어둡게) | 확인 필요 |
 | `FBX/Mob_Enemy01` | Sketchfab "ours-enemy-1" | 확인 필요 |
+| `FBX/Hero_MageMale` | Sketchfab "HUMAN BATTLE-MAGE-male" by milakpro (https://sketchfab.com/3d-models/904d96b4b5994ba6a46734e377b47d9b). Blender로 T 포즈 정지 메시로 굳힌 뒤 Mixamo로 다시 리깅 | CC BY 4.0 (출처 표기 필요, 상업적 사용 가능) |
