@@ -617,6 +617,7 @@ bool FParticleSpriteEmitterInstance::FillReplayData(FDynamicEmitterReplayDataBas
 	Data.MaterialInterface = CurrentMaterial ? CurrentMaterial : Required->GetRenderMaterial();
 	Data.RequiredModule = nullptr;  // 컷아웃·SubUV 확장 때 FParticleRequiredModule 사본을 만든다
 	Data.bUseLocalSpace = Required->bUseLocalSpace;
+	Data.ScreenAlignment = static_cast<uint8>(Required->ScreenAlignment);
 	Data.SubUVDataOffset = SubUVDataOffset;
 
 	// Light 모듈이 켜져 있으면 그 페이로드 위치를 렌더러에 넘긴다 (Beam·Ribbon도 이 함수를 거친다)

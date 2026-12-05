@@ -44,6 +44,10 @@ VFX.Templates = {
     FieldFire            = "Evo/Effects/FieldGimmick/PS_FieldFire.particle",
     FieldWind       = "Evo/Effects/FieldGimmick/PS_FieldWind.particle",
     ArcherChargeAura = "Evo/Effects/ArcherCharge/PS_ArcherChargeAura.particle",
+    -- EVO-06: 무기별 히트와 마법사 불덩이 (회화풍: 반투명 먹·연기 결 + 뜨거운 심 + 길게 늘어난 불똥 + 금빛 조각)
+    HitSlash        = "Evo/Effects/HitSlash/PS_HitSlash.particle",
+    HitPierce       = "Evo/Effects/HitPierce/PS_HitPierce.particle",
+    FireBall        = "Evo/Effects/FireMagic/PS_FireBall.particle",
     EnemyDeath      = "Evo/Effects/EnemyDeath/PS_EnemyDeath.particle",
     Evolution       = "Evo/Effects/Evolution/PS_Evolution.particle",
 
@@ -148,17 +152,82 @@ function VFX.PlayLightningMagic(targetActor, opts)
     return VFX.Play("LightningMagic", targetActor, o)
 end
 
--- 1c) 일반 물리 타격 임팩트 (검/화살 적중 순간)
+-- 1c) 아군이 적에게 맞을 때 (붉은 타격 + 먹빛 터짐)
 function VFX.PlayHitImpact(targetActor, opts)
     local o = {
         compName = "EvoVFX_HitImpact",
         forward  = (opts and opts.forward) or 0.0,
         right    = (opts and opts.right) or 0.0,
         height   = (opts and opts.height) or 1.15,
-        scale    = (opts and opts.scale) or 1.45,
+        scale    = (opts and opts.scale) or 1.0,
         force    = opts and opts.force,
     }
     return VFX.Play("HitImpact", targetActor, o)
+end
+
+-- 1c-2) 검·도끼 적중: 붓으로 그은 초승달 베기 + 먹 잔상 + 불똥 + 금빛 조각 (EVO-06)
+function VFX.PlayHitSlash(targetActor, opts)
+    return VFX.Play("HitSlash", targetActor, {
+        compName = "EvoVFX_HitSlash",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.15,
+        scale    = (opts and opts.scale) or 1.0,
+        force    = opts and opts.force,
+    })
+end
+
+-- 1c-3) 화살 적중: 꿰뚫는 섬광 + 민트빛 바람 결 + 불똥 (EVO-06)
+function VFX.PlayHitPierce(targetActor, opts)
+    return VFX.Play("HitPierce", targetActor, {
+        compName = "EvoVFX_HitPierce",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.25,
+        scale    = (opts and opts.scale) or 1.0,
+        force    = opts and opts.force,
+    })
+end
+
+-- 시전자 로컬 좌표로 본 대상의 위치 (x 전방, y 오른쪽, z 위). 대상이 없으면 정면 fallback 거리
+local function LocalTargetOffset(caster, target, heightAtTarget, fallbackX)
+    if not (target and target.IsValid and target:IsValid()) then return fallbackX, 0.0, heightAtTarget end
+    local c, t = caster.Location, target.Location
+    local dx, dy = t.x - c.x, t.y - c.y
+    local yaw = math.rad(caster.Rotation.yaw or 0)
+    local cy, sy = math.cos(yaw), math.sin(yaw)
+    return dx * cy + dy * sy, -dx * sy + dy * cy, (t.z + heightAtTarget) - c.z
+end
+
+-- 1c-4) 마법사 불덩이: 지팡이 쪽에서 출발해 대상까지 날아가 꽂히며 불 폭발 (EVO-06)
+--   opts: { duration=0.30, arc=0.35, noExplode=bool, force=bool }
+function VFX.PlayFireBall(casterActor, targetActor, opts)
+    if not (casterActor and casterActor.IsValid and casterActor:IsValid()) then return end
+    if not IsAllowed(casterActor, opts) then return end
+    local comp = EnsureComp(casterActor, "EvoVFX_FireBall", VFX.Templates.FireBall)
+    comp.Visible = true
+    local duration = (opts and opts.duration) or 0.30
+    local arc      = (opts and opts.arc) or 0.35
+    local sx, sy, sz = 0.65, 0.30, 1.45   -- 오른손 지팡이 앞
+    local ex, ey, ez = LocalTargetOffset(casterActor, targetActor, 1.1, 5.0)
+    comp.Location = FVector(sx, sy, sz)
+    comp:ResetParticles()
+    comp:ActivateParticle(true)
+    StartCoroutine(function()
+        local elapsed = 0
+        while elapsed < duration do
+            if not (casterActor:IsValid() and comp:IsValid()) then return end
+            local t = elapsed / duration
+            local e = t * t * (3 - 2 * t) * 0.35 + t * 0.65   -- 살짝 가속하며 날아간다
+            comp.Location = FVector(sx + (ex - sx) * e, sy + (ey - sy) * e, sz + (ez - sz) * e + math.sin(t * math.pi) * arc)
+            elapsed = elapsed + GetDeltaTime()
+            coroutine.yield()
+        end
+        if comp:IsValid() then comp:DeactivateParticle() end
+        if not (opts and opts.noExplode) and targetActor and targetActor.IsValid and targetActor:IsValid() then
+            VFX.PlayFireMagic(targetActor, opts)
+        end
+    end)
 end
 
 -- 1d) 발밑 가벼운 먼지 (점프 착지 / 회피 출발 / 달리기)
@@ -575,6 +644,11 @@ function VFX.PlayArrowTrail(actor, heroId, opts)
     local height   = (opts and opts.height)   or 1.35
     local arc      = (opts and opts.arc)      or 0.35
     local duration = (opts and opts.duration) or 0.24
+    -- opts.target이 있으면 그 적의 가슴으로 향한다 (옆자리 적을 노려도 화살이 정면 허공으로 가지 않게)
+    local endX, endY, endZ = startX + dist, 0.0, height
+    if opts and opts.target then
+        endX, endY, endZ = LocalTargetOffset(actor, opts.target, 1.25, startX + dist)
+    end
 
     comp.Location = FVector(startX, 0, height)
     comp:ResetParticles()
@@ -585,9 +659,9 @@ function VFX.PlayArrowTrail(actor, heroId, opts)
         while elapsed < duration do
             if not (actor:IsValid() and comp:IsValid()) then return end
             local t = elapsed / duration
-            local x = startX + dist * t
-            local z = height + math.sin(t * math.pi) * arc
-            comp.Location = FVector(x, 0, z)
+            local x = startX + (endX - startX) * t
+            local z = height + (endZ - height) * t + math.sin(t * math.pi) * arc
+            comp.Location = FVector(x, endY * t, z)
             elapsed = elapsed + GetDeltaTime()
             coroutine.yield()
         end

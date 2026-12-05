@@ -59,10 +59,11 @@ PS_INPUT mainVS(VS_INPUT In)
     PS_INPUT Out;
     const float2 Corner = Corners[In.VertexId & 3];
 
-    // 화면 평면에서 회전한 뒤 크기를 곱한다
+    // 크기를 먼저 곱한 뒤 화면 평면에서 돌린다 (늘어난 쿼드가 회전 방향을 따라 눕는다: 속도 정렬 불똥)
     float S, C;
     sincos(In.Rotation, S, C);
-    const float2 Offset = float2(C * Corner.x - S * Corner.y, S * Corner.x + C * Corner.y) * In.Size;
+    const float2 Sized = Corner * In.Size;
+    const float2 Offset = float2(C * Sized.x - S * Sized.y, S * Sized.x + C * Sized.y);
 
     const float3 Center = mul(float4(In.Position, 1.0f), World).xyz;
     const float3 WorldPos = Center + CameraRight.xyz * Offset.x + CameraUp.xyz * Offset.y;
