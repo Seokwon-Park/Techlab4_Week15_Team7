@@ -31,6 +31,8 @@ AnimSet.Sets = {
         Crouch = UAL("Crouch_Idle_Loop"),
         FieldIdle = UAL("Idle_Loop"), FieldWalk = UAL("Walk_Loop"), FieldJog = UAL("Jog_Fwd_Loop"),
         FieldAttack = UAL("Sword_Attack"), FieldInteract = UAL("Interact"), FieldHit = UAL("Hit_Chest"),
+        FieldJumpStart = UAL("Jump_Start"), FieldFall = UAL("Jump_Loop"),
+        FieldLand = UAL("Jump_Land"), FieldLandRun = UAL("Jump_Land"),
     },
     Mixamo = {
         Idle    = Mixamo("StandingIdle01"),
@@ -52,21 +54,41 @@ AnimSet.Sets = {
         Victory = Mixamo("Victory"),
         Jump    = Mixamo("FallALoop"),
         Crouch  = Mixamo("CrouchIdle"),
-        FieldIdle = Mixamo("StandingIdle01"), FieldWalk = Mixamo("StandingWalkForward"),
-        FieldJog = Mixamo("StandingRunForward"), FieldAttack = Mixamo("TankerAttack"),
+        -- 필드 이동 공용 (EVO-07): 바바리안·궁수를 뺀 모두가 같은 대기·걷기(Walking)·달리기(사제)를 쓴다 (필드에서는 무기를 들지 않으므로 맨손 동작)
+        FieldIdle = Mixamo("FieldIdle03"), FieldWalk = Mixamo("FieldWalk"),
+        FieldJog = Mixamo("ClericRun"), FieldAttack = Mixamo("TankerAttack"),
         FieldInteract = Mixamo("PickUp"), FieldHit = Mixamo("StandingReactSmallFromFront"),
+        -- 필드 점프 (EVO-07): 뛰어오름 → 공중 루프 → 착지 (서서 / 달리며)
+        FieldJumpStart = Mixamo("JumpStart"), FieldFall = Mixamo("FallALoop"),
+        FieldLand = Mixamo("FallALandToStandingIdle01"), FieldLandRun = Mixamo("FallALandToRunForward"),
     },
+}
+-- 필드 이동 속도 (cm/s, EVO-07): 기본은 걷기, Shift를 누르는 동안 질주. 블렌드 스페이스 샘플도 같은 값을 쓴다
+AnimSet.FieldMove = {
+    Walk = 220,          -- 걷기 속도 = Walk 클립 샘플 위치
+    Sprint = 650,        -- 질주 속도 = Jog(달리기) 클립 샘플 위치 (예전 필드 기본 속도)
+    LandRunSpeed = 300,  -- 이보다 빠르게 착지하면 달리며 착지 클립
+    JumpPlayRate = 1.25, -- 뛰어오름 클립을 조금 빠르게 (실제 체공 시간에 맞춘다)
+    -- 캐릭터는 Space를 누르는 순간 떠오르므로, 클립의 웅크리는 준비 동작을 건너뛰고 발이 떨어지는 순간부터 튼다 (초)
+    JumpStartAt = 0.30,  -- 공용 뛰어오름 (Jumping Up)
+    JumpHoldSec = 0.40,  -- 뛰어오름을 이만큼만 보고 공중 루프로 넘어간다
+    -- 착지 클립 앞부분(아직 공중에 떠 있는 자세)을 건너뛰어 발이 닿는 순간에 바로 무릎을 굽힌다
+    LandStartAt = 0.12, LandPlayRate = 1.3,
 }
 
 -- 파티원(heroId)별로 세트 칸을 바꾼다. 믹사모 세트에만 적용 (UAL 마네킹은 공용)
 AnimSet.HeroOverrides = {
     -- 바바리안: 광폭 연타 첫 타(DoSkill)도 공격 동작. 첫 박자까지(0.75초) 안에 끝나게 빨리 튼다
     -- Ready: 자기 턴 시작(카메라가 그 캐릭터로 확대될 때) 한 번 트는 준비 동작 (DoReady)
+    -- Field*: 바바리안·궁수만 필드 대기·걷기·달리기가 따로 있다 (EVO-07). 점프는 모두 공용
     junwon   = { Attack = Mixamo("BarbarianAttack"), FieldAttack = Mixamo("BarbarianAttack"),
-                 Skill = Mixamo("BarbarianAttack"), SkillFitSec = 0.75, Ready = Mixamo("BarbarianReady") },
+                 Skill = Mixamo("BarbarianAttack"), SkillFitSec = 0.75, Ready = Mixamo("BarbarianReady"),
+                 FieldIdle = Mixamo("BarbarianIdle"), FieldWalk = Mixamo("BarbarianWalk"),
+                 FieldJog = Mixamo("BarbarianRun") },               -- 무겁고 거친 걸음
     seongmin = { Attack = Mixamo("TankerAttack"), Support = Mixamo("TankerTaunt"), Ready = Mixamo("TankerPaladinReady") },           -- 회피 탱커 (스킬 도발 = DoSupport)
     jonggon  = { Attack = Mixamo("BowAttack"), FieldAttack = Mixamo("BowAttack"), Ready = Mixamo("ArcherReady"),
-                 Cast = Mixamo("StandingAimOverdraw") },   -- 활 딜러 (Cast = 정밀사격 차징 중 시위 당기기, IsCasting)
+                 Cast = Mixamo("StandingAimOverdraw"),     -- 활 딜러 (Cast = 정밀사격 차징 중 시위 당기기, IsCasting)
+                 FieldIdle = Mixamo("FieldIdle02"), FieldWalk = Mixamo("ArcherWalk"), FieldJog = Mixamo("StandingRunForward") },                         -- 가볍고 날렵하게
     seokwon  = { Attack = Mixamo("MageCastShoot"), FieldAttack = Mixamo("MageCastShoot"), Ready = Mixamo("MageClericReady") },      -- 마법사
     seunghyun = { Attack = Mixamo("ClericAttack"), FieldAttack = Mixamo("ClericAttack"), Ready = Mixamo("MageClericReady") },     -- 사제
     jeonghwan = { Attack = Mixamo("TankerAttack"), FieldAttack = Mixamo("TankerAttack"), Ready = Mixamo("TankerPaladinReady") },     -- 성기사 (성민 공격과 같은 동작)
@@ -302,10 +324,13 @@ function AnimSet.BuildField(actor, heroId)
     local A = Clips(set, heroId)
     local graph = actor:CreateAnimGraph()
 
+    local move = AnimSet.FieldMove
     local locomotion = graph:CreateBlendSpace()
     locomotion:AddSample(Load(graph, A.FieldIdle), 0)
-    locomotion:AddSample(Load(graph, A.FieldWalk), 180)
-    locomotion:AddSample(Load(graph, A.FieldJog), 520)
+    locomotion:AddSample(Load(graph, A.FieldWalk), move.Walk)
+    locomotion:AddSample(Load(graph, A.FieldJog), move.Sprint)
+    -- 기본 걷기 + Shift 질주 (AMyCharacter.SetFieldMoveSpeeds, 필드 플레이어만 가진다)
+    if actor.SetFieldMoveSpeeds then actor:SetFieldMoveSpeeds(move.Walk, move.Sprint) end
 
     local machine = graph:StateMachine()
     local sLoco = machine:AddState("Locomotion", graph:BlendSpacePlayer(locomotion, "GroundSpeed"))
@@ -322,6 +347,35 @@ function AnimSet.BuildField(actor, heroId)
     machine:AddTransition(sInteract, sLoco, { Finished = true })
     machine:AddTransition(nil, sHit, { Bool = "IsHit" }, { Priority = -1, Crossfade = 0.1 })
     machine:AddTransition(sHit, sLoco, { Finished = true })
+
+    -- 점프 (EVO-07): IsJumping은 AMyCharacter가 Jump에서 켜고 Landed에서 끈다. IsFalling은 엔진이 매 프레임 채운다
+    --   Space → JumpStart → (클립 끝) Fall 루프 → 착지하면 Land / LandRun → Locomotion. 절벽에서 떨어지면 바로 Fall
+    if A.FieldJumpStart and A.FieldFall and A.FieldLand then
+        local sJump = machine:AddState("JumpStart", graph:SequencePlayer(Load(graph, A.FieldJumpStart),
+            { Loop = false, PlayRate = move.JumpPlayRate, StartTime = move.JumpStartAt }))
+        local sFall = machine:AddState("Fall", graph:SequencePlayer(Load(graph, A.FieldFall), { Loop = true }))
+        local sLand = machine:AddState("Land", graph:SequencePlayer(Load(graph, A.FieldLand),
+            { Loop = false, PlayRate = move.LandPlayRate, StartTime = move.LandStartAt }))
+        local sLandRun = machine:AddState("LandRun", graph:SequencePlayer(Load(graph, A.FieldLandRun or A.FieldLand),
+            { Loop = false, PlayRate = move.LandPlayRate, StartTime = move.LandStartAt }))
+        local function Landed(anim) return not anim:GetBool("IsJumping") and not anim:GetBool("IsFalling") end
+        local function Fast(anim) return anim:GetFloat("GroundSpeed") > move.LandRunSpeed end
+
+        machine:AddTransition(sLoco, sJump, { Bool = "IsJumping" }, { Crossfade = 0.06 })
+        machine:AddTransition(sLoco, sFall, { Bool = "IsFalling" }, { Crossfade = 0.15 })
+        machine:AddTransition(sJump, sLandRun, function(anim) return Landed(anim) and Fast(anim) end, { Crossfade = 0.08 })
+        machine:AddTransition(sJump, sLand, Landed, { Crossfade = 0.08 })
+        machine:AddTransition(sJump, sFall, function(_, elapsed) return elapsed > move.JumpHoldSec end, { Crossfade = 0.15 })
+        machine:AddTransition(sJump, sFall, { Finished = true }, { Crossfade = 0.12 })
+        machine:AddTransition(sFall, sLandRun, function(anim) return Landed(anim) and Fast(anim) end, { Crossfade = 0.06 })
+        machine:AddTransition(sFall, sLand, Landed, { Crossfade = 0.06 })
+        -- 착지 클립은 끝까지 보지 않는다: 이동을 다시 시작하면 바로 걷기·달리기로
+        machine:AddTransition(sLand, sLoco, { Finished = true }, { Crossfade = 0.15 })
+        machine:AddTransition(sLand, sLoco, function(anim, elapsed) return elapsed > 0.18 and anim:GetFloat("GroundSpeed") > 40 end, { Crossfade = 0.15 })
+        machine:AddTransition(sLandRun, sLoco, function(_, elapsed) return elapsed > 0.30 end, { Crossfade = 0.20 })
+        machine:AddTransition(sLand, sJump, { Bool = "IsJumping" }, { Crossfade = 0.06 })
+        machine:AddTransition(sLandRun, sJump, { Bool = "IsJumping" }, { Crossfade = 0.06 })
+    end
     machine:SetInitialState(sLoco)
 
     graph:SetRoot(machine)

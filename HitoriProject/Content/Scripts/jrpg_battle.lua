@@ -99,9 +99,9 @@ local function SafePlaySound(path, vol, pitch)
     Util.SafePlaySound(path, vol, pitch)
 end
 
+-- EVO-06: 프로토타입 2D 폭발(SubUV)은 끈다. 파티클 진화 뒤에는 jrpg_evo_battlevfx가 무기·속성별 이펙트를 튼다
+-- (같은 순간에 2D 폭발이 겹쳐 새 이펙트를 덮었다). 호출부는 그대로 두고 여기서만 막는다.
 local function SafePlayVFX(actor, pos, scale)
-    if not HasBattleFeature("particle") then return end
-    Util.SafePlayVFX(actor, pos, scale)
 end
 
 -- 시간 배율이 적용되지 않은 실제 시간 (히트스톱·슬로모 중에도 입력 판정은 그대로 흐른다)

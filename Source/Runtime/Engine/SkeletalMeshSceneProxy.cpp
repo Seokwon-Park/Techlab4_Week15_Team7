@@ -22,7 +22,7 @@ void FSkeletalMeshSceneProxy::UpdateRenderState()
 	TArray<UMaterialInterface*> Materials;
 	Materials.Reserve(Skinned->GetNumMaterials());
 	for (int32 Slot = 0; Slot < Skinned->GetNumMaterials(); ++Slot)
-		Materials.Add(Skinned->GetMaterial(Slot));
+		Materials.Add(Skinned->IsMaterialSlotHidden(Slot) ? nullptr : Skinned->GetMaterial(Slot));   // nullptr 슬롯의 섹션은 GetRenderState가 뺀다
 	RenderState = Asset->GetRenderState(Materials);
 }
 
