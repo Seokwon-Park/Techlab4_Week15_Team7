@@ -1,9 +1,9 @@
 ---
 id: STORY-02
 title: Dialogue Polish, Ending Graduation Ceremony and Text Cleanup
-status: Waiting
+status: In Progress
 assignee: 황성민
-branch:
+branch: feature/story-02
 area: STORY
 depends_on: [Q-01, STAGE-05]
 created: 2026-12-04
