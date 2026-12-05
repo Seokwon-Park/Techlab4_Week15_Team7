@@ -13,6 +13,9 @@
 #include "Render/Mesh.h"
 #include "Render/SkeletalMesh.h"
 #include "Components/LightComponentBase.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Render/MaterialInstanceDynamic.h"
 #include "Render/Texture2D.h"
 #include "GameFramework/Actor.h"
@@ -25,6 +28,12 @@
 #include "Engine/Level.h"
 #include "Asset/AssetManager.h"
 #include "Engine/Classes/Sound/SoundWave.h"
+#include "Core/Misc/Paths.h"
+#include "Serialization/MemoryWriter.h"
+#include "Serialization/StructuredArchive.h"
+#include "Serialization/StructuredArchiveSlots.h"
+#include "Serialization/Formatter/JsonArchiveOutputFormatter.h"
+#include <fstream>
 #include "Animation/AnimSequence.h"
 #include "Collision/HitResult.h"
 #include "Collision/Ray.h"
@@ -283,6 +292,37 @@ namespace LuaBindingsDetail
 					ParticleComp->Deactivate();
 				}
 				return FLuaComponentRef::Make(ParticleComp);
+			},
+			// 실행 중에 포인트 라이트 컴포넌트를 붙인다 (EVO-09 전투 아레나 화로/신전 조명 이식용)
+			"AddPointLightComponent", [](const FLuaActorRef& Ref, const FString& Name,
+				sol::optional<float> Intensity, sol::optional<float> Radius,
+				sol::optional<float> R, sol::optional<float> G, sol::optional<float> B) -> FLuaComponentRef
+			{
+				AActor& Actor = Deref(Ref);
+				if (Name.empty()) throw sol::error("AddPointLightComponent: name is empty.");
+				UPointLightComponent* LightComp = nullptr;
+				for (UActorComponent* Component : Actor.GetComponents())
+				{
+					if (Component && Component->GetName() == Name)
+					{
+						LightComp = Cast<UPointLightComponent>(Component);
+						if (!LightComp) throw sol::error("AddPointLightComponent: existing component is not UPointLightComponent: " + Name);
+						break;
+					}
+				}
+				if (!LightComp)
+				{
+					LightComp = Cast<UPointLightComponent>(Actor.AddComponent(UPointLightComponent::StaticClass(), FName(Name)));
+					if (!LightComp) throw sol::error("AddPointLightComponent: could not create the component.");
+				}
+				if (Intensity) LightComp->SetIntensity(std::max(*Intensity, 0.0f));
+				if (Radius) LightComp->SetAttenuationRadius(std::max(*Radius, 0.1f));
+				if (R && G && B)
+				{
+					auto ToByte = [](float V) -> uint8 { return static_cast<uint8>(std::clamp(V, 0.0f, 1.0f) * 255.0f + 0.5f); };
+					LightComp->SetLightColor(FColor(ToByte(*R), ToByte(*G), ToByte(*B), 255));
+				}
+				return FLuaComponentRef::Make(LightComp);
 			},
 			// 컴포넌트 이름 목록 (씬에 적힌 이름)
 			"GetComponentNames", [](const FLuaActorRef& Ref, sol::this_state State)
@@ -549,6 +589,37 @@ namespace LuaBindingsDetail
 				const FVector4& C = Texture->AverageColor;
 				return sol::make_object(Lua, Lua.create_table_with(1, C.X, 2, C.Y, 3, C.Z, 4, C.W));
 			});
+		// 액터 하나를 씬 파일의 액터 항목과 같은 JSON으로 <Project>/Saved/<FileName>에 쓴다 (EVO-09 아레나 굽기).
+		// 실행 중에 붙인 컴포넌트·머티리얼 덮어쓰기까지 씬 저장과 같은 직렬화로 남는다. FileName은 파일 이름만 받는다
+		Lua.set_function("SaveActorToFile", [](const FLuaActorRef& Ref, const FString& FileName) -> bool
+			{
+				AActor& Actor = Deref(Ref);
+				if (FileName.empty() || FileName.find_first_of("/\\:") != FString::npos || FileName.find("..") != FString::npos)
+					throw sol::error("SaveActorToFile: give a plain file name (no folders): " + FileName);
+
+				TArray<uint8> Bytes;
+				FMemoryWriter Writer(Bytes);
+				Writer.SetIsPersistent(true);   // 씬 저장과 같게 Transient는 빼고 쓴다
+				{
+					FJsonArchiveOutputFormatter Formatter(Writer);
+					FStructuredArchive Ar(Formatter);
+					FStructuredArchive::FRecord Record = Ar.Open().EnterRecord();
+					FString ClassName = Actor.GetClass()->Name;
+					FString ActorName = Actor.GetName();
+					Record << SA_VALUE("Class", ClassName) << SA_VALUE("Name", ActorName);
+					Actor.Serialize(Record);
+					Ar.Close();
+				}
+				if (Writer.IsError()) return false;
+
+				const std::filesystem::path Dir = FPaths::ProjectDir() / "Saved";
+				std::error_code Ec;
+				std::filesystem::create_directories(Dir, Ec);
+				std::ofstream File(Dir / std::filesystem::u8path(FileName), std::ios::binary);
+				if (!File.is_open()) return false;
+				File.write(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num());
+				return !File.fail();
+			});
 		Lua.set_function("GetAllActors", [](sol::this_environment Env, sol::this_state State)
 			{
 				UWorld* World = WorldFromEnv(Env, "GetAllActors");
@@ -811,6 +882,40 @@ namespace LuaBindingsDetail
 					if (!Light) throw sol::error("Intensity requires a light component.");
 					Light->SetIntensity(std::max(Value, 0.0f));
 				}),
+			"SetLightColor", [](const FLuaComponentRef& Ref, float R, float G, float B)
+			{
+				ULightComponentBase* Light = Cast<ULightComponentBase>(&Deref(Ref));
+				if (!Light) return false;
+				auto ToByte = [](float V) -> uint8 { return static_cast<uint8>(std::clamp(V, 0.0f, 1.0f) * 255.0f + 0.5f); };
+				Light->SetLightColor(FColor(ToByte(R), ToByte(G), ToByte(B), 255));
+				return true;
+			},
+			"SetAttenuationRadius", [](const FLuaComponentRef& Ref, float Radius)
+			{
+				ULocalLightComponent* Light = Cast<ULocalLightComponent>(&Deref(Ref));
+				if (!Light) return false;
+				Light->SetAttenuationRadius(std::max(Radius, 0.1f));
+				return true;
+			},
+			"SetFog", [](const FLuaComponentRef& Ref, float Density, float R, float G, float B, sol::optional<float> MaxOpacity)
+			{
+				UExponentialHeightFogComponent* Fog = Cast<UExponentialHeightFogComponent>(&Deref(Ref));
+				if (!Fog) return false;
+				Fog->SetFogDensity(std::max(Density, 0.0f));
+				Fog->SetFogColor(FVector4(R, G, B, 1.0f));
+				if (MaxOpacity) Fog->SetFogMaxOpacity(std::clamp(*MaxOpacity, 0.0f, 1.0f));
+				return true;
+			},
+			"SetSkyPanorama", [](const FLuaComponentRef& Ref, const FString& Path)
+			{
+				USkyLightComponent* Sky = Cast<USkyLightComponent>(&Deref(Ref));
+				if (!Sky) return false;
+				if (Path.empty()) { Sky->SkyPanorama = nullptr; return true; }
+				UTexture2D* Tex = UAssetManager::Get().LoadTexture(Path);
+				if (!Tex) return false;
+				Sky->SkyPanorama = Tex;
+				return true;
+			},
 
 			// ── 머티리얼 (메시 컴포넌트만. 슬롯 번호는 0부터) ──
 			// 값을 바꾸는 함수는 그 슬롯을 이 컴포넌트 전용 머티리얼 인스턴스(MID)로 바꾼 뒤 쓴다. 에셋은 바뀌지 않는다.

@@ -14,3 +14,5 @@
 | `FBX/Hero_MageMale` | Sketchfab "HUMAN BATTLE-MAGE-male" by milakpro (https://sketchfab.com/3d-models/904d96b4b5994ba6a46734e377b47d9b). Blender로 T 포즈 정지 메시로 굳힌 뒤 Mixamo로 다시 리깅 | CC BY 4.0 (출처 표기 필요, 상업적 사용 가능) |
 | `FBX/Anim_ArcherReady`, `Anim_BarbarianReady`, `Anim_MageClericReady`, `Anim_TankerPaladinReady` | Mixamo 준비 동작 (자기 턴 시작용, 공용 `Hero_Archer` 스켈레톤으로 inplace 임포트) | Mixamo 이용 약관 |
 | `Sounds/SFX/SFX_TankerTaunt_TakeL_Cut.wav` | `SFX_TankerTaunt_TakeL.mp3`의 1.5~3.0초 구간을 잘라 낸 파일 (끝 0.08초 페이드) | 원본과 같음 |
+| `FBX/Arena/MOD_*`, `FBX/Arena/SM_PROP_*` 및 `Textures/T_ENV_*`, `T_PROP_*`, `T_metal_*` | FANTASTIC - Dungeon Pack (던전 모듈·소품) | 무료(출처 표기) — 라이선스 원문 확인 필요 |
+| `FBX/Arena/Env_*` (Stage10Tree, FantasyTree, RockBoulder, ForestRock, DryBush, Geranium, WildFlowers) 및 해당 텍스처 | 무료 환경 모델 (EVO-09에서 임포트). `T_ForestRock_BC/N`은 8K→2K로 줄임 | 무료(출처 표기) — 개별 출처·라이선스 확인 필요 |
