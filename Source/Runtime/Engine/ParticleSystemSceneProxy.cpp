@@ -117,6 +117,15 @@ void FParticleSystemSceneProxy::DrawSpriteEmitter(const FDynamicSpriteEmitterDat
 		Order = SortScratch.GetData();
 	}
 
+	FVector Forward = View.CameraForward.Normalized();
+	FVector Right = FVector::Cross(FVector(0.0f, 0.0f, 1.0f), Forward).Normalized();
+	if (Right.Length() <= 1e-6f) Right = FVector(0.0f, 1.0f, 0.0f);
+	const FVector Up = FVector::Cross(Forward, Right).Normalized();
+
+	// ScreenAlignment 1: 속도를 화면 평면(Right/Up)에 투영해 그 방향으로 쿼드를 돌린다 (늘어난 불똥)
+	const bool bVelocityAligned = Src.ScreenAlignment == 1;
+	const FMatrix LocalToWorld = GetLocalToWorld();
+
 	FParticleSpriteVertex* Dst = static_cast<FParticleSpriteVertex*>(RenderCommand::MapWriteDiscard(Slot.VertexBuffer.get()));
 	if (!Dst) return;
 
@@ -132,6 +141,13 @@ void FParticleSystemSceneProxy::DrawSpriteEmitter(const FDynamicSpriteEmitterDat
 		V.ParticleId = 0.0f;
 		V.Size = FVector2(std::abs(Particle.Size.X) * Src.Scale.X, std::abs(Particle.Size.Y) * Src.Scale.Y);
 		V.Rotation = Particle.Rotation;
+		if (bVelocityAligned)
+		{
+			const FVector Vel = Src.bUseLocalSpace ? LocalToWorld.TransformVector(Particle.Velocity) : Particle.Velocity;
+			const float VX = Vel.Dot(Right);
+			const float VY = Vel.Dot(Up);
+			if (VX * VX + VY * VY > 1e-6f) V.Rotation = std::atan2(VY, VX);
+		}
 		V.SubImageIndex = 0.0f;
 		if (Src.SubUVDataOffset > 0)
 		{
@@ -146,11 +162,6 @@ void FParticleSystemSceneProxy::DrawSpriteEmitter(const FDynamicSpriteEmitterDat
 		Dst[i * 4 + 3] = V;
 	}
 	RenderCommand::Unmap(Slot.VertexBuffer.get());
-
-	FVector Forward = View.CameraForward.Normalized();
-	FVector Right = FVector::Cross(FVector(0.0f, 0.0f, 1.0f), Forward).Normalized();
-	if (Right.Length() <= 1e-6f) Right = FVector(0.0f, 1.0f, 0.0f);
-	const FVector Up = FVector::Cross(Forward, Right).Normalized();
 
 	const bool bAdditive = Material->PSOType == EPSOType::ParticleSprite_Additive;
 	Slot.Constants.CameraRight = FVector4(Right.X, Right.Y, Right.Z, 0.0f);

@@ -3,12 +3,14 @@
 -- ============================================================================
 -- 전투 코드(A, jrpg_battle)는 고치지 않고 이벤트 버스(Battle.Subscribe)만 듣는다. 파티클은 jrpg_evo_vfx가 틀고,
 -- 진화 8단계(Particle) 전에는 jrpg_evo_vfx가 알아서 숨긴다.
---   기본 공격·광폭 연타 적중   → 직업색 검기 리본 (근접) + 적에 타격 임팩트  Battle.DamageApplied (적)
+--   근접 공격 판정             → 타격 직전 스윙 구간에만 직업색 무기 리본 1회     Battle.AttackJudge (타격 시점에 맞춰 대기)
+--   근접 공격·광폭 연타 적중   → 적에 붓 베기 히트(HitSlash), 연타 추가 타는 리본도   Battle.DamageApplied (적)
 --   사제 공격 판정             → 사제가 성광탄을 쏘고 적에 신성 폭발 (판정 순간 발사)   Battle.AttackJudge
 --     준원(바바리안) 적중       → 적 발밑에 묵직한 충격 먼지 추가
---   궁수 공격·정밀사격 판정    → 화살 궤적 리본 (판정 순간 발사), 적중하면 적에 타격 임팩트
---   마법사 공격·주문 캐스팅 적중 → 마법사 앞에 보라 마법 리본 + 대상 적에 불 마법 폭발   Battle.DamageApplied (적)
---   쳐내기 반격 적중           → 적에 타격 임팩트                         Battle.DamageApplied (적, isCounter)
+--   궁수 공격·정밀사격 판정    → 대상 적을 향하는 화살 궤적 (타격 시점에 꽂히게), 적중하면 꿰뚫는 히트(HitPierce)
+--   마법사 기본 공격 판정      → 지팡이에서 불덩이가 날아가 타격 시점에 불 폭발      Battle.AttackJudge (action ATTACK)
+--   마법사 스킬·낙뢰 적중      → 낙뢰만 (불과 겹치지 않는다)                     Battle.DamageApplied (적, source)
+--   쳐내기 반격 적중           → 적에 붓 베기 히트                         Battle.DamageApplied (적, isCounter)
 --   적 처치                    → 쓰러진 적에 소멸 연출                   Battle.DamageApplied (적, isDead)
 --   사제 회복                  → 시전자 앞에 직업색 리본 + 회복받은 아군마다 힐   Battle.DamageApplied (아군, isHeal)
 --   사제 소프트 스킬           → 살아있는 아군 전원 힐(축복)             Battle.BuffChanged (새로 생긴 버프)
@@ -39,6 +41,9 @@ BattleVFX.HeavyIds  = { junwon = true }    -- 강타 충격 먼지
 BattleVFX.CasterCooldown = 0.4             -- 한 번의 주문·광역 회복이 여러 번 이벤트를 내도 시전자 리본은 한 번만
 BattleVFX.ArrowHeight = 1.35
 BattleVFX.ArrowTravel = 0.24               -- 화살 궤적 비행 시간 (VFX.PlayArrowTrail 기본값과 같게)
+BattleVFX.FireballTravel = 0.30            -- 마법사 불덩이 비행 시간 (타격 시점에 꽂히도록 그만큼 먼저 쏜다)
+BattleVFX.SlashLead = 0.24                 -- 근접 무기 리본: 타격 몇 초 전부터 켤지
+BattleVFX.SlashTrailSec = 0.40             -- 근접 무기 리본 길이 (타격 뒤 0.16초까지 이어진다)
 -- 히트스톱 담당: 판정(PERFECT·GOOD·쳐내기·회피)은 D의 jrpg_fx가 건다. 여기서는 D가 안 거는 두 경우만 건다.
 -- 엔진 히트스톱은 마지막 호출의 배율로 덮이므로, D의 히트스톱과 같은 순간에 부르지 않는다.
 BattleVFX.AllyHitSlowMo = { dur = 0.16, scale = 0.24 }   -- 적 공격의 마지막 타격이 아군에게 들어갈 때
@@ -114,6 +119,29 @@ local function AliveEnemies()
     return list
 end
 
+-- 전투의 타격 시점(Battle.actionHitAt)보다 lead초 앞에서 fn을 부른다. 전투 시계를 따라가므로 슬로모·히트스톱에도 맞는다
+-- (실시간 대기로 맞추면 어긋난다). 행동 단계로 안 넘어가면(빗나감 등) 0.3초 뒤 곧바로 부른다.
+local function BeforeHit(lead, fn)
+    StartCoroutine(function()
+        local waited = 0
+        while waited < 2.0 do
+            local B = State()
+            if not B or B.subState ~= "PLAYER_ACTION" then
+                if waited > 0.3 then break end
+            else
+                local hitAt = B.actionHitAt or 0.48
+                local elapsed = (B.actionDur or 0.95) - (B.stateTimer or 0)
+                if elapsed >= hitAt - lead then break end
+            end
+            waited = waited + GetDeltaTime()
+            wait_frame()
+        end
+        fn()
+    end)
+end
+
+local FireballAt = {}   -- 자리 → 마지막으로 불덩이를 쏜 시각 (불덩이가 폭발까지 맡으면 DamageApplied에서 또 터뜨리지 않는다)
+
 Handlers["Battle.AttackJudge"] = function(p)
     local heroId = HeroId(p.slotIdx)
     local hero, enemy = HeroActor(p.slotIdx), EnemyActor(p.enemyIdx)
@@ -125,32 +153,30 @@ Handlers["Battle.AttackJudge"] = function(p)
     end
     if BattleVFX.ArcherIds[heroId] then
         local dist = enemy and math.max(1.0, Dist2D(hero, enemy) - 0.6) or 6.5
-        -- 화살이 전투의 타격 시점(Battle.actionHitAt)에 꽂히도록, 전투 시계로 hitAt - 비행 시간에 쏜다
-        -- (전투 시계는 슬로모·히트스톱을 따르므로 실시간 대기로 맞추면 어긋난다)
-        StartCoroutine(function()
-            local waited = 0
-            while waited < 2.0 do
-                local B = State()
-                if not B or B.subState ~= "PLAYER_ACTION" then
-                    if waited > 0.3 then break end   -- 행동 단계로 안 넘어가면(빗나감 등) 곧바로 쏜다
-                else
-                    local hitAt = B.actionHitAt or 0.48
-                    local elapsed = (B.actionDur or 0.95) - (B.stateTimer or 0)
-                    if elapsed >= hitAt - BattleVFX.ArrowTravel then break end
-                end
-                waited = waited + GetDeltaTime()
-                wait_frame()
-            end
-            if hero and hero:IsValid() then
-                VFX.PlayArrowTrail(hero, heroId, { distance = dist, height = BattleVFX.ArrowHeight, duration = BattleVFX.ArrowTravel })
+        BeforeHit(BattleVFX.ArrowTravel, function()
+            if hero:IsValid() then
+                VFX.PlayArrowTrail(hero, heroId, { distance = dist, height = BattleVFX.ArrowHeight, duration = BattleVFX.ArrowTravel, target = enemy })
             end
         end)
         return
     end
-    -- 근접 무기(바바리안·탱커·성기사)는 판정 직후 스윙 시작 시점부터 무기 끝 리본을 켠다
-    if not BattleVFX.MageIds[heroId] then
-        VFX.PlayWeaponSlash(hero, heroId, { duration = 0.50 })
+    -- 마법사 기본 공격: 지팡이에서 불덩이가 날아가 타격 시점에 꽂히며 폭발 (스킬·낙뢰는 DamageApplied에서 번개)
+    if BattleVFX.MageIds[heroId] then
+        if p.action == "ATTACK" and enemy then
+            FireballAt[p.slotIdx] = Clock
+            local miss = p.grade == "MISS"
+            BeforeHit(BattleVFX.FireballTravel, function()
+                if hero:IsValid() then
+                    VFX.PlayFireBall(hero, enemy, { duration = BattleVFX.FireballTravel, noExplode = miss })
+                end
+            end)
+        end
+        return
     end
+    -- 근접 무기(바바리안·탱커·성기사): 무기가 실제로 휘둘리는 구간(타격 직전 ~ 직후)에만 무기 끝 리본을 한 번 켠다
+    BeforeHit(BattleVFX.SlashLead, function()
+        if hero:IsValid() then VFX.PlayWeaponSlash(hero, heroId, { duration = BattleVFX.SlashTrailSec }) end
+    end)
 end
 
 -- 광폭 연타: 전투 코드가 DoAttack을 켜기 직전에 불린다 (피해를 먼저 넣고 애니 bool을 켠다)
@@ -222,36 +248,36 @@ Handlers["Battle.DamageApplied"] = function(p)
         if p.isDead then TriggerImpactSlowMo(BattleVFX.KillSlowMo, true) end
     end
     if enemy and p.isDead then VFX.PlayEnemyDeath(enemy) end
-    -- 쳐내기 반격: 파동은 DefenseJudge에서 이미 틀었고, 맞는 순간 임팩트만
+    -- 쳐내기 반격: 파동은 DefenseJudge에서 이미 틀었고, 맞는 순간 베기 히트만
     if p.isCounter then
-        if enemy then VFX.PlayHitImpact(enemy) end
+        if enemy then VFX.PlayHitSlash(enemy) end
         return
     end
     local heroId = HeroId(slot)
     if not heroId then return end
     if BattleVFX.MageIds[heroId] then
-        PlayCaster(slot)
         if enemy then
             if p.source == "LIGHTNING_STRIKE" then
                 VFX.PlayLightningMagic(enemy, { scale = 1.25 })
             elseif p.source == "SKILL" then
-                VFX.PlayFireMagic(enemy)
-                VFX.PlayLightningMagic(enemy, { scale = 0.95 })
-            else
-                VFX.PlayFireMagic(enemy)
+                VFX.PlayLightningMagic(enemy, { scale = 1.05 })   -- 스킬은 낙뢰만 (불과 겹치면 둘 다 안 읽힌다)
+            elseif not (FireballAt[slot] and Clock - FireballAt[slot] < 2.0) then
+                VFX.PlayFireMagic(enemy)   -- 불덩이 없이 들어온 피해(광역 추가 타 등)만 바로 폭발
             end
         end
         return
     end
     -- 사제 공격은 판정 때 쏜 성광탄이 명중 폭발까지 맡는다
     if BattleVFX.PriestIds[heroId] then return end
-    if enemy then
-        VFX.PlayHitImpact(enemy)
-        if BattleVFX.HeavyIds[heroId] then VFX.PlayHeavyImpactDust(enemy) end
+    if not enemy then return end
+    if BattleVFX.ArcherIds[heroId] then
+        VFX.PlayHitPierce(enemy)   -- 화살 궤적은 판정 때 이미 쐈다
+        return
     end
-    -- 궁수는 화살 궤적을 판정 때 이미 쐈다
-    if BattleVFX.ArcherIds[heroId] then return end
-    if hero then VFX.PlayWeaponSlash(hero, heroId) end
+    -- 근접 무기: 첫 타의 무기 리본은 AttackJudge에서 스윙에 맞춰 켰다. 광폭 연타의 추가 타는 판정이 없으니 여기서 켠다
+    VFX.PlayHitSlash(enemy)
+    if B and B.subState == "BERSERK_RHYTHM" and hero then VFX.PlayWeaponSlash(hero, heroId, { duration = 0.30 }) end
+    if BattleVFX.HeavyIds[heroId] then VFX.PlayHeavyImpactDust(enemy) end
 end
 
 Handlers["Battle.DefenseJudge"] = function(p)
