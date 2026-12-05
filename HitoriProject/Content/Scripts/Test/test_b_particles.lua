@@ -15,6 +15,8 @@
 --   G : 검 베기 히트 (EVO-06)       C : 근접 콤보 (무기 리본 + 타격 순간 베기 히트)
 --   A : 화살 콤보 (적을 향한 화살 + 꿰뚫기 히트)   Q : 아군 피격 히트 (붉은 타격)
 --   M : 마법사 낙뢰 (스킬)            V : 궁수 차징 초록 오라 켜기/끄기
+--   [EVO-08 최종 보스 전기] N : 전기 구체 차지 (EnemyDummy)   O : 번개 고리 폭발 (EnemyDummy)
+--   U : 낙뢰 (HeroDummy)   Y : 전체 연출 (구체 차지 → 고리 폭발 → 영웅 낙뢰)
 --   Space : 전체 자동 순차 쇼케이스
 --   R : HeroDummy 위치 초기화
 -- ============================================================================
@@ -158,6 +160,23 @@ local function Trigger(index)
         ArcherAuraOn = not ArcherAuraOn
         print("[VFX Test] V: 궁수 차징 오라 " .. (ArcherAuraOn and "ON" or "OFF"))
         if ArcherAuraOn then VFX.StartArcherChargeAura(Hero, { force = true }) else VFX.StopArcherChargeAura(Hero) end
+    elseif index == 28 then
+        print("[VFX Test] N: ElectricOrb (최종 보스 전기 구체 차지)")
+        VFX.Play("ElectricOrb", Enemy, { compName = "EvoVFX_FinalCharge", forward = 0.6, height = 1.6, scale = 1.3, force = true })
+    elseif index == 29 then
+        print("[VFX Test] O: ElectricRingBurst (번개 고리 폭발)")
+        VFX.Play("ElectricRingBurst", Enemy, { compName = "EvoVFX_FinalBurstCore", forward = 0.6, height = 1.6, scale = 1.6, force = true })
+    elseif index == 30 then
+        print("[VFX Test] U: ElectricStrike (영웅 머리 위 낙뢰)")
+        VFX.Play("ElectricStrike", Hero, { compName = "EvoVFX_FinalStrike", scale = 1.1, force = true })
+    elseif index == 31 then
+        print("[VFX Test] Y: 최종 보스 광역 전기 전체 (구체 → 고리 폭발 → 낙뢰)")
+        StartCoroutine(function()
+            Trigger(28)
+            wait(1.2)
+            Trigger(29)
+            Trigger(30)
+        end)
     end
 end
 
@@ -194,6 +213,7 @@ function BeginPlay()
     print("  K: 성기사 강화 스킬 | J: 사제 기본 공격(성광탄+명중)")
     print("  [EVO-06] G: 검 베기 히트 | C: 근접 콤보 | A: 화살 콤보 | M: 낙뢰 | V: 궁수 차징 오라 | 1: 불덩이")
     print("  5: 바바리안 | 6: 탱커 | 7: 활 | 8: 마법사 | 9: 사제 | 0: 성기사 (멀티컬러 리본)")
+    print("  [EVO-08] N: 전기 구체 | O: 번개 고리 폭발 | U: 낙뢰 | Y: 최종 보스 광역 전기 전체")
     print("  Space: 전체 자동 쇼케이스 | R: 위치 초기화")
     print("============================================================")
     -- PIE 시작 직후 0.4초 뒤 확인용 샘플 1회 재생
@@ -231,6 +251,10 @@ function Tick(dt)
     if KeyJustPressed("a") then Trigger(25) end
     if KeyJustPressed("m") then Trigger(26) end
     if KeyJustPressed("v") then Trigger(27) end
+    if KeyJustPressed("n") then Trigger(28) end
+    if KeyJustPressed("o") then Trigger(29) end
+    if KeyJustPressed("u") then Trigger(30) end
+    if KeyJustPressed("y") then Trigger(31) end
     if KeyJustPressed("space") then RunShowcase() end
     if KeyJustPressed("r") and Hero and Hero:IsValid() then
         Hero.Location = HeroOrigin

@@ -842,6 +842,16 @@ namespace LuaBindingsDetail
 				Skeletal->SetBoneLean(BoneName, Forward, Side.value_or(0.0f));
 				return Skeletal->FindBoneIndex(BoneName) >= 0;
 			},
+			// 본의 현재 월드 위치 (EVO-08: 드래곤 입에서 브레스 시작). 본이 없으면 nil
+			"GetBoneWorldLocation", [](const FLuaComponentRef& Ref, const FString& BoneName) -> sol::optional<FVector>
+			{
+				auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref));
+				if (!Skeletal) return sol::nullopt;
+				const int32 BoneIdx = Skeletal->FindBoneIndex(BoneName);
+				if (BoneIdx < 0) return sol::nullopt;
+				const FMatrix World = Skeletal->GetBoneWorldMatrix(BoneIdx);
+				return FVector(World.M[3][0], World.M[3][1], World.M[3][2]);
+			},
 			"ClearBoneLeans", [](const FLuaComponentRef& Ref)
 			{
 				if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))

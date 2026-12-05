@@ -80,9 +80,10 @@ local GRID_FOCUS_MS = 480.0
 local GRID_HEAD_Z   = 2.4   -- 아군 발밑에서 격자를 띄울 높이 (m)
 
 -- 한 명만 노리는 타격이면 그 아군 머리 위의 화면 좌표, 파티 전체 공격이면 nil (격자는 가운데에 남는다)
-local function TargetScreenPos(seq)
-    if not ProjectWorldToScreen or not seq.targetSlots or #seq.targetSlots ~= 1 then return nil end
-    local a = HeroActor(seq.targetSlots[1])
+local function TargetScreenPos(seq, hit)
+    local slots = (hit and hit.targetSlots) or seq.targetSlots
+    if not ProjectWorldToScreen or not slots or #slots ~= 1 then return nil end
+    local a = HeroActor(slots[1])
     if not (a and a:IsValid()) then return nil end
     local p = a.Location
     local x, y, ok = ProjectWorldToScreen(FVector(p.x, p.y, p.z + GRID_HEAD_Z))
@@ -103,7 +104,7 @@ function M.UpdateDodgeGrid(Battle)
             end
             if h.warned and Battle.gridHitIdx == h.index then
                 local t = 1.0 - math.max(0.0, math.min(1.0, (h.timeMs - nowMs) / GRID_FOCUS_MS))
-                local sx, sy = TargetScreenPos(seq)
+                local sx, sy = TargetScreenPos(seq, h)
                 UI.SetDodgeGridFocus(sx, sy, t)
             end
             return
