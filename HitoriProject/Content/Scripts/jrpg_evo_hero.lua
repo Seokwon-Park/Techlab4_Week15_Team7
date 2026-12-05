@@ -29,6 +29,91 @@ local Hero = {}
 -- 이름 끝을 _Shape로 하지 않는다 (진화 버전 전환 규칙 _Shape/_Tex/_Mesh와 섞이지 않게)
 Hero.ShapeName = "EvoHeroShape"
 
+-- HD-2D / 페이퍼 마리오 스탠디 (진화 2~3단계: 3D 공간 해금 ~ 4단계 StaticMesh 해금 전)
+Hero.StandeeName = "EvoHeroStandee"
+Hero.StandeeMesh = "Evo/Standee/SM_HeroStandee.obj"
+Hero.StandeeMat  = "Evo/Standee/M_HeroStandee.mat"
+Hero.StandeeHeight = 1.95
+Hero.StandeeFrames = {
+    junwon    = { "UI/JRPG/Sprites/T_Sprite2D_junwon_idle1.png",    "UI/JRPG/Sprites/T_Sprite2D_junwon_idle2.png" },
+    seongmin  = { "UI/JRPG/Sprites/T_Sprite2D_seongmin_idle1.png",  "UI/JRPG/Sprites/T_Sprite2D_seongmin_idle2.png" },
+    jonggon   = { "UI/JRPG/Sprites/T_Sprite2D_jonggon_idle1.png",   "UI/JRPG/Sprites/T_Sprite2D_jonggon_idle2.png" },
+    seokwon   = { "UI/JRPG/Sprites/T_Sprite2D_seokwon_idle1.png",   "UI/JRPG/Sprites/T_Sprite2D_seokwon_idle2.png" },
+    seunghyun = { "UI/JRPG/Sprites/T_Sprite2D_seunghyun_idle1.png", "UI/JRPG/Sprites/T_Sprite2D_seunghyun_idle2.png" },
+    jeonghwan = { "UI/JRPG/Sprites/T_Sprite2D_jeonghwan_idle1.png", "UI/JRPG/Sprites/T_Sprite2D_jeonghwan_idle2.png" },
+}
+
+-- 스탠디 OBJ는 머티리얼 슬롯이 2개다: 0번은 임포터가 늘 넣는 "Default"(면이 안 씀), 1번이 실제로 그리는 "M_HeroStandee".
+-- 0번만 바꾸면 화면에는 아무 변화가 없다 → 모든 슬롯에 똑같이 넣는다
+local function StandeeSlots(comp)
+    local ok, n = pcall(comp.GetNumMaterials, comp)
+    n = (ok and type(n) == "number" and n > 0) and n or 1
+    local slots = {}
+    for s = 0, n - 1 do slots[#slots + 1] = s end
+    return slots
+end
+
+-- 면이 실제로 쓰는 슬롯 (이름이 M_HeroStandee인 슬롯, 없으면 마지막 슬롯)
+local function StandeeDrawSlot(comp)
+    local slots = StandeeSlots(comp)
+    for _, s in ipairs(slots) do
+        local ok, name = pcall(comp.GetMaterialSlotName, comp, s)
+        if ok and name == "M_HeroStandee" then return s end
+    end
+    return slots[#slots]
+end
+
+local function SetStandeeTex(comp, relPath)
+    local allOk = true
+    for _, slot in ipairs(StandeeSlots(comp)) do
+        local ok, err = pcall(comp.SetMaterialTexture, comp, slot, "BaseColorTexture", "Content/" .. relPath)
+        if not ok then
+            ok, err = pcall(comp.SetMaterialTexture, comp, slot, "BaseColorTexture", relPath)
+        end
+        if not ok then
+            allOk = false
+            print("[EvoHero] SetStandeeTex failed (slot " .. slot .. ", " .. tostring(relPath) .. "): " .. tostring(err))
+        end
+    end
+    return allOk
+end
+
+-- 그리는 슬롯에 지금 실제로 들어 있는 색 텍스처가 relPath인지 (경로 앞부분 "Content/" 차이는 무시하고 파일 이름으로 본다)
+local function StandeeTexIs(comp, relPath)
+    local ok, cur = pcall(comp.GetMaterialTexture, comp, StandeeDrawSlot(comp), "BaseColorTexture")
+    if not ok or type(cur) ~= "string" then return false end
+    local file = relPath:match("[^/\\]+$") or relPath
+    return cur:sub(-#file) == file
+end
+
+-- 스탠디 전용 Masked 머티리얼을 슬롯에 넣는다. 성공해야 투명한 부분이 잘려 나간다 (실패하면 OBJ 기본 머티리얼 = 배경이 보임)
+local function ApplyStandeeMaterial(entry)
+    local st = entry.Standee
+    if not st.SetMaterial then
+        if not entry.StandeeMatWarned then
+            print("[EvoHero] SetMaterial binding missing (rebuild HitoriEditor needed) -> standee background will show")
+            entry.StandeeMatWarned = true
+        end
+        return false
+    end
+    local ok, err = true, nil
+    for _, slot in ipairs(StandeeSlots(st)) do
+        local okS, errS = pcall(st.SetMaterial, st, slot, Hero.StandeeMat)
+        if not okS then okS, errS = pcall(st.SetMaterial, st, slot, "Content/" .. Hero.StandeeMat) end
+        if not okS then ok, err = false, errS end
+    end
+    if not ok then
+        if not entry.StandeeMatWarned then
+            print("[EvoHero] standee SetMaterial failed: " .. tostring(err))
+            entry.StandeeMatWarned = true
+        end
+        return false
+    end
+    entry.StandeeMatOk = true
+    entry.StandeeTex = nil   -- 머티리얼이 바뀌었으니 텍스처를 다시 넣는다
+    return true
+end
+
 -- 기본 도형 메시의 원래 크기 (엔진 FGeometryGenerator): 지름·높이와 원점 위치
 --   Cube 1x1x1 가운데 / Sphere 지름 2 가운데 / Cylinder 지름 2 높이 1 가운데 / Cone 지름 2 높이 1 바닥이 원점 / Capsule 폭 1 높이 2 가운데
 local MeshInfo = {
@@ -244,8 +329,20 @@ end
 local function ShowVersion(entry)
     if not entry.Actor:IsValid() then return end
     local mesh = Evo.HasFor(entry.Actor, "StaticMesh")
-    if entry.Shape and entry.Shape:IsValid() and entry.Shape.Visible == mesh then entry.Shape.Visible = not mesh end
-    if entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Visible ~= mesh then entry.Skeletal.Visible = mesh end
+    local hasTex = Evo.HasFor(entry.Actor, "Texture")
+    local hasStandee = entry.Standee and entry.Standee:IsValid() and Hero.StandeeFrames[entry.HeroId] ~= nil
+    -- 0단계(텍스처 전): 단색 도형 / 1~3단계(텍스처 해금~메쉬 전): 도트 스탠디 / 4단계+: 3D 스켈레탈 메시 + 무기
+    local wantStandee = hasTex and (not mesh) and hasStandee
+    local wantShape   = (not mesh) and (not wantStandee)
+    if entry.Shape and entry.Shape:IsValid() and entry.Shape.Visible ~= wantShape then
+        entry.Shape.Visible = wantShape
+    end
+    if entry.Standee and entry.Standee:IsValid() and entry.Standee.Visible ~= wantStandee then
+        entry.Standee.Visible = wantStandee
+    end
+    if entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Visible ~= mesh then
+        entry.Skeletal.Visible = mesh
+    end
     if entry.WeaponSlots then
         for _, w in pairs(entry.WeaponSlots) do
             local want = mesh and w.Active and not entry.IsField   -- 필드에서는 무기를 들지 않는다 (EVO-07)
@@ -390,6 +487,38 @@ function Hero.Apply(actor, heroId, scale)
     local feet = entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Location or FVector(0, 0, 0)
     entry.Shape.Location = FVector(feet.x, feet.y, feet.z + (info.Centered and sz * 0.5 or 0))
 
+    -- Look이 이 액터를 처음 보면 그때 붙어 있는 컴포넌트를 전부 칠하기 대상으로 읽는다.
+    -- 스탠디보다 먼저 등록해 두어야 Look이 스탠디 텍스처를 흰색(쓰러짐 회색)·처음 읽은 파티원 텍스처로 덮어쓰지 않는다
+    Look.AddComponent(actor, entry.Shape)
+
+    -- HD-2D 도트 스탠디 (진화 2~3단계용: 큐브·캡슐 대신 3D 공간에 세워둔 2D 도트 캐릭터)
+    local frames = Hero.StandeeFrames[heroId]
+    if frames then
+        if not (entry.Standee and entry.Standee:IsValid()) then
+            entry.StandeeMatOk, entry.StandeeTex = nil, nil
+            local okS, st = pcall(function() return actor:AddStaticMeshComponent(Hero.StandeeName, Hero.StandeeMesh) end)
+            if okS and st then
+                entry.Standee = st
+            else
+                print("[EvoHero] Standee attach failed: " .. tostring(st))
+            end
+        end
+        if entry.Standee and entry.Standee:IsValid() then
+            local sh = Hero.StandeeHeight * scale
+            actor:SetComponentRelativeScale(Hero.StandeeName, FVector(sh, sh, sh))
+            entry.Standee.Location = FVector(feet.x, feet.y, feet.z)
+            if not entry.StandeeMatOk then ApplyStandeeMaterial(entry) end
+            -- 파티원이 바뀌어도(같은 자리 액터 재사용) 이 파티원의 프레임으로 바로 바꾼다
+            SetStandeeTex(entry.Standee, frames[1])
+            for _, slot in ipairs(StandeeSlots(entry.Standee)) do
+                pcall(entry.Standee.SetMaterialVector, entry.Standee, slot, "BaseColor", 1.0, 1.0, 1.0, 1.0)
+            end
+            entry.StandeeTex = frames[1]
+            entry.StandeePhase = ((actor.UUID or 0) % 7) * 0.13
+            entry.StandeeCheckAt = nil
+        end
+    end
+
     -- 스켈레탈: 직업 메시가 있으면 그 메시로 바꾸고 그 스켈레톤용 애니 그래프를 다시 만든다
     local heroMesh = Hero.Meshes[heroId]
     if heroMesh and entry.Skeletal and entry.Skeletal:IsValid() then DressSkeletal(entry, heroId, heroMesh, scale) end
@@ -470,6 +599,81 @@ local function LockYaw(entry)
     end
 end
 
+local function UpdateStandee(entry)
+    if not (entry.Actor:IsValid() and entry.Standee and entry.Standee:IsValid() and entry.Standee.Visible) then return end
+    -- Masked 머티리얼이 아직 안 들어갔으면 1초마다 다시 넣어 본다 (안 들어가면 스프라이트 배경이 사각형으로 보인다)
+    if not entry.StandeeMatOk and Clock >= (entry.StandeeMatRetryAt or 0) then
+        entry.StandeeMatRetryAt = Clock + 1.0
+        ApplyStandeeMaterial(entry)
+    end
+    local frames = Hero.StandeeFrames[entry.HeroId]
+    if frames then
+        local idx = (math.floor((Clock + (entry.StandeePhase or 0.0)) / 0.42) % 2) + 1
+        local wantTex = frames[idx]
+        -- 다른 코드(Look의 피격 깜빡임·쓰러짐 회색 등)가 슬롯 텍스처를 덮어썼으면 이 파티원 프레임으로 되돌린다
+        if entry.StandeeTex == wantTex and Clock >= (entry.StandeeCheckAt or 0) then
+            entry.StandeeCheckAt = Clock + 0.2
+            if not StandeeTexIs(entry.Standee, wantTex) then entry.StandeeTex = nil end
+        end
+        if entry.StandeeTex ~= wantTex then
+            entry.StandeeTex = wantTex
+            SetStandeeTex(entry.Standee, wantTex)
+        end
+    end
+    -- 필드 플레이어는 A/Left · D/Right 입력에 따라 스탠디 좌우 반전 (기본 +1 = 오른쪽)
+    if entry.Actor.Name == Hero.FieldActor and type(IsInputKeyDown) == "function" then
+        local left  = IsInputKeyDown("A") or IsInputKeyDown("Left")
+        local right = IsInputKeyDown("D") or IsInputKeyDown("Right")
+        if left and not right then
+            entry.StandeeFlip = -1
+        elseif right and not left then
+            entry.StandeeFlip = 1
+        end
+        local flip = entry.StandeeFlip or 1
+        if entry.StandeeAppliedFlip ~= flip then
+            local sh = Hero.StandeeHeight * (entry.Scale or 1)
+            entry.Actor:SetComponentRelativeScale(Hero.StandeeName, FVector(sh, sh * flip, sh))
+            entry.StandeeAppliedFlip = flip
+        end
+    end
+
+    -- 1단계(2D 탑다운): 위에서 내려다보는 카메라를 향하도록 눕히고 화면 축에 고정
+    -- 2~3단계(3D): 필드·전투 모두 지금 화면을 그리는 카메라 쪽으로 직립 빌보드(Yaw만 회전)
+    local is3D = Evo.HasFor(entry.Actor, "3D")
+    local wantPitch = 0.0
+    local wantYaw = 0.0
+    if not is3D then
+        wantPitch = 90.0
+        wantYaw = (GetTopDownYaw() - entry.Actor.Rotation.yaw) % 360
+    else
+        local cp
+        if type(GetCameraLocation) == "function" then
+            local ok, loc = pcall(GetCameraLocation)
+            if ok and loc then cp = loc end
+        end
+        if not cp and entry.Actor.Name ~= Hero.FieldActor then
+            local cam = ActorNamed("BattleCamera")
+            if cam and cam:IsValid() then cp = cam.Location end
+        end
+        if cp then
+            local ap = entry.Actor.Location
+            local dx, dy = cp.x - ap.x, cp.y - ap.y
+            if dx * dx + dy * dy > 1e-4 then
+                local worldYaw = math.deg(math.atan(dy, dx))
+                wantYaw = (worldYaw - entry.Actor.Rotation.yaw) % 360
+            end
+        end
+    end
+    if entry.StandeePitch ~= wantPitch or entry.StandeeYaw == nil or math.abs(entry.StandeeYaw - wantYaw) > 0.5 then
+        entry.Standee.Rotation = FRotator(wantPitch, wantYaw, 0)
+        entry.StandeePitch = wantPitch
+        entry.StandeeYaw = wantYaw
+        local feet = entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Location or FVector(0, 0, 0)
+        local zOff = is3D and 0.0 or 0.12
+        entry.Standee.Location = FVector(feet.x, feet.y, feet.z + zOff)
+    end
+end
+
 function Hero.Tick(dt)
     Clock = Clock + (dt or 0)
     local run = Run()
@@ -482,6 +686,7 @@ function Hero.Tick(dt)
             entry.Actor:SetComponentRelativeScale(entry.Skeletal.Name, entry.ScaleFix)
         end
         pcall(LockYaw, entry)
+        pcall(UpdateStandee, entry)
         pcall(SyncWeapons, entry)
         pcall(TickPosture, entry, dt)
         -- 액터 스크립트(필드 jrpg_player_anim 등)가 BeginPlay·리로드에서 UAL 그래프를 다시 만들면 믹사모 그래프로 되돌린다

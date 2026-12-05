@@ -855,10 +855,22 @@ namespace LuaBindingsDetail
 					return sol::nullopt;
 				return Texture->GetPath();
 			},
+			// 슬롯에 .mat 머티리얼 에셋을 지정한다 (Masked/TwoSided 등 블렌드 모드가 필요한 경우)
+			"SetMaterial", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Path)
+			{
+				UMaterialInterface* Mat = UAssetManager::GetAssetByPath<UMaterialInterface>(Path);
+				if (!Mat)
+					Mat = UAssetManager::Get().LoadMaterial(Path);
+				if (!Mat)
+					throw sol::error("SetMaterial: material not found: " + Path);
+				MeshOf(Ref).SetMaterial(Slot, Mat);
+			},
 			// Path: 텍스처 경로 또는 "WhiteTexture" / "FlatNormalTexture"
 			"SetMaterialTexture", [](const FLuaComponentRef& Ref, int32 Slot, const FString& Name, const FString& Path)
 			{
-				UTexture2D* Texture = UAssetManager::Get().LoadTexture(Path);
+				UTexture2D* Texture = UAssetManager::GetAssetByPath<UTexture2D>(Path);
+				if (!Texture)
+					Texture = UAssetManager::Get().LoadTexture(Path);
 				if (!Texture)
 					throw sol::error("SetMaterialTexture: texture not found: " + Path);
 				DynamicMaterialOf(Ref, Slot).SetTextureParameterValue(Name, Texture);
