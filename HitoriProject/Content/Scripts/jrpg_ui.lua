@@ -928,7 +928,9 @@ function M.RefreshSwapPanel(active)
         if res then
             local stateTag = (res.hp <= 0) and " (불능)" or " (대기)"
             SetChildText(W.Battle, "SwapResName" .. r, string.format("[%d] %s%s", r, res.display, stateTag))
-            local skillSummary = res.skill2Name
+            local skillSummary = res.skill3Name
+                and string.format("%s / %s / %s", res.skillName, res.skill2Name or "-", res.skill3Name)
+                or res.skill2Name
                 and string.format("%s / %s", res.skillName, res.skill2Name)
                 or  string.format("%s (%s)", res.skillName, res.skillDesc or "")
             SetChildText(W.Battle, "SwapResSkill" .. r, skillSummary)
@@ -1138,10 +1140,28 @@ function M.RefreshBattle(Battle, active, turnOrder)
         local costLabel = active.apCost
             and string.format("AP %d", active.apCost)
             or  string.format("MP %d", active.skillCost or 0)
+        SetChildText(W.Battle, "LblAttack", "[1]  공격  -  타이밍 타격")
         SetChildText(W.Battle, "LblSkill",
             string.format("[2]  %s  (%s)", active.skillName, costLabel))
 
-        if active.skill2Name then
+        local btnSw = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
+        if active.skillMenu and Battle.subState == "SKILL_MENU" then
+            -- 스킬 메뉴: 명령 칸 4개를 [1] skill / [2] skill2 / [3] skill3 / [Q] 뒤로 로 바꿔 쓴다
+            local function Cost(ap, mp) return ap and string.format("AP %d", ap) or string.format("MP %d", mp or 0) end
+            SetChildText(W.Battle, "LblAttack", string.format("[1]  %s  (%s)", active.skillName, costLabel))
+            SetChildText(W.Battle, "LblSkill",
+                string.format("[2]  %s  (%s)", active.skill2Name or "-", Cost(active.skill2ApCost, active.skill2Cost)))
+            SetChildVisible(W.Battle, "BtnSkill2", active.skill3Name ~= nil)
+            SetChildText(W.Battle, "LblSkill2",
+                string.format("[3]  %s  (%s)", active.skill3Name or "-", Cost(active.skill3ApCost, active.skill3Cost)))
+            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
+            SetChildText(W.Battle, "LblSwitch", "[Q]  뒤로")
+            return
+        elseif active.skillMenu then
+            SetChildText(W.Battle, "LblSkill", "[2]  스킬")
+            SetChildVisible(W.Battle, "BtnSkill2", false)
+            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.070, 0.64, 0.950, 0.64) end
+        elseif active.skill2Name then
             local cost2Label = active.skill2ApCost
                 and string.format("AP %d", active.skill2ApCost)
                 or  string.format("MP %d", active.skill2Cost or 0)
