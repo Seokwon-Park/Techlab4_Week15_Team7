@@ -70,18 +70,18 @@ BattleCam.Shots = {
     EnemyRoar  = { Fwd = -1.35, Right =  0.95, Up = 1.55, LookUp = 1.95 },
 }
 
--- 캐릭터 기준 시네마틱 샷 (발동/턴 아군의 위치 기준: Fwd/Right/Up, 시선 = 캐릭터 가슴↔적 중심 블렌드)
+-- 캐릭터 기준 시네마틱 샷 (발동/턴 아군 → 적 방향 로컬 축 기준: 1·2·3번 슬롯 모두 캐릭터가 좌측 1/3에 일관 배치됨)
 BattleCam.HeroShots = {
-    -- 자기 턴 숄더뷰: 캐릭터 등 뒤 오른쪽 가까이 → 캐릭터가 좌측~중앙에 서고 우측이 트임
-    Choice = { Fwd = -2.55, Right =  1.05, Up = 1.55, LookFwd = 0.40, LookRight =  0.55, LookUp = 1.35, EnemyBlend = 0.52, Blend = "Choice" },
-    -- 공격 발동: 낮고 가깝게 확대해 캐릭터의 스윙 준비 자세를 화면 중앙에 강조
-    Attack = { Fwd = -2.15, Right =  0.65, Up = 1.18, LookFwd = 0.20, LookRight =  0.15, LookUp = 1.38, EnemyBlend = 0.34, Blend = "Action" },
+    -- 자기 턴 숄더뷰: 캐릭터가 화면 좌측 1/3에 전신 상반신+허리까지 안정적으로 서고, 바로 오른쪽에 커맨드 UI 공간 확보
+    Choice = { Fwd = -2.85, Right =  1.22, Up = 1.50, LookFwd = 2.80, LookRight =  1.05, LookUp = 1.26, EnemyBlend = 0.00, Blend = "Choice" },
+    -- 공격 발동: 낮고 가깝게 확대해 캐릭터의 스윙 준비 자세를 좌측~중앙에 강조
+    Attack = { Fwd = -2.25, Right =  0.60, Up = 1.20, LookFwd = 1.80, LookRight =  0.22, LookUp = 1.32, EnemyBlend = 0.25, Blend = "Action" },
     -- 주문 영창(마법사 QTE): 캐릭터 등 뒤 정중앙으로 가깝게 확대해 양손 캐스팅이 화면을 채우게 함
-    Cast   = { Fwd = -2.05, Right =  0.00, Up = 1.38, LookFwd = 0.35, LookRight =  0.00, LookUp = 1.35, EnemyBlend = 0.12, Blend = "Choice" },
+    Cast   = { Fwd = -2.10, Right =  0.00, Up = 1.38, LookFwd = 1.20, LookRight =  0.00, LookUp = 1.35, EnemyBlend = 0.10, Blend = "Choice" },
     -- 연속 사격: 활/연타 조준 강조
-    Rapid  = { Fwd = -2.10, Right =  0.85, Up = 1.28, LookFwd = 0.25, LookRight =  0.20, LookUp = 1.35, EnemyBlend = 0.42, Blend = "Action" },
+    Rapid  = { Fwd = -2.20, Right =  0.78, Up = 1.30, LookFwd = 2.20, LookRight =  0.30, LookUp = 1.30, EnemyBlend = 0.30, Blend = "Action" },
     -- 소환/특수: 약간 넓게 캐릭터 중심 강조
-    Summon = { Fwd = -2.65, Right = -0.85, Up = 1.40, LookFwd = 0.20, LookRight = -0.15, LookUp = 1.32, EnemyBlend = 0.45, Blend = "Action" },
+    Summon = { Fwd = -2.75, Right = -0.80, Up = 1.42, LookFwd = 1.80, LookRight = -0.15, LookUp = 1.30, EnemyBlend = 0.30, Blend = "Action" },
 }
 
 local Frame = nil          -- { Camera, Origin, Enemy, F, R, Yaw, Center, Width }
@@ -170,13 +170,32 @@ local function ShotPose(shot)
            V(Frame.Enemy.x, Frame.Enemy.y, Frame.Enemy.z + shot.LookUp)
 end
 
+-- 활성 아군 → 적 중심 로컬 축 (1·2·3번 슬롯 위치가 달라도 동일한 화면 프레이밍 유지)
+local function HeroBasis(p)
+    local dx, dy = Frame.Enemy.x - p.x, Frame.Enemy.y - p.y
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 0.001 then return Frame.F, Frame.R end
+    local F = V(dx / len, dy / len, 0)
+    return F, V(-F.y, F.x, 0)
+end
+
+local function ToHeroWorld(base, F, R, fwd, right, up)
+    return V(base.x + F.x * fwd + R.x * right,
+             base.y + F.y * fwd + R.y * right,
+             base.z + up)
+end
+
 local function HeroShotPose(actor, hs)
     local p = actor.Location
-    local pos = ToWorld(p, hs.Fwd, hs.Right, hs.Up)
-    local heroLook = ToWorld(p, hs.LookFwd or 0, hs.LookRight or 0, hs.LookUp or 1.35)
+    local F, R = HeroBasis(p)
+    local pos = ToHeroWorld(p, F, R, hs.Fwd, hs.Right, hs.Up)
+    local heroLook = ToHeroWorld(p, F, R, hs.LookFwd or 0, hs.LookRight or 0, hs.LookUp or 1.35)
+    local blend = hs.EnemyBlend or 0.0
+    if blend <= 0.0 then
+        return pos, heroLook
+    end
     local enemyLook = V(Frame.Enemy.x, Frame.Enemy.y, Frame.Enemy.z + 1.15)
-    local look = Lerp(heroLook, enemyLook, hs.EnemyBlend or 0.4)
-    return pos, look
+    return pos, Lerp(heroLook, enemyLook, blend)
 end
 
 local function EaseInOut(a) return a < 0.5 and 2 * a * a or 1 - (-2 * a + 2) ^ 2 / 2 end
