@@ -1,0 +1,9 @@
+newmtl Paint_00_Metal
+Kd 0.2627 0.2941 0.2784
+d 1
+map_Kd Finishes/Metal.png
+
+newmtl Paint_01_Metal
+Kd 0.302 0.3333 0.3059
+d 1
+map_Kd Finishes/Metal.png

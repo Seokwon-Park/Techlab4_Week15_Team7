@@ -1,0 +1,5 @@
+newmtl Paint_00_Foliage
+Kd 0.892 0.9082 0.8701
+d 1
+map_Kd ../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../Materials/green-tree-leaves_1k_normaldx.jpg

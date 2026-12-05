@@ -1,0 +1,5 @@
+newmtl Paint_00_Terrain1
+Kd 1.0 1.0 1.0
+d 1
+map_Kd ../../Terrain/grey-concrete-blocks_1k_color.jpg
+map_bump ../../Terrain/grey-concrete-blocks_1k_normaldx.jpg

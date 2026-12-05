@@ -1,0 +1,40 @@
+{
+  "Mappings": [
+    {
+      "Action": "Content/Input/IA_Move.inputaction",
+      "Key": "W",
+      "Modifiers": [
+        {
+          "Type": "SwizzleAxis",
+          "Order": "YXZ"
+        }
+      ]
+    },
+    {
+      "Action": "Content/Input/IA_Move.inputaction",
+      "Key": "S",
+      "Modifiers": [
+        {
+          "Type": "SwizzleAxis",
+          "Order": "YXZ"
+        },
+        {
+          "Type": "Negate"
+        }
+      ]
+    },
+    {
+      "Action": "Content/Input/IA_Move.inputaction",
+      "Key": "D"
+    },
+    {
+      "Action": "Content/Input/IA_Move.inputaction",
+      "Key": "A",
+      "Modifiers": [
+        {
+          "Type": "Negate"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+newmtl Paint_00
+Kd 1 1 1
+d 1
+map_Kd Crossing_Surface.png
+map_bump Crossing_Surface_Normal.png

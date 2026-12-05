@@ -1,0 +1,9 @@
+newmtl Paint_00_Paint
+Kd 0.698 0.7765 0.7098
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_01_Paint
+Kd 0.6078 0.6353 0.5804
+d 1
+map_Kd Finishes/Paint.png

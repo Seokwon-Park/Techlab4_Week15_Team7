@@ -1,0 +1,15 @@
+newmtl Paint_00_Metal
+Kd 0.2549 0.2941 0.3137
+d 1
+map_Kd Finishes/Metal.png
+
+newmtl Paint_01_Concrete
+Kd 0.6627 0.6667 0.6353
+d 1
+map_Kd ../../Materials/light-grey-marble-1k.jpg
+
+newmtl Paint_02_Concrete
+Kd 0.8471 0.8627 0.8784
+d 1
+map_Kd ../../Materials/light-grey-marble-1k.jpg
+

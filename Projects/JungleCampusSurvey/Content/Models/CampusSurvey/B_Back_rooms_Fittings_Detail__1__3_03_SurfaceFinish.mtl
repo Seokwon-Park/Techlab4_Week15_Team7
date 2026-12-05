@@ -1,0 +1,69 @@
+newmtl Paint_00_Paint
+Kd 0.8471 0.8549 0.8275
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_01_Paint
+Kd 0.7216 0.6471 0.5451
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_02_Paint
+Kd 0.9176 0.9059 0.8667
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_03_Paint
+Kd 0.7608 0.8039 0.7922
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_04_Paint
+Kd 0.9412 0.9255 0.8824
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_05_Paint
+Kd 0.7725 0.7059 0.6
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_06_Paint
+Kd 0.6588 0.6431 0.5882
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_07_Paint
+Kd 0.4667 0.5216 0.5059
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_08_Paint
+Kd 0.4941 0.5098 0.4784
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_09_Paint
+Kd 0.6549 0.7176 0.7255
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_10_Paint
+Kd 0.702 0.6784 0.6275
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_11_Paint
+Kd 0.9412 0.9451 0.9216
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_12_Paint
+Kd 0.9216 0.9294 0.9059
+d 1
+map_Kd Finishes/Paint.png
+
+newmtl Paint_13_Paint
+Kd 0.8941 0.9098 0.8863
+d 1
+map_Kd Finishes/Paint.png

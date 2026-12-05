@@ -1,0 +1,9 @@
+newmtl Paint_00_Plaster
+Kd 0.851 0.8353 0.7882
+d 1
+map_Kd Finishes/Plaster.png
+
+newmtl Paint_01_Plaster
+Kd 0.8706 0.8471 0.7961
+d 1
+map_Kd Finishes/Plaster.png

@@ -1,0 +1,11 @@
+newmtl Paint_00_Bark
+Kd 0.8941 0.8856 0.8751
+d 1
+map_Kd ../../Materials/oak-bark_1k_color.jpg
+map_bump ../../Materials/oak-bark_1k_normaldx.jpg
+
+newmtl Paint_01_Bark
+Kd 0.8892 0.8807 0.8701
+d 1
+map_Kd ../../Materials/oak-bark_1k_color.jpg
+map_bump ../../Materials/oak-bark_1k_normaldx.jpg

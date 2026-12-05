@@ -1,0 +1,15 @@
+newmtl Paint_00
+Kd 0.4118 0.3647 0.3059
+d 1.0
+
+newmtl Paint_01
+Kd 0.5804 0.5216 0.4392
+d 1.0
+
+newmtl Paint_02
+Kd 0.3843 0.3373 0.2784
+d 1.0
+
+newmtl Paint_03
+Kd 0.8745 0.8784 0.8471
+d 1.0

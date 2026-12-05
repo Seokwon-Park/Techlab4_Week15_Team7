@@ -1,0 +1,4 @@
+newmtl Paint_00_Soil
+Kd 0.6275 0.5686 0.4863
+d 1
+map_Kd Finishes/Soil.png

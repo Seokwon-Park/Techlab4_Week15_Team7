@@ -1,0 +1,4 @@
+newmtl Paint_00_Bark
+Kd 0.6157 0.5804 0.4941
+d 1
+map_Kd Finishes/Bark.png
