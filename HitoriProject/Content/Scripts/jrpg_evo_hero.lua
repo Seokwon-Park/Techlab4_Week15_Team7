@@ -142,6 +142,105 @@ end
 -- 액터 UUID → { Actor, Shape, Skeletal, HeroId, Scale }
 local Dressed = {}
 
+-- 영웅 메시 안에 들어 있는 소품(머티리얼 슬롯 이름으로 고른다, 소문자 부분 일치) (EVO-07)
+--   FieldHide : 필드에서 숨긴다 (무기는 전투에서만 든다)   BattleHide : 전투에서도 숨긴다
+--   궁수 메시는 활과 발밑 화살이 메시에 붙어 있다. 화살은 전투에서 날아가는 궤적으로만 보인다
+Hero.MeshProps = {
+    jonggon = { FieldHide = { "bow", "arrow" }, BattleHide = { "arrow" } },
+}
+Hero.LogMeshSlots = true   -- 메시마다 한 번 슬롯 이름을 Output Log에 남긴다 (규칙 이름을 맞출 때 본다)
+local LoggedSlots = {}
+
+local function MatchAny(name, patterns)
+    if not patterns then return false end
+    for _, p in ipairs(patterns) do
+        if name:find(p, 1, true) then return true end
+    end
+    return false
+end
+
+local function ApplyMeshProps(entry)
+    local comp = entry.Skeletal
+    if not (comp and comp:IsValid() and comp.SetMaterialSlotHidden) then return end
+    local rules = Hero.MeshProps[entry.HeroId or ""]
+    local hide = rules and (entry.IsField and rules.FieldHide or rules.BattleHide)
+    local n = comp:GetNumMaterials()
+    if Hero.LogMeshSlots and entry.MeshPath and not LoggedSlots[entry.MeshPath] then
+        LoggedSlots[entry.MeshPath] = true
+        local names = {}
+        for slot = 0, n - 1 do names[#names + 1] = slot .. "=" .. tostring(comp:GetMaterialSlotName(slot)) end
+        print("[EvoHero] " .. entry.MeshPath .. " slots: " .. table.concat(names, ", "))
+    end
+    for slot = 0, n - 1 do
+        local name = string.lower(tostring(comp:GetMaterialSlotName(slot) or ""))
+        comp:SetMaterialSlotHidden(slot, MatchAny(name, hide))
+    end
+end
+
+-- 자세 보정 (EVO-07): 애니메이션 회전 위에 본을 조금 더 기울인다. 모든 영웅이 뒤로 젖혀져 보이는 것을 잡는다
+--   { 본 이름(접두사 없이), 앞으로 숙임(도), 오른쪽 기울임(도) }. 에디터에서 보며 숫자만 고치면 된다
+--   팔은 아래로 늘어져 있어서 음수일수록 손이 앞으로 나온다
+--   Default : 항상 (영웅별로 다르게 하려면 Hero.Posture.<heroId> = {...})
+--   Idle    : 필드에서 멈춰 있을 때만 더한다. 걷기 시작하면 IdleFadeSpeed(cm/s)까지 서서히 빠진다
+Hero.Posture = {
+    Default = { { "Spine", 5 }, { "Spine1", 3 } },
+    Idle = { { "Spine", 7 }, { "Spine1", 4 }, { "LeftArm", -14 }, { "RightArm", -14 }, { "LeftForeArm", -8 }, { "RightForeArm", -8 } },
+    IdleFadeSpeed = 150,
+    IdleBlendRate = 6,     -- 초당 섞임 속도
+}
+local BonePrefixes = { "mixamorig:", "mixamorig1:", "" }
+
+local function SetLean(comp, entry, bone, fwd, side)
+    entry.BoneNames = entry.BoneNames or {}
+    local name = entry.BoneNames[bone]
+    if name == nil then
+        name = false
+        for _, prefix in ipairs(BonePrefixes) do
+            if comp:SetBoneLean(prefix .. bone, fwd, side) then name = prefix .. bone break end
+            comp:SetBoneLean(prefix .. bone, 0, 0)   -- 없는 이름은 지운다
+        end
+        entry.BoneNames[bone] = name
+        return
+    end
+    if name then comp:SetBoneLean(name, fwd, side) end
+end
+
+-- Default + Idle × weight 를 본마다 더해 엔진에 넘긴다
+local function ApplyPosture(entry, idleWeight)
+    local comp = entry.Skeletal
+    if not (comp and comp:IsValid() and comp.SetBoneLean) then return end
+    if entry.PostureMesh ~= entry.MeshPath then
+        comp:ClearBoneLeans()
+        entry.PostureMesh, entry.BoneNames = entry.MeshPath, nil
+    end
+    if not entry.MeshPath then return end   -- 직업 메시가 없는 마네킹은 건드리지 않는다
+    idleWeight = idleWeight or entry.IdleWeight or 0
+    entry.IdleWeight = idleWeight
+    local sum, order = {}, {}
+    local function Add(list, w)
+        for _, lean in ipairs(list or {}) do
+            local s = sum[lean[1]]
+            if not s then s = { 0, 0 } sum[lean[1]] = s order[#order + 1] = lean[1] end
+            s[1], s[2] = s[1] + (lean[2] or 0) * w, s[2] + (lean[3] or 0) * w
+        end
+    end
+    Add(Hero.Posture[entry.HeroId or ""] or Hero.Posture.Default, 1)
+    if entry.IsField then Add(Hero.Posture.Idle, idleWeight) end
+    for _, bone in ipairs(order) do SetLean(comp, entry, bone, sum[bone][1], sum[bone][2]) end
+end
+
+-- 필드 영웅: 멈춰 있을수록 Idle 자세를 더 섞는다. 바뀐 만큼만 엔진에 넘긴다
+local function TickPosture(entry, dt)
+    if not (entry.IsField and entry.MeshPath and entry.Actor:IsValid()) then return end
+    local graph = entry.Actor.GetAnimGraph and entry.Actor:GetAnimGraph()
+    local speed = graph and graph:GetFloat("GroundSpeed", 0) or 0
+    local target = math.max(0, math.min(1, 1 - speed / Hero.Posture.IdleFadeSpeed))
+    local cur = entry.IdleWeight or 0
+    local step = Hero.Posture.IdleBlendRate * (dt or 0)
+    local nextW = cur + math.max(-step, math.min(step, target - cur))
+    if math.abs(nextW - cur) > 0.005 or (nextW ~= cur and (nextW == 0 or nextW == 1)) then ApplyPosture(entry, nextW) end
+end
+
 local function ShowVersion(entry)
     if not entry.Actor:IsValid() then return end
     local mesh = Evo.HasFor(entry.Actor, "StaticMesh")
@@ -149,7 +248,7 @@ local function ShowVersion(entry)
     if entry.Skeletal and entry.Skeletal:IsValid() and entry.Skeletal.Visible ~= mesh then entry.Skeletal.Visible = mesh end
     if entry.WeaponSlots then
         for _, w in pairs(entry.WeaponSlots) do
-            local want = mesh and w.Active
+            local want = mesh and w.Active and not entry.IsField   -- 필드에서는 무기를 들지 않는다 (EVO-07)
             if w.Comp and w.Comp:IsValid() and w.Comp.Visible ~= want then
                 w.Comp.Visible = want
             end
@@ -309,6 +408,9 @@ function Hero.Apply(actor, heroId, scale)
     if ok then pcall(Shadow.Apply) end
 
     entry.HeroId, entry.Scale = heroId, scale
+    entry.IsField = actor.Name == Hero.FieldActor
+    pcall(ApplyMeshProps, entry)
+    pcall(ApplyPosture, entry)
     ShowVersion(entry)
     pcall(SyncWeapons, entry)
 end
@@ -381,6 +483,7 @@ function Hero.Tick(dt)
         end
         pcall(LockYaw, entry)
         pcall(SyncWeapons, entry)
+        pcall(TickPosture, entry, dt)
         -- 액터 스크립트(필드 jrpg_player_anim 등)가 BeginPlay·리로드에서 UAL 그래프를 다시 만들면 믹사모 그래프로 되돌린다
         if entry.MeshPath and not entry.GraphFailed and entry.Actor:IsValid() and not AnimSet.IsBuiltFor(entry.Actor, "Mixamo", entry.GraphHero) then
             local ok, err = pcall(BuildGraph, entry)

@@ -87,7 +87,23 @@ public:
 	// 상태 머신·변수는 그대로 남아 있어서 풀면 멈춘 자리부터 이어진다
 	void SetAnimationPaused(bool bPaused);
 	bool IsAnimationPaused() const { return bAnimationPaused; }
+
+	// 애니메이션 위에 얹는 본 자세 보정 (EVO-07). 본 자리를 축으로 자식까지 함께 기울인다.
+	// 각도(도)는 캐릭터 기준: Forward > 0 = 앞으로 숙임, Side > 0 = 오른쪽으로 기울임. 둘 다 0이면 보정을 지운다
+	void SetBoneLean(const FString& BoneName, float ForwardDegrees, float SideDegrees);
+	void ClearBoneLeans();
 private:
+	struct FBoneLean
+	{
+		FString BoneName;
+		float Forward = 0.0f;
+		float Side = 0.0f;
+		int32 BoneIndex = -1;
+		FMatrix Rotation;       // 컴포넌트 공간 회전 (원점 기준)
+	};
+	TArray<FBoneLean> BoneLeans;
+	bool bBoneLeansDirty = false;
+	void ResolveBoneLeans();
 	bool bAnimationPaused = false;
 public:
 

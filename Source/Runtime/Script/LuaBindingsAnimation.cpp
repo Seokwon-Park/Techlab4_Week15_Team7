@@ -483,7 +483,12 @@ namespace LuaBindingsDetail
 					UAnimGraphInstance& Graph = DerefEditableGraph(R);
 					const bool bLoop = Options ? Options->get_or("Loop", false) : false;
 					const float PlayRate = Options ? Options->get_or("PlayRate", 1.0f) : 1.0f;
-					return MakeNodeRef(R, Graph.AddSequencePlayer(&DerefSequence(Sequence), bLoop, PlayRate), "SequencePlayer");
+					const int32 Index = Graph.AddSequencePlayer(&DerefSequence(Sequence), bLoop, PlayRate);
+					// StartTime: 상태에 들어올 때 이 시간(초)부터 재생 (EVO-07, 점프 준비 동작 건너뛰기)
+					const float StartTime = Options ? Options->get_or("StartTime", 0.0f) : 0.0f;
+					if (StartTime > 0.0f)
+						if (auto* Player = Graph.GetNode<FAnimNode_SequencePlayer>(Index)) Player->StartTime = StartTime;
+					return MakeNodeRef(R, Index, "SequencePlayer");
 				},
 			// X 입력을 Float 변수에 바인딩한다. Options = { PlayRate = 1 }
 			"BlendSpacePlayer", [](const FLuaAnimGraphRef& R, const FLuaBlendSpaceRef& BlendSpace, const std::string& XVariable, sol::optional<sol::table> Options)
