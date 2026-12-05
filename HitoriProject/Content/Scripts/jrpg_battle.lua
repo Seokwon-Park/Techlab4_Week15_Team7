@@ -1485,7 +1485,7 @@ function M.TriggerCommand(cmd)
             SetChildVisible(W.Battle, "CommandPanel", false)
             SetChildVisible(W.Battle, "TimingPanel", true)
             SetChildSlider(W.Battle, "TimingSlider", 0.02)
-            View.SnipeCharge(1, 0.0, Battle.snipeTier.mult)
+            View.SnipeCharge(1, 0.0, Battle.snipeTier.mult, Battle.activeSlot)
             SetChildText(W.Battle, "TimingPrompt",
                 string.format("🏹 [%s] 정밀사격 → %s! [SPACE]를 꾹 눌러 차징, 떼면 조준 시작!",
                     active.name, targetEnemy and targetEnemy.name or "적"))
@@ -2601,7 +2601,7 @@ function M.Tick(dt, pressed)
             Battle.snipeTier = curTier
             Battle.snipeTierIdx = tierIdx
             local ratio = math.min(1.0, Battle.snipeHoldSec / 1.2)
-            View.SnipeCharge(tierIdx, ratio, curTier.mult)
+            View.SnipeCharge(tierIdx, ratio, curTier.mult, Battle.activeSlot)
             SetChildSlider(W.Battle, "TimingSlider", math.max(0.02, math.min(0.98, ratio)))
             SetChildText(W.Battle, "TimingResult",
                 string.format("차징 %.2fs → %s (손을 떼면 조준 시작!)", Battle.snipeHoldSec, curTier.label or ""))
@@ -2609,7 +2609,7 @@ function M.Tick(dt, pressed)
             -- 손을 뗌 -> 차징 UI를 지우고 FOLLOWUP_UI_GAP_SEC 뒤에 조준 바늘 시작! (12시에서 등속 1바퀴)
             Battle.subState = "SNIPE_AIM"
             Battle.snipeUiDelay = FOLLOWUP_UI_GAP_SEC
-            View.SnipeEnd(false)
+            View.SnipeEnd(false, true)   -- 차징 링·오라는 끄고 시위 당긴 자세는 조준 끝까지 유지
             Battle.timingPos = 0.05
             local tier = Battle.snipeTier or { halfMs = 180.0, mult = 2.0, label = "차징 없음 (x2.0)" }
             local snipeHalf = BattleClock.ClampHalfWindowMs((tier.halfMs or 180.0) * SoftSkillMult())

@@ -65,7 +65,8 @@ AnimSet.HeroOverrides = {
     junwon   = { Attack = Mixamo("BarbarianAttack"), FieldAttack = Mixamo("BarbarianAttack"),
                  Skill = Mixamo("BarbarianAttack"), SkillFitSec = 0.75, Ready = Mixamo("BarbarianReady") },
     seongmin = { Attack = Mixamo("TankerAttack"), Support = Mixamo("TankerTaunt"), Ready = Mixamo("TankerPaladinReady") },           -- 회피 탱커 (스킬 도발 = DoSupport)
-    jonggon  = { Attack = Mixamo("BowAttack"), FieldAttack = Mixamo("BowAttack"), Ready = Mixamo("ArcherReady") },              -- 활 딜러
+    jonggon  = { Attack = Mixamo("BowAttack"), FieldAttack = Mixamo("BowAttack"), Ready = Mixamo("ArcherReady"),
+                 Cast = Mixamo("StandingAimOverdraw") },   -- 활 딜러 (Cast = 정밀사격 차징 중 시위 당기기, IsCasting)
     seokwon  = { Attack = Mixamo("MageCastShoot"), FieldAttack = Mixamo("MageCastShoot"), Ready = Mixamo("MageClericReady") },      -- 마법사
     seunghyun = { Attack = Mixamo("ClericAttack"), FieldAttack = Mixamo("ClericAttack"), Ready = Mixamo("MageClericReady") },     -- 사제
     jeonghwan = { Attack = Mixamo("TankerAttack"), FieldAttack = Mixamo("TankerAttack"), Ready = Mixamo("TankerPaladinReady") },     -- 성기사 (성민 공격과 같은 동작)

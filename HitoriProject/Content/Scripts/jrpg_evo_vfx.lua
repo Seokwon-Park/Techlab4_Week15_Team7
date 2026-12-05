@@ -42,6 +42,7 @@ VFX.Templates = {
     PriestAttackHit      = "Evo/Effects/PriestAttack/PS_PriestAttackHit.particle",
     FieldFire            = "Evo/Effects/FieldGimmick/PS_FieldFire.particle",
     FieldWind       = "Evo/Effects/FieldGimmick/PS_FieldWind.particle",
+    ArcherChargeAura = "Evo/Effects/ArcherCharge/PS_ArcherChargeAura.particle",
     EnemyDeath      = "Evo/Effects/EnemyDeath/PS_EnemyDeath.particle",
     Evolution       = "Evo/Effects/Evolution/PS_Evolution.particle",
 
@@ -303,6 +304,22 @@ end
 function VFX.StopFieldWind(actor)
     if actor and actor:IsValid() then
         local c = actor:GetComponent("EvoVFX_FieldWind")
+        if c and c:IsValid() then c:DeactivateParticle() end
+    end
+end
+
+-- 1j) 궁수 정밀사격 차징 동안 몸 주변 초록 기운 (루프, StopArcherChargeAura로 끈다)
+function VFX.StartArcherChargeAura(actor, opts)
+    return VFX.Play("ArcherChargeAura", actor, {
+        compName = "EvoVFX_ArcherChargeAura",
+        height   = (opts and opts.height) or 0.0,
+        scale    = opts and opts.scale,
+        force    = opts and opts.force,
+    })
+end
+function VFX.StopArcherChargeAura(actor)
+    if actor and actor:IsValid() then
+        local c = actor:GetComponent("EvoVFX_ArcherChargeAura")
         if c and c:IsValid() then c:DeactivateParticle() end
     end
 end
