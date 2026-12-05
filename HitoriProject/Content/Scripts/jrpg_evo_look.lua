@@ -71,7 +71,7 @@ end
 
 local function Paint(e)
     if not e.Actor:IsValid() then return end
-    local texOn = Evo.HasFor(e.Actor, "Texture") and not e.Gray
+    local texOn = (Evo.HasFor(e.Actor, "Texture") or e.ForceTex == true) and not e.Gray
     local lit = Evo.HasFor(e.Actor, "Light")
     local t = e.Tint
     for _, s in ipairs(e.Slots) do
@@ -116,11 +116,35 @@ function Look.SetTint(actor, r, g, b)
     Paint(e)
 end
 
+-- 지금 색조 (등록 안 된 액터는 1,1,1)
+function Look.GetTint(actor)
+    local e = actor and actor:IsValid() and Actors[actor.UUID]
+    if not e then return 1, 1, 1 end
+    return e.Tint[1], e.Tint[2], e.Tint[3]
+end
+
 function Look.SetGray(actor, on)
     if not (actor and actor:IsValid()) then return end
     local e = Entry(actor)
     e.Gray = on and true or false
     Paint(e)
+end
+
+-- 진화 1단계(Texture) 스윕 연출용: 전역 단계를 올리기 전에 액터별로 텍스처를 먼저 켠다
+function Look.SetForceTexture(actor, on)
+    if not (actor and actor:IsValid()) then return end
+    local e = Entry(actor)
+    e.ForceTex = on and true or nil
+    Paint(e)
+end
+
+function Look.ClearForceTexture()
+    for _, e in pairs(Actors) do
+        if e.ForceTex then
+            e.ForceTex = nil
+            Paint(e)
+        end
+    end
 end
 
 -- 실행 중에 붙인 컴포넌트(AddStaticMeshComponent)를 이 액터 칠하기 대상에 넣는다. 이미 있으면 그대로

@@ -110,6 +110,29 @@ end
 
 local function HeroMark(heroId) return "AnimSet_Hero_" .. tostring(heroId) end
 
+-- ── 승리 모션 끝 판단 (전투 승리 후 필드 복귀를 모션이 끝날 때까지 미룬다) ──────
+AnimSet.VictoryStartVar  = "AnimSet_VictoryStart"    -- Victory 상태에 들어간 GetTime() (-1 = 아직)
+AnimSet.VictoryLengthVar = "AnimSet_VictoryLength"   -- Victory 클립 한 바퀴 길이 (초)
+
+-- IsVictory를 켜기 직전에 부른다 (지난 승리 기록 지움)
+function AnimSet.ResetVictory(actor)
+    local graph = actor and actor:IsValid() and actor:GetAnimGraph()
+    if graph then graph:SetFloat(AnimSet.VictoryStartVar, -1) end
+end
+
+-- 승리 모션을 한 바퀴 다 틀었으면 true. BuildBattle 그래프가 아니면(길이 0) 기다릴 것이 없으니 true
+function AnimSet.IsVictoryDone(actor)
+    local graph = actor and actor:IsValid() and actor:GetAnimGraph()
+    if not graph then return true end
+    local len = graph:GetFloat(AnimSet.VictoryLengthVar, 0)
+    if len <= 0 then return true end
+    -- 애니메이션 기능 전(T포즈로 멈춤)이면 상태 머신이 안 돌아 Victory에 못 들어간다 → 기다리지 않는다
+    local comp = FirstSkeletal(actor)
+    if not comp or comp.AnimationPaused then return true end
+    local start = graph:GetFloat(AnimSet.VictoryStartVar, -1)
+    return start >= 0 and GetTime() - start >= len
+end
+
 function AnimSet.IsBuiltFor(actor, set, heroId)
     local graph = actor:GetAnimGraph()
     if graph == nil or not graph:GetBool(MarkBool[set], false) then return false end
@@ -139,6 +162,7 @@ function AnimSet.BuildBattle(actor, heroId)
     local A = Clips(set, heroId)
     local graph = actor:CreateAnimGraph()
     -- FitSec: 클립이 이 시간보다 길면 이 시간 안에 끝나게 빨리 튼다 (짧으면 그대로)
+    local playLength = {}   -- 상태 이름 → 실제 재생 시간(초, 재생 속도 반영)
     local function Player(state, loop, fitSec, speedup, fallbackState)
         local path = A[state]
         local seq = path and graph:LoadSequence(path) or nil
@@ -146,6 +170,7 @@ function AnimSet.BuildBattle(actor, heroId)
         if not seq then error("AnimSet: animation not found: " .. tostring(path), 3) end
         local rate = 1
         if fitSec and fitSec > 0 and seq.Length > fitSec then rate = seq.Length / fitSec end
+        playLength[state] = seq.Length / (rate * (speedup or 1))
         return graph:SequencePlayer(seq, { Loop = loop, PlayRate = rate * (speedup or 1) })
     end
 
@@ -165,7 +190,11 @@ function AnimSet.BuildBattle(actor, heroId)
     local sLand    = machine:AddState("Land", Player("Land", false), { OnExit = { Bool = "DoLand", Value = false } })
     local sHit     = machine:AddState("Hit", Player("Hit", false, nil, 1.0, "HitFallback"), { OnExit = { Bool = "DoHit", Value = false } })
     local sDeath   = machine:AddState("Death", Player("Death", false))
-    local sVictory = machine:AddState("Victory", Player("Victory", true))
+    -- 승리: 들어간 시각을 적어 둔다 → AnimSet.IsVictoryDone이 한 바퀴 다 돌았는지 본다
+    local sVictory = machine:AddState("Victory", Player("Victory", true),
+        { OnEnter = function() graph:SetFloat(AnimSet.VictoryStartVar, GetTime()) end })
+    graph:SetFloat(AnimSet.VictoryLengthVar, playLength.Victory or 0)
+    graph:SetFloat(AnimSet.VictoryStartVar, -1)
     local sJump    = machine:AddState("Jump", Player("Jump", true))
     local sCrouch  = machine:AddState("Crouch", Player("Crouch", true))
     -- 준비 동작: 파티원별 클립이 있을 때만 (없으면 DoReady는 아무 일도 안 한다)

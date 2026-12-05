@@ -38,6 +38,18 @@ View.ShoulderArm = {
     RotLagSpeed   = 14.0,
 }
 
+-- 3D 필드 숄더뷰를 대화 상대 쪽으로 돌린다 (플레이어 → actor 방향). 스프링암 회전 지연(RotLag)으로 부드럽게 돈다.
+-- 2D(탑뷰)이거나 바인딩이 없으면 아무것도 안 한다 (EVO-03)
+function View.FaceFieldCameraTo(actor)
+    if not Evo.Has("3D") or type(SetControlYaw) ~= "function" then return false end
+    local pawn = GetPlayerPawn()
+    if not (actor and actor:IsValid() and pawn and pawn:IsValid()) then return false end
+    local from, to = pawn.Location, actor.Location
+    local dx, dy = to.x - from.x, to.y - from.y
+    if dx * dx + dy * dy < 0.0001 then return false end
+    return SetControlYaw(math.deg(math.atan(dy, dx)))
+end
+
 local function ApplyFieldShoulderView()
     local is3D = Evo.Has("3D")
     -- 필드 탐험 중 3D 전환 시 마우스 커서를 숨겨 잠그고, 2D로 돌아가면 다시 보인다
