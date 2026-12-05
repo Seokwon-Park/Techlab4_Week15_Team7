@@ -17,6 +17,7 @@
 | `HitoriProject/Content/Scenes/evotest.scene` | B | Isolated scene for testing the 9 evolution toggles and boss exceptions |
 | `HitoriProject/Content/Scenes/Test_B_Shatter.scene` | B | Isolated scene for the screen shatter effect (`Test/test_screen_shatter.lua`) |
 | `HitoriProject/Content/Scenes/Test_B_UIMotion.scene` | B | UI-09 battle HUD motion check (`Test/test_b_ui_motion.lua`): keys `1`-`8` replay command slide-in, card lift, judge pop, damage numbers, HP chip trail, enemy switch, `RenderScale` / `RenderOffset`; `R` resets |
+| `HitoriProject/Content/Scenes/Test_B_EnemyDB.scene` | B | STAGE-03 enemy/encounter check on the full game loop (copy of `evotest.scene`, `Test/test_b_enemy_db.lua`): `N`/`M` pick any `ENCOUNTER_DB` entry, `B` starts it with the evolution stage matched to the encounter stage, `V` starts it at the current stage |
 | `HitoriProject/Content/Scenes/Test_D_UI.scene` | D | Isolated scene for testing Tier 0/1/2 UI evolution, battle overlays, notices, and FX |
 | `HitoriProject/Content/Scenes/Test_B_Require.scene` | B | Lua `require` verification scene (`Content/Scripts/Test/req_*.lua`) |
 

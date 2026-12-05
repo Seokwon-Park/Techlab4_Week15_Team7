@@ -112,7 +112,7 @@ local WatchKeys = {
     "Up", "Down", "Left", "Right",
     "Enter", "Space", "Tab", "Backspace",
     "1", "2", "3", "4", "5",
-    "F1", "F6", "F7", "F8", "F9", "F10",
+    "F1", "F5", "F6", "F7", "F9", "F10",
     "LeftMouseButton",
 }
 
@@ -509,7 +509,8 @@ function Tick(dt)
         S.InputLock = 0.14
         ShowToast("[디버그 진화] " .. (labels[nextStage] or tostring(nextStage)), 2.5)
     end
-    if S.InputLock <= 0 and pressed["F8"] and S.State == "BATTLE" then
+    -- F8은 에디터의 빙의 해제(Eject) 키라 F5를 쓴다
+    if S.InputLock <= 0 and pressed["F5"] and S.State == "BATTLE" then
         S.InputLock = 0.25
         Battle.DebugForceWin()
     end
