@@ -77,6 +77,15 @@ namespace LuaBindingsDetail
 			const FVector2 Delta = Context && Context->GameViewport ? Context->GameViewport->GetInputMouseDelta() : FVector2{};
 			return std::make_tuple(Delta.X, Delta.Y);
 		});
+		// true면 Esc가 종료 대신 게임 입력(IsInputKeyDown("Escape"))으로 온다. Shift+Esc는 그대로 종료. 레벨이 바뀌면 꺼진다.
+		Lua.set_function("SetEscapeHandledByGame", [](sol::this_environment Env, bool bHandled)
+		{
+			UWorld* World = WorldFromEnv(Env, "SetEscapeHandledByGame");
+			const FWorldContext* Context = GEngine ? GEngine->GetWorldContextFromWorld(World) : nullptr;
+			if (!Context || !Context->GameViewport) return false;
+			Context->GameViewport->SetEscapeHandledByGame(bHandled);
+			return true;
+		});
 		Lua.set_function("IsKeyDown", [](const std::string& K) {
 			return FInputSystem::IsKeyDown(ToKeyCode(K));
 			});

@@ -82,6 +82,11 @@ function M.RestoreCheckpoint()
     return encounterId
 end
 
+-- 타이틀 이어하기 버튼을 보일지 (이 레벨에서 저장한 체크포인트가 있을 때만, UI-03)
+function M.HasContinueCheckpoint()
+    return Checkpoint.HasContinue(checkpointLevel)
+end
+
 function M.RestoreContinueCheckpoint()
     if not RestorePlayer(Checkpoint.RestoreForContinue) then return false end
 
