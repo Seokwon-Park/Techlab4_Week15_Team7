@@ -17,7 +17,7 @@
 | `jrpg_evolution.lua` | B | Evolution stage (`0..9`) registry, toggle dispatch, boss exceptions |
 | `jrpg_evolution_director.lua` | B | Evolution reveal sequence orchestration |
 | `jrpg_evo_look.lua` | B | Stage 1 Texture toggle (average color monochrome <-> textured) & hit/KO visual states |
-| `jrpg_evo_view.lua` | B | Stage 2 3D toggle (orthographic top-view <-> perspective dolly transition) |
+| `jrpg_evo_view.lua` | B | Stage 2 3D toggle (orthographic top-view <-> perspective dolly transition), 3D field shoulder arm, and turning the field camera toward a dialogue NPC (`View.FaceFieldCameraTo`) |
 | `jrpg_evo_audio.lua` | B | Stage 3 Audio toggle (global mute gate + boss exception allowance) |
 | `jrpg_evo_anim.lua` | B | Stage 4/5 Static mesh & Skeletal T-pose <-> animation playback toggle |
 | `jrpg_evo_shadow.lua` | B | Stage 7 Shadow `CastShadow` toggle |
@@ -25,13 +25,13 @@
 | `jrpg_evo_terrain.lua` | B | Stage 9 `_Flat` <-> `_Terrain` actor visibility & collision toggle |
 | `jrpg_evo_hero.lua` | B | Ally visuals: class primitive (`EvoHeroShape`) before Static Mesh, Mixamo hero skeletal meshes + hand-bone weapon/shield attachments (`SyncToBone`) after; follows `Run.party` slots and `Run.leaderIndex` |
 | `jrpg_evo_enemy.lua` | B | Enemy & boss visuals: primitive silhouettes (incl. Boss 1 texture pattern, Boss 2 tilted 3D polyhedron, Boss 3 combined) before Static Mesh, boss/mob meshes and Boss 8 swirling particle aura after |
-| `jrpg_evo_animset.lua` | B | Shared UAL and Mixamo animation state machines (`BuildBattle`, `BuildField`), per-hero attack/support/ready overrides (`DoReady` turn-start clip), parry and directional dodge states with fallbacks, and Barbarian combo speed scaling |
+| `jrpg_evo_animset.lua` | B | Shared UAL and Mixamo animation state machines (`BuildBattle`, `BuildField`), per-hero attack/support/ready overrides (`DoReady` turn-start clip), parry and directional dodge states with fallbacks, Barbarian combo speed scaling, and victory clip end detection (`AnimSet.ResetVictory` / `AnimSet.IsVictoryDone`) |
 | `jrpg_evo_vfx.lua` | B | Unified particle VFX playback helper (`VFX.Templates`, bone-tracked weapon tip ribbons, elemental/parry/dodge/heal/taunt/evolution/field gimmick effects) |
 | `jrpg_evo_battlevfx.lua` | B | Battle event subscriber bridging `Battle.*` and evolution stage changes to `jrpg_evo_vfx.lua`, taunt voice SFX, impact/hit camera cuts, and the two hitstops Role D does not own (last enemy hit on an ally, kill finish) |
-| `jrpg_evo_cutscene.lua` | B | Common evolution reveal sequence (`EvoCut.Play`): slow-mo, freeze, unlock banner, feature reveal, result, field, hidden path |
-| `jrpg_evo_turnon.lua` | B | Per-feature reveal cinematics (3D tilt, lights on, sun sweep shadows, terrain rise) |
-| `jrpg_evo_path.lua` | B | Hidden path camera (`EvoPath_<Id>` targets, `EvoPathCam` / `EvoPathCam_<Id>`) |
-| `jrpg_battle_camera.lua` | B | Battle camera shots computed from the ally/enemy frame; 2D top-view framing, first-3D-battle drop-in, per-hero shoulder shots, handheld breathing, impact cut with return, and back-left diagonal hit/parry/dodge shots that switch sides when another ally blocks the view (`BattleCam.HitShotPose`) |
+| `jrpg_evo_cutscene.lua` | B | Common evolution reveal sequence (`EvoCut.Play`): slow-mo, freeze, unlock banner, feature reveal, result summary (`EvoCut.ShowResultSummary`), field, hidden path; `Tab` skip with `ctx.OnCleanup` restore, `ApplyStage` / `ReturnTarget` hooks, error-safe finish, HUD and story deferral via `Present.Begin/EndEvolutionReveal`, jump and mouse-look lock (`EvoCut.IsJumpBlocked`) |
+| `jrpg_evo_turnon.lua` | B | Per-feature reveal cinematics for all 9 features (texture sweep, 3D tilt, audio fade-in, mesh pop, animation wake wave, lights on, sun sweep shadows, particle burst, terrain rise) |
+| `jrpg_evo_path.lua` | B | Hidden path camera (`EvoPath_<Id>` targets, `EvoPathCam` / `EvoPathCam_<Id>`) and ending world panorama (`Path.StartEndingPanorama`, `EvoEndingCam_<N>` waypoints or auto orbit) |
+| `jrpg_battle_camera.lua` | B | Battle camera shots computed from the ally/enemy frame; 2D top-view framing, first-3D-battle drop-in, per-hero shoulder shots, handheld breathing, impact cut with return, back-left diagonal hit/parry/dodge shots that switch sides when another ally blocks the view (`BattleCam.HitShotPose`), and the party-front victory shot (`BattleCam.VictoryShot`, `BattleCam.VictoryShotPose`) |
 | `jrpg_action.lua` | B | Action playback router (pre-anim fallback vs skeletal anim) |
 | `jrpg_battle_actor.lua` | B | Battle character animation state machine |
 | `jrpg_npc_anim.lua` | B | Field NPC animation controller |

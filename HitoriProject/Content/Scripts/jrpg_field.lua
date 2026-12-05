@@ -6,6 +6,7 @@ local UI   = require("jrpg_ui")
 local Text = require("jrpg_text")
 local Evo  = require("jrpg_evolution")
 local Checkpoint = require("jrpg_checkpoint")
+local EvoView = require("jrpg_evo_view")   -- 3D 숄더뷰를 대화 NPC 쪽으로 돌린다 (B, EVO-03)
 
 local M = {}
 
@@ -199,6 +200,11 @@ end
 
 local function ExecuteFieldInteraction(target)
     if not target or S.State ~= "FIELD" then return end
+
+    -- 대화하는 동안 카메라는 그 NPC를 바라본 채 고정된다 (마우스 회전은 jrpg_main이 대화 중 끈다)
+    if target.kind == "INSTRUCTOR" or target.kind == "MEMBER1" or target.kind == "MEMBER2" then
+        EvoView.FaceFieldCameraTo(target.actor)
+    end
 
     if target.kind == "INSTRUCTOR" then
         S.State = "NPC_DIALOGUE"
