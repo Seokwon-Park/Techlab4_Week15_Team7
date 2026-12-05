@@ -8,6 +8,7 @@ local Present = require("jrpg_present")
 local Text    = require("jrpg_text")
 local Action  = require("jrpg_action")
 local VFX     = require("jrpg_evo_vfx")
+local Stage2D = require("jrpg_battle_2d_view")
 
 local M = {}
 
@@ -189,6 +190,11 @@ end
 function M.OnEvent(eventName, payload, Battle)
     local fn = Handlers[eventName]
     if fn then fn(payload, Battle) end
+    Stage2D.OnEvent(eventName, payload, Battle)
+end
+
+function M.TickStage2D(dt, Battle)
+    Stage2D.Tick(dt, Battle)
 end
 
 -- ============================================================================
@@ -322,6 +328,9 @@ function M.CancelInput()
 end
 
 -- 전투 화면을 떠날 때. Battle.Ended에서 부르면 마지막 피해 숫자와 승리 화면이 바로 지워진다.
-M.Leave = Present.OnBattleEnd
+function M.Leave()
+    Stage2D.Leave()
+    Present.OnBattleEnd()
+end
 
 return M

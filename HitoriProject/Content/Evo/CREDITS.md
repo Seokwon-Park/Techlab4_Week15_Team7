@@ -11,5 +11,6 @@
 | `FBX/Mob_Rat` | Sketchfab "rat-enemy" (Blender로 다시 저장: 중복 본 이름 정리) | 확인 필요 |
 | `FBX/Mob_Spider` | Sketchfab "spider-enemy" (보스 7도 이 모델을 키워 어둡게) | 확인 필요 |
 | `FBX/Mob_Enemy01` | Sketchfab "ours-enemy-1" | 확인 필요 |
+| `FBX/Hero_MageMale` | Sketchfab "HUMAN BATTLE-MAGE-male" by milakpro (https://sketchfab.com/3d-models/904d96b4b5994ba6a46734e377b47d9b). Blender로 T 포즈 정지 메시로 굳힌 뒤 Mixamo로 다시 리깅 | CC BY 4.0 (출처 표기 필요, 상업적 사용 가능) |
 | `FBX/Anim_ArcherReady`, `Anim_BarbarianReady`, `Anim_MageClericReady`, `Anim_TankerPaladinReady` | Mixamo 준비 동작 (자기 턴 시작용, 공용 `Hero_Archer` 스켈레톤으로 inplace 임포트) | Mixamo 이용 약관 |
 | `Sounds/SFX/SFX_TankerTaunt_TakeL_Cut.wav` | `SFX_TankerTaunt_TakeL.mp3`의 1.5~3.0초 구간을 잘라 낸 파일 (끝 0.08초 페이드) | 원본과 같음 |
