@@ -9,6 +9,7 @@ local Text    = require("jrpg_text")
 local Action  = require("jrpg_action")
 local VFX     = require("jrpg_evo_vfx")
 local Stage2D = require("jrpg_battle_2d_view")
+local EnemyData = require("jrpg_data_enemy")
 
 local M = {}
 
@@ -26,21 +27,79 @@ end
 -- ============================================================================
 -- 화면에 넘길 목록 만들기
 -- ============================================================================
-local function TurnEntries(Battle)
-    local entries = {}
-    for i, q in ipairs(Battle.turnQueue or {}) do
-        local isEnemy = (q.side == "ENEMY")
-        local unit
-        if isEnemy then unit = Battle.enemies[q.enemyIdx] else unit = Run.party[q.slot] end
-        entries[i] = {
-            name    = unit and unit.name or q.name,
-            heroId  = (not isEnemy) and unit and unit.id or nil,
-            isEnemy = isEnemy,
-            spd     = q.spd,
-            state   = (not unit or unit.hp <= 0) and "dead" or (unit.acted and "done" or nil),
-        }
+-- 턴 순서 대기열: 맨 위가 지금 턴, 그 아래가 이번 라운드에 남은 순서다.
+-- 그 뒤는 다음 라운드부터 예측해서 칸(UI.TURN_QUEUE_SLOTS)이 찰 때까지 붙인다. 쓰러진 유닛은 뺀다.
+-- 예측 라운드는 지금 속도로 정렬한다 (턴을 마친 유닛은 속도를 다시 계산해 다음 라운드 자리에 들어간다).
+-- 정렬 규칙은 jrpg_battle의 BuildRoundTurnQueue와 같아야 한다 (SPD 내림차순, 동속은 아군 우선, 그다음 칸 번호).
+local function QueueBefore(a, b)
+    if a.spd ~= b.spd then return a.spd > b.spd end
+    if a.isEnemy ~= b.isEnemy then return not a.isEnemy end
+    return a.order < b.order
+end
+
+-- 적 초상화: ENEMY_DB의 portrait (텍스처 파일 이름 또는 경로). 없으면 이름 카드로 그린다.
+local function EnemyPortrait(e)
+    if e.portrait then return e.portrait end
+    local tmpl = EnemyData.ENEMY_DB and EnemyData.ENEMY_DB[e.id]
+    return tmpl and tmpl.portrait or nil
+end
+
+local function MakeEntry(unit, isEnemy, idx, spd)
+    return {
+        key      = isEnemy and ("E" .. idx) or ("A" .. idx .. ":" .. tostring(unit.id)),
+        name     = unit.name,
+        heroId   = (not isEnemy) and unit.id or nil,
+        isEnemy  = isEnemy,
+        portrait = isEnemy and EnemyPortrait(unit) or nil,
+        spd      = spd,
+        order    = idx,
+    }
+end
+
+-- 다음 라운드 한 바퀴: 살아 있는 유닛 전부를 지금 속도로 정렬
+local function PredictRound(Battle)
+    local round = {}
+    for i = 1, 3 do
+        local m = Run.party[i]
+        if m and m.hp > 0 then table.insert(round, MakeEntry(m, false, i, S.GetHeroEffectiveSpd(m))) end
     end
-    return entries, Battle.turnCursor or 0
+    for idx, e in ipairs(Battle.enemies or {}) do
+        if e.hp > 0 then table.insert(round, MakeEntry(e, true, idx, e.spd or 10)) end
+    end
+    table.sort(round, QueueBefore)
+    return round
+end
+
+local function TurnEntries(Battle)
+    local slots = UI.TURN_QUEUE_SLOTS or 7
+    local entries = {}
+    local q = Battle.turnQueue or {}
+    local cursor = Battle.turnCursor or 0
+    local activeIdx = nil
+
+    -- 1. 이번 라운드: 지금 턴(커서)과 아직 행동하지 않은 유닛, 라운드 시작 때 정한 순서 그대로
+    for i = math.max(cursor, 1), #q do
+        local e = q[i]
+        local isEnemy = (e.side == "ENEMY")
+        local idx = isEnemy and e.enemyIdx or e.slot
+        local unit = isEnemy and Battle.enemies and Battle.enemies[idx] or (not isEnemy and Run.party[idx])
+        if unit and unit.hp > 0 and (i == cursor or not unit.acted) and #entries < slots then
+            table.insert(entries, MakeEntry(unit, isEnemy, idx, e.spd))
+            if i == cursor then activeIdx = 1 end
+        end
+    end
+
+    -- 2. 다음 라운드부터: 칸이 찰 때까지 같은 순서를 되풀이한다
+    local round = PredictRound(Battle)
+    while #round > 0 and #entries < slots do
+        for _, en in ipairs(round) do
+            if #entries >= slots then break end
+            table.insert(entries, en)
+        end
+    end
+
+    -- 커서가 0(전투 시작 연출)이거나 지금 턴 유닛이 쓰러졌으면 현재 턴 표시를 하지 않는다
+    return entries, activeIdx
 end
 
 -- 턴 순서와 적 목록을 다시 그린다 (소리 없음)
@@ -161,6 +220,8 @@ end
 -- 적중 연출은 실제로 맞는 순간에 M.AttackImpact가 튼다. 여기서는 판정만 알려 준다.
 Handlers["Battle.AttackJudge"] = function(p)
     Present.OnAttackTimingEnd()
+    -- 타이밍을 맞춘 판정이면 판정 자리에서 고리가 퍼진다 (다이아몬드가 닫히기 전에 위치를 읽는다)
+    if p.offsetMs ~= nil then UI.PlayAttackBurst(p.grade, p.action == "SNIPE") end
     if p.offsetMs ~= nil then
         UI.PlayDiamondKeyPressOut(p.grade)
     else

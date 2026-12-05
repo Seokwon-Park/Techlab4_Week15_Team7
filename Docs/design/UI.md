@@ -34,8 +34,9 @@ Every screen retains a single `.widget` file (`Single-Widget Evolution` rule in 
 ### 3.1 Battle HUD (`JRPG_Battle.widget`)
 
 - **Top-Left — Vertical Turn Timeline**:
-  - Compact vertical stack of upcoming turns (`TurnQueue*`), using diagonal pill textures (`T_UI_TurnPillBg`).
-  - Active turn slot extends wider horizontally with gold hairline highlight and class-color vertical strip; queued turns step down in width and opacity.
+  - Vertical stack of 7 portrait cards (`TurnQueueBg/Portrait/Txt/Active<1..7>`), top card = current turn, using diagonal pill textures (`T_UI_TurnPillBg` / `T_UI_TurnPillActive`). Each card shows the hero portrait (`T_Portrait_<heroId>`) and name; enemies show a name card in neutral `M.ENEMY_COLOR` (red stays reserved for danger), or a portrait if their `ENEMY_DB` entry sets `portrait`.
+  - Active (top) card is larger with a gold frame (`TurnQueueFrame`, `T_UI_PartyCardActive`) and a bobbing marker (`TurnQueueArrow`); queued cards step down in width, step left, and fade in opacity. Every card has a class-color vertical strip.
+  - Motion (decided 2026-12-06): when the turn passes, cards slide up from their previous slot, the finished card slides out to the left and fades (`TurnQueueGhost*`), and a re-sorted card moves from its old slot to its new one; new cards fade in from below. First display staggers in from the left.
 - **Top-Center — Slim Enemy / Boss Header**:
   - Single Boss mode: Ultra-slim full-width HP bar (`T_UI_BossBarFrame`) with serif-feel/clean uppercase title above and numeric HP / phase tag right-aligned.
   - Multi-Enemy mode (`MultiEnemyPanel`): Compact horizontal strip of slim cards with clear active-target diamond marker.
@@ -55,6 +56,8 @@ Every screen retains a single `.widget` file (`Single-Widget Evolution` rule in 
   - Timing bar (`TimingPanel`) and QTE prompts (`QtePanel`) float near the action focus with thin high-contrast markers and zero heavy background boxes.
   - Judgment popups (`JudgePopupText`: `PERFECT`, `GOOD`, `PARRY`, `DODGE`) and damage numbers (`DamageNum_*`) use bold display sizing with rapid pop-in and smooth fade-out.
   - 5-cell Dodge Grid (`DodgeGridPanel`) retains strict red danger indicators and unobstructed center readability.
+  - Defense success burst (decided 2026-12-06): on `DODGE` / `PARRY`, two copies of the timing ring and a core flash (`DefenseBurstRing1/2`, `DefenseBurstCore`, root canvas at the grid position because the grid hides on judgment) expand from the hit-moment ring size and fade out over `~0.5s`, tinted with the judge popup color (dodge cyan, parry gold). Timing table `M.DEFENSE_BURST` in `jrpg_ui.lua`, triggered from `Present.OnDefenseJudge`.
+  - Attack success burst (decided 2026-12-06): on an attack `PERFECT` / `GOOD` judged by input (`Battle.AttackJudge` with `offsetMs`), the same burst plays at the judge spot, tinted with the judge popup color (perfect gold, good blue): centered on the diamond ring (`DiamondTimingPanel` position, ring scale `240px`) while the diamond is up, or on the horizontal bar needle (scale `0.42`) for Snipe. `MISS` plays nothing. Entry `UI.PlayAttackBurst(grade, onBar)`; state and constants live in the `TimingBurst` table in `jrpg_ui.lua` because that file is at Lua's 200-local limit for its main chunk.
 
 ### 3.2 Title & Boot (`JRPG_Title.widget`, `JRPG_Boot.widget`)
 
@@ -82,7 +85,7 @@ Every screen retains a single `.widget` file (`Single-Widget Evolution` rule in 
   - Timed alpha fade curves for judgment popups, damage numbers, notices, and toasts in `jrpg_ui.lua`.
 - **Extended C++ UI Motion Bindings (Tracked in `UI-09`)**:
   - Expose runtime offset/anchor or render-transform setters (`SetOffsets`, `SetAnchors`, or `SetRenderOffset` / `SetRenderScale`) in `Source/Runtime/UI/Widget.h` and `Source/Runtime/Script/LuaBindings.cpp`.
-  - Enables signature kinetic polish: staggered command slide-in on turn start, active party card vertical lift, floating damage rise, and delayed HP chip-damage bar drain.
+  - Enables signature kinetic polish: brush-stroke command draw-in on turn start (decided 2026-12-06: each `RibbonBg_*` stroke paints left-to-right with its left edge pinned, rows staggered `0.06s`, labels fade in behind the stroke, and `CmdBrushSwash` spreads in diagonally; the command key sits in a keycap box `KeyCap_<Row>` / `KeyCapTxt_<Row>` (`T_UI_KeycapFrame`) that stamps in with a small pop instead of a `[1]` text prefix: `SetCommandLabel` splits `"[key]  label"` strings. Rows use a slanted brush stroke (`T_UI_CmdBrushPlateSlant`, drawn `30px` below the button; Tier 0 flat boxes stay button-height) since the UI has no rotation; labels and keycaps stay horizontal. Choosing a command (`Battle.TriggerCommand` -> `UI.PlayCommandInk`) bursts an ink splash (`CmdInkSplash`, `T_UI_CmdInkSplash`, root canvas `ZOrder 3` just behind `CommandPanel`) from that row in `0.16s`, fading over `0.34s`, and pops the row keycap; constants `CMD_*` in `jrpg_ui.lua`), active party card vertical lift, floating damage rise, and delayed HP chip-damage bar drain.
 
 ## 5. Asset & Rule Compliance Checklist
 

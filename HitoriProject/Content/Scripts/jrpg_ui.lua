@@ -84,6 +84,9 @@ local DialogueSkippable = true
 -- 전투 오버레이 상태 (Step 1 API)
 local EnemyModeIsBoss = true        -- false면 MultiEnemyPanel 사용, 단일 보스바 숨김
 local TurnOrderExternal = false     -- true면 RefreshTurnOrder가 턴 순서 바를 소유 (RefreshBattle은 건드리지 않음)
+local TickTurnQueue, ResetTurnQueueAnim   -- 턴 순서 카드 이동 연출 (M.RefreshTurnOrder 근처에서 정의)
+local ReplayCommandDraw                   -- 명령 메뉴 붓 등장을 다시 튼다 (TickBattleMotion 근처에서 정의)
+local CmdMenuKey = nil                    -- 지금 명령 칸이 보여 주는 메뉴 (MAIN / SKILL_MENU / ITEM_MENU)
 local LastEnemies = nil             -- RefreshMultiEnemies 마지막 입력 (클릭 대상 생존 확인용)
 local JudgeTimer, JudgeDuration = 0.0, 0.0
 local DamageTimers = {}             -- 위젯 이름 -> { t, dur }
@@ -183,6 +186,19 @@ local function SetChildVisible(root, name, visible)
 end
 
 local TIMING_TRACK_W = (780.0 - 36.0) * (0.94 - 0.06) -- TimingPanel(780, Padding 18*2) * Anchors(0.06..0.94)
+-- 타이밍 판정 고리(회피·쳐내기·공격)의 상태와 상수. 이 파일은 지역 변수 200개 한도에 닿아 있어 표 하나에 모은다
+local TimingBurst = {
+    needleX = 0.0,                  -- 가로 타이밍 바 바늘의 X 렌더 오프셋 (공격 판정 효과 위치)
+    t = nil,                        -- 재생 시간 (nil = 꺼짐)
+    dx = 0.0, dy = 0.0, k = 1.0,    -- 재생 위치(위젯 앵커 0.5 / 0.48 기준 디자인 px)와 크기 배율
+    PERFECT = { 1.00, 0.88, 0.32 }, -- 공격 판정 색: 판정 문구 색과 같다 (JUDGE_STYLES)
+    GOOD    = { 0.45, 0.80, 1.00 },
+    ringPx    = 218.3712,               -- DefenseBurstRing1 크기
+    diamondDy = (0.44 - 0.5) * 300.0,   -- DiamondRingImg 중심: 패널(300px) 중심에서 위로
+    -- 가로 바 바늘 중심: TimingPanel(앵커 0.76, 186px, 위아래 Padding 12) 안 0.54 높이 - 효과 앵커(0.48)
+    needleDy  = (0.76 - 0.48) * DESIGN_H - 93.0 + 12.0 + 0.54 * (186.0 - 24.0),
+    needleK   = 0.42,
+}
 local function SetChildSlider(root, name, val)
     if not root or not root:IsValid() then return end
     local v = math.max(0.0, math.min(1.0, val))
@@ -190,7 +206,8 @@ local function SetChildSlider(root, name, val)
     if w then w:SetValue(v) end
     if name == "TimingSlider" then
         local needle = root:Find("TimingNeedle")
-        if needle then needle:SetRenderOffset((v - 0.5) * TIMING_TRACK_W, 0.0) end
+        TimingBurst.needleX = (v - 0.5) * TIMING_TRACK_W
+        if needle then needle:SetRenderOffset(TimingBurst.needleX, 0.0) end
     end
 end
 
@@ -254,6 +271,36 @@ local function ResetChildTransform(root, name)
     if not root or not root:IsValid() then return end
     local w = root:Find(name)
     if w and w.ResetRenderTransform then w:ResetRenderTransform() end
+end
+
+-- 전투 명령 줄: "[키]  설명" 문자열의 키는 키캡 상자에, 설명은 글자 칸에 쓴다 (참고: 붓 메뉴의 키캡)
+local CMD_CAP_X, CMD_CAP_H, CMD_CAP_GAP = 10.0, 38.0, 10.0
+local CmdCapShown = {}   -- 줄 이름 -> 키캡이 있는지 (붓 등장 연출이 투명도를 정할 때 본다)
+local function SetCommandLabel(sfx, text)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local key, rest = tostring(text):match("^%[(.-)%]%s*(.*)$")
+    local lbl = W.Battle:Find("Lbl" .. sfx)
+    local cap = W.Battle:Find("KeyCap_" .. sfx)
+    local capTxt = W.Battle:Find("KeyCapTxt_" .. sfx)
+    if not (key and cap and capTxt) then
+        CmdCapShown[sfx] = false
+        SetChildOpacity(W.Battle, "KeyCap_" .. sfx, 0.0)
+        SetChildOpacity(W.Battle, "KeyCapTxt_" .. sfx, 0.0)
+        if lbl then lbl:SetOffsets(58, 0, 16, 0) end
+        SetChildText(W.Battle, "Lbl" .. sfx, text)
+        return
+    end
+    key = key:gsub("%s+", "")
+    local capW = math.max(CMD_CAP_H, 16.0 + 11.0 * #key)
+    cap:SetOffsets(CMD_CAP_X, -CMD_CAP_H * 0.5, capW, CMD_CAP_H)
+    capTxt:SetOffsets(CMD_CAP_X, -CMD_CAP_H * 0.5, capW, CMD_CAP_H)
+    capTxt:SetText(SanitizeGlyphs(key))
+    if not CmdCapShown[sfx] then
+        CmdCapShown[sfx] = true
+        cap.Opacity, capTxt.Opacity = 1.0, 1.0
+    end
+    if lbl then lbl:SetOffsets(CMD_CAP_X + capW + CMD_CAP_GAP, 0, 16, 0) end
+    SetChildText(W.Battle, "Lbl" .. sfx, rest)
 end
 
 local function SetChildTrailPercent(root, name, val)
@@ -957,23 +1004,23 @@ function M.RefreshBattle(Battle, active, turnOrder)
         or Battle.subState == "ENEMY_EVADE_INPUT" or Battle.subState == "BOSS_PHASE2")
 
     local showCombatHud = not isIntro
+    local hasCardApBar = W.Battle and W.Battle:IsValid() and (W.Battle:Find("PartyApBar1") ~= nil)
     SetChildVisible(W.Battle, "TurnOrderPanel", showCombatHud)
     SetChildVisible(W.Battle, "BattleLogPanel", false)
-    SetChildVisible(W.Battle, "SharedApPanel", showCombatHud)
+    SetChildVisible(W.Battle, "SharedApPanel", showCombatHud and (not hasCardApBar))
     SetChildVisible(W.Battle, "EnemyHpText", showCombatHud and EnemyModeIsBoss)
     SetChildVisible(W.Battle, "EnemyIntentText", showCombatHud and EnemyModeIsBoss)
 
-    -- 파티 공용 AP 갱신 (Battle.ap 우선, 프로토타입 전환기에는 활성 영웅 MP로 안전 환산)
-    local currentAp = Battle.ap
+    -- 현재 턴 캐릭터 개인 AP 갱신 (active.ap 우선, 없으면 Battle.ap 폴백)
+    local currentAp = (active and active.ap ~= nil) and active.ap or Battle.ap
+    local maxAp = (active and active.maxAp) or Battle.maxAp or 5
     if currentAp == nil then
-        if active and active.hp > 0 then
-            local cost = math.max(1, active.skillCost or 15)
-            currentAp = math.min(5, math.max(0, math.floor((active.mp or 0) / cost)))
-        else
-            currentAp = 1
-        end
+        currentAp = 1
     end
-    M.RefreshSharedAP(currentAp, Battle.maxAp or 5)
+    M.RefreshSharedAP(currentAp, maxAp)
+    if active then
+        SetChildText(W.Battle, "SharedApLabel", string.format("%s AP", active.name or ""))
+    end
 
     -- Active Party Buff / Taunt Status Strip (폰트 미지원 이모지 제거)
     local buffTags = {}
@@ -1014,47 +1061,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildText(W.Battle, "TurnSwapHint", "[5/Q] 교체: " .. table.concat(reserveList, " · "))
     end
 
-    for qIdx, slotIdx in ipairs(TurnOrderExternal and {} or turnOrder) do
-        local m = Run.party[slotIdx]
-        local isCurrent = (not isIntro) and (not isEnemyTurn) and (slotIdx == Battle.activeSlot) and (m.hp > 0)
-        local spdNow = S.GetHeroEffectiveSpd(m)
-        local badgeTxt
-        if m.hp <= 0 then
-            badgeTxt = "[불능] " .. m.name
-        elseif isCurrent then
-            badgeTxt = string.format("▶ %s (SPD %d)", m.name, spdNow)
-        elseif m.acted then
-            badgeTxt = "[완료] " .. m.name
-        else
-            badgeTxt = string.format("%d. %s (SPD %d)", qIdx, m.name, spdNow)
-        end
-        SetChildVisible(W.Battle, "TurnQueueBg" .. qIdx, true)
-        SetChildVisible(W.Battle, "TurnQueueTxt" .. qIdx, true)
-        SetChildText(W.Battle, "TurnQueueTxt" .. qIdx, badgeTxt)
-        SetChildVisible(W.Battle, "TurnQueueActive" .. qIdx, isCurrent)
-        if (CurrentUITier or 1) >= 1 then
-            SetChildTexture(W.Battle, "TurnQueueBg" .. qIdx,
-                isCurrent and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
-        end
-        local qAlpha = isCurrent and 1.0 or ((m.hp <= 0 or m.acted) and 0.52 or math.max(0.72, 0.92 - (qIdx - 1) * 0.04))
-        SetChildOpacity(W.Battle, "TurnQueueBg" .. qIdx, qAlpha)
-    end
-    if not TurnOrderExternal then
-        SetChildVisible(W.Battle, "TurnQueueBg4", true)
-        SetChildVisible(W.Battle, "TurnQueueTxt4", true)
-        SetChildText(W.Battle, "TurnQueueTxt4", isEnemyTurn and "▶ 적 턴" or "적 대기")
-        SetChildVisible(W.Battle, "TurnQueueActive4", isEnemyTurn)
-        if (CurrentUITier or 1) >= 1 then
-            SetChildTexture(W.Battle, "TurnQueueBg4",
-                isEnemyTurn and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
-        end
-        SetChildOpacity(W.Battle, "TurnQueueBg4", isEnemyTurn and 1.0 or 0.78)
-        for extraIdx = 5, 6 do
-            SetChildVisible(W.Battle, "TurnQueueBg" .. extraIdx, false)
-            SetChildVisible(W.Battle, "TurnQueueActive" .. extraIdx, false)
-            SetChildVisible(W.Battle, "TurnQueueTxt" .. extraIdx, false)
-        end
-    end
+    -- 턴 순서 카드는 M.RefreshTurnOrder가 그린다 (전투 쪽이 RefreshBattle 직후에 부른다)
 
     -- 2. Top-Center Enemy / Boss HP Bar & Name
     local phaseTag = ""
@@ -1090,6 +1097,8 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildOpacity(W.Battle, "PartyStatus" .. i, cardAlpha)
         SetChildOpacity(W.Battle, "PartyHpText" .. i, cardAlpha)
         SetChildOpacity(W.Battle, "PartyHpBar" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyApText" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyApBar" .. i, cardAlpha)
 
         SetChildText(W.Battle, "PartyName" .. i, m.name)
         local hc = M.GetHeroColor(m.id)
@@ -1123,8 +1132,17 @@ function M.RefreshBattle(Battle, active, turnOrder)
         else
             statusStr = m.job
         end
-        SetChildText(W.Battle, "PartyStatus" .. i, statusStr)
-        SetChildText(W.Battle, "PartyHpText" .. i, string.format("%d/%d", m.hp, m.maxHp))
+        local heroAp = m.ap or 0
+        local heroMaxAp = math.max(1, m.maxAp or 5)
+        if hasCardApBar then
+            SetChildText(W.Battle, "PartyStatus" .. i, statusStr)
+            SetChildText(W.Battle, "PartyApText" .. i, string.format("AP %d/%d", heroAp, heroMaxAp))
+            SetChildSlider(W.Battle, "PartyApBar" .. i, heroAp / heroMaxAp)
+            SetChildColor(W.Battle, "PartyApBar" .. i, 0.96, 0.78, 0.22, 1.0)
+        else
+            SetChildText(W.Battle, "PartyStatus" .. i, string.format("AP %d/%d | %s", heroAp, heroMaxAp, statusStr))
+        end
+        SetChildText(W.Battle, "PartyHpText" .. i, string.format("HP %d/%d", m.hp, m.maxHp))
         SetChildSlider(W.Battle, "PartyHpBar" .. i, m.hp / math.max(1, m.maxHp))
     end
 
@@ -1141,47 +1159,100 @@ function M.RefreshBattle(Battle, active, turnOrder)
                 string.format("%s (%s)  ·  COMMAND", active.name, active.job))
         end
 
+        -- 스킬·아이템 메뉴를 열고 닫을 때는 패널이 계속 보이므로, 메뉴가 바뀐 것을 보고 붓 등장을 다시 튼다
+        local menuKey = (Battle.subState == "SKILL_MENU" or Battle.subState == "ITEM_MENU") and Battle.subState or "MAIN"
+        if CmdMenuKey ~= nil and menuKey ~= CmdMenuKey and ReplayCommandDraw then ReplayCommandDraw(false) end
+        CmdMenuKey = menuKey
+
         local costLabel = active.apCost
             and string.format("AP %d", active.apCost)
             or  string.format("MP %d", active.skillCost or 0)
-        SetChildText(W.Battle, "LblAttack", "[1]  공격  -  타이밍 타격")
-        SetChildText(W.Battle, "LblSkill",
-            string.format("[2]  %s  (%s)", active.skillName, costLabel))
+        SetCommandLabel("Attack", "[1]  공격  -  타이밍 타격")
+        SetCommandLabel("Skill", string.format("[2]  %s  (%s)", active.skillName, costLabel))
 
-        local btnSw = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
+        local btnItem = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnItem")
+        local btnSw   = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
+        local items   = Run.items or { greentea_latte = 2, sweetpotato_latte = 2, ginger_tea = 2 }
+        local itemCatalog = {
+            { id = "greentea_latte",    label = "시그니처 정글 그린티 라떼  (HP+50% · AP+2)" },
+            { id = "sweetpotato_latte", label = "핫 군고구마 라떼  (전원 HP+35%)" },
+            { id = "ginger_tea",        label = "핫 생강차  (HP -25%)" },
+        }
+        local availItems = {}
+        local totalItems = 0
+        for _, def in ipairs(itemCatalog) do
+            local cnt = items[def.id] or 0
+            if cnt > 0 then
+                totalItems = totalItems + cnt
+                table.insert(availItems, { label = def.label, count = cnt })
+            end
+        end
+
+        if Battle.subState == "ITEM_MENU" then
+            -- 0개인 아이템은 숨기고 보유 중인 아이템만 1, 2, 3번 슬롯으로 당겨서 표시
+            local slots = {
+                { btn = "BtnAttack", key = "Attack" },
+                { btn = "BtnSkill",  key = "Skill"  },
+                { btn = "BtnSkill2", key = "Skill2" },
+            }
+            for idx, s in ipairs(slots) do
+                local it = availItems[idx]
+                SetChildVisible(W.Battle, s.btn, it ~= nil)
+                if it then
+                    SetCommandLabel(s.key, string.format("[%d]  %s  x%d", idx, it.label, it.count))
+                end
+            end
+            SetChildVisible(W.Battle, "BtnItem", false)
+            local swAnchors = (#availItems >= 3) and { 0.105, 0.84, 0.985, 0.84 }
+                or (#availItems == 2) and { 0.070, 0.64, 0.950, 0.64 }
+                or { 0.045, 0.44, 0.925, 0.44 }
+            if btnSw and btnSw.SetAnchors then
+                btnSw:SetAnchors(swAnchors[1], swAnchors[2], swAnchors[3], swAnchors[4])
+            end
+            SetCommandLabel("Switch", "[Q]  뒤로")
+            return
+        end
+
+        SetChildVisible(W.Battle, "BtnAttack", true)
+        SetChildVisible(W.Battle, "BtnSkill", true)
+
         if active.skillMenu and Battle.subState == "SKILL_MENU" then
             -- 스킬 메뉴: 명령 칸 4개를 [1] skill / [2] skill2 / [3] skill3 / [Q] 뒤로 로 바꿔 쓴다
             local function Cost(ap, mp) return ap and string.format("AP %d", ap) or string.format("MP %d", mp or 0) end
-            SetChildText(W.Battle, "LblAttack", string.format("[1]  %s  (%s)", active.skillName, costLabel))
-            SetChildText(W.Battle, "LblSkill",
-                string.format("[2]  %s  (%s)", active.skill2Name or "-", Cost(active.skill2ApCost, active.skill2Cost)))
+            SetCommandLabel("Attack", string.format("[1]  %s  (%s)", active.skillName, costLabel))
+            SetCommandLabel("Skill", string.format("[2]  %s  (%s)", active.skill2Name or "-", Cost(active.skill2ApCost, active.skill2Cost)))
             SetChildVisible(W.Battle, "BtnSkill2", active.skill3Name ~= nil)
-            SetChildText(W.Battle, "LblSkill2",
-                string.format("[3]  %s  (%s)", active.skill3Name or "-", Cost(active.skill3ApCost, active.skill3Cost)))
+            SetCommandLabel("Skill2", string.format("[3]  %s  (%s)", active.skill3Name or "-", Cost(active.skill3ApCost, active.skill3Cost)))
+            SetChildVisible(W.Battle, "BtnItem", false)
             if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
-            SetChildText(W.Battle, "LblSwitch", "[Q]  뒤로")
+            SetCommandLabel("Switch", "[Q]  뒤로")
             return
         elseif active.skillMenu then
-            SetChildText(W.Battle, "LblSkill", "[2]  스킬")
+            SetCommandLabel("Skill", "[2]  스킬")
             SetChildVisible(W.Battle, "BtnSkill2", false)
-            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.070, 0.64, 0.950, 0.64) end
+            SetChildVisible(W.Battle, "BtnItem", true)
+            SetCommandLabel("Item", string.format("[4]  아이템  (보유 %d개)", totalItems))
+            if btnItem and btnItem.SetAnchors then btnItem:SetAnchors(0.070, 0.64, 0.950, 0.64) end
+            if btnSw   and btnSw.SetAnchors   then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
         elseif active.skill2Name then
             local cost2Label = active.skill2ApCost
                 and string.format("AP %d", active.skill2ApCost)
                 or  string.format("MP %d", active.skill2Cost or 0)
             SetChildVisible(W.Battle, "BtnSkill2", true)
-            SetChildText(W.Battle, "LblSkill2",
-                string.format("[3]  %s  (%s)", active.skill2Name, cost2Label))
-            local btnSw = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
-            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
+            SetCommandLabel("Skill2", string.format("[3]  %s  (%s)", active.skill2Name, cost2Label))
+            SetChildVisible(W.Battle, "BtnItem", true)
+            SetCommandLabel("Item", string.format("[4]  아이템  (보유 %d개)", totalItems))
+            if btnItem and btnItem.SetAnchors then btnItem:SetAnchors(0.095, 0.78, 0.975, 0.78) end
+            if btnSw   and btnSw.SetAnchors   then btnSw:SetAnchors(0.115, 0.94, 0.995, 0.94) end
         else
             SetChildVisible(W.Battle, "BtnSkill2", false)
-            local btnSw = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
-            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.070, 0.64, 0.950, 0.64) end
+            SetChildVisible(W.Battle, "BtnItem", true)
+            SetCommandLabel("Item", string.format("[4]  아이템  (보유 %d개)", totalItems))
+            if btnItem and btnItem.SetAnchors then btnItem:SetAnchors(0.070, 0.64, 0.950, 0.64) end
+            if btnSw   and btnSw.SetAnchors   then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
         end
 
-        SetChildText(W.Battle, "LblSwitch",
-            string.format("[5 / Q]  파티원 교체  (대기 %d인)", #Run.reserve))
+        SetCommandLabel("Switch", string.format("[5 / Q]  파티원 교체  (대기 %d인)", #Run.reserve))
     end
 end
 
@@ -1268,50 +1339,290 @@ function M.BindEnemyTargetClicks(onSelectFn)
     end
 end
 
--- ---------------------------------------------------------------- 턴 순서 (6슬롯)
--- entries: { { name, heroId?, isEnemy?, state? = "dead"|"done", spd? }, ... } (최대 6)
--- activeIdx: 지금 행동 중인 entries 번호. 호출 이후에는 RefreshBattle이 턴 순서 바를 덮어쓰지 않는다.
+-- ---------------------------------------------------------------- 턴 순서 (세로 카드 7칸)
+-- entries: { { key, name, heroId?, isEnemy?, portrait?, spd? }, ... } 1번(맨 위)부터 행동 순서. 같은 유닛이 여러 번 나올 수 있다.
+--   key: 유닛을 구분하는 문자열 (칸 이동 연출에 쓴다), portrait: 적 초상화 (Textures 안 파일 이름 또는 경로, 없으면 이름 카드)
+-- activeIdx: 지금 행동 중인 칸 (1 또는 nil). 호출 이후에는 RefreshBattle이 턴 순서 카드를 덮어쓰지 않는다.
+-- 목록이 위로 밀리면 카드가 한 칸씩 미끄러져 올라가고, 턴을 마친 카드는 왼쪽으로 빠진다.
+M.TURN_QUEUE_SLOTS = 7
+
+local TQ_PARTS     = { "TurnQueueBg", "TurnQueueActive", "TurnQueuePortrait", "TurnQueueTxt" }
+local TQ_GHOST     = { "TurnQueueGhostBg", "TurnQueueGhostPortrait", "TurnQueueGhostTxt" }
+local TQ_SLIDE_SEC = 0.32   -- 카드가 새 칸으로 옮겨 가는 시간
+local TQ_GHOST_SEC = 0.28   -- 턴을 마친 카드가 빠지는 시간
+local TQ_STAGGER   = 0.04   -- 처음 나타날 때 칸마다 늦추는 시간
+local TQ_MAX_SHIFT = 3      -- 한 번에 이만큼까지 밀린 것은 미끄러지는 연출로 보여 준다
+
+-- EaseOutCubic은 이 파일에서 더 아래에 선언되어 여기서는 보이지 않는다
+local function TqEase(t)
+    local u = 1.0 - math.max(0.0, math.min(1.0, t))
+    return 1.0 - u * u * u
+end
+
+local TQ = {
+    keys = {}, entries = {}, hasPic = {}, activeIdx = nil,
+    anim = nil, ghost = nil, time = 0.0,
+    slots = nil, textHome = {}, ghostHome = nil,
+}
+
+-- 카드 칸의 위치는 위젯에 적힌 값을 그대로 쓴다 (위젯을 옮기면 연출도 따라간다)
+local function TurnSlotRects()
+    if TQ.slots then return TQ.slots end
+    if not (W.Battle and W.Battle:IsValid()) then return nil end
+    local rects = {}
+    for q = 1, M.TURN_QUEUE_SLOTS do
+        local bg = W.Battle:Find("TurnQueueBg" .. q)
+        local txt = W.Battle:Find("TurnQueueTxt" .. q)
+        if not (bg and txt) then return nil end
+        local x, y, w, h = bg:GetOffsets()
+        rects[q] = { x = x, y = y, w = w, h = h, cx = x + w * 0.5, cy = y + h * 0.5 }
+        TQ.textHome[q] = { txt:GetOffsets() }
+    end
+    local ghostTxt = W.Battle:Find("TurnQueueGhostTxt")
+    TQ.ghostHome = ghostTxt and { ghostTxt:GetOffsets() } or nil
+    TQ.slots = rects
+    return rects
+end
+
+-- 칸 q의 중심. 마지막 칸보다 아래는 같은 간격으로 늘려 잡는다 (새로 들어오는 카드의 출발점)
+local function SlotCenter(rects, q)
+    local n = #rects
+    if q <= n then return rects[q].cx, rects[q].cy end
+    local last, prev = rects[n], rects[n - 1]
+    return last.cx + (last.cx - prev.cx) * (q - n), last.cy + (last.cy - prev.cy) * (q - n)
+end
+
+local function TurnSlotAlpha(q)
+    if q == 1 then return 1.0 end
+    return math.max(0.6, 0.95 - (q - 2) * 0.06)
+end
+
+local function PortraitPath(en)
+    if en.heroId then return TEX_DIR .. "T_Portrait_" .. en.heroId .. ".png" end
+    if en.portrait then
+        return en.portrait:find("/", 1, true) and en.portrait or (TEX_DIR .. en.portrait)
+    end
+    return nil
+end
+
+-- 카드 한 장의 그림과 글자를 칠한다 (투명도와 위치는 ApplyTurnQueueFrame이 정한다). 초상화가 있으면 true
+local function PaintTurnCard(names, home, rect, en, isActive)
+    local c = en.isEnemy and M.ENEMY_COLOR or M.GetHeroColor(en.heroId)
+    local tier = CurrentUITier or 1
+    if tier >= 1 then
+        SetChildTexture(W.Battle, names.bg,
+            TEX_DIR .. (isActive and "T_UI_TurnPillActive.png" or "T_UI_TurnPillBg.png"))
+    end
+    if names.strip then SetChildColor(W.Battle, names.strip, c[1], c[2], c[3], 1.0) end
+    local path = PortraitPath(en)
+    if path then
+        if tier == 0 then
+            SetChildTexture(W.Battle, names.pic, "")
+            SetChildColor(W.Battle, names.pic, c[1], c[2], c[3], 1.0)
+        else
+            SetChildTexture(W.Battle, names.pic, path)
+            SetChildColor(W.Battle, names.pic, 1.0, 1.0, 1.0, 1.0)
+        end
+    end
+    SetChildText(W.Battle, names.txt, en.name or "")
+    SetChildColor(W.Battle, names.txt, c[1], c[2], c[3], 1.0)
+    -- 초상화가 없으면 이름을 카드 왼쪽부터 쓴다
+    local txt = W.Battle:Find(names.txt)
+    if txt and home then
+        if path then
+            txt:SetOffsets(home[1], home[2], home[3], home[4])
+        else
+            txt:SetOffsets(rect.x + 14, home[2], rect.w - 22, home[4])
+        end
+    end
+    return path ~= nil
+end
+
+local function SlideT(anim, from)
+    return TqEase((anim.t - (from.delay or 0.0)) / TQ_SLIDE_SEC)
+end
+
+-- 지금 연출 시각에 맞춰 칸마다 투명도와 위치를 놓는다
+local function ApplyTurnQueueFrame(onlyArrow)
+    local anim = TQ.anim
+    local showActive = (TQ.activeIdx == 1) and (TQ.entries[1] ~= nil)
+    local f1 = anim and anim.from[1]
+    local e1 = f1 and SlideT(anim, f1) or 1.0
+
+    local bob = math.sin(TQ.time * 5.0) * 3.0
+    SetChildOpacity(W.Battle, "TurnQueueArrow", showActive and e1 or 0.0)
+    SetChildRenderOffset(W.Battle, "TurnQueueArrow", bob + 18.0 * (1.0 - e1), 0.0)
+    if onlyArrow then return end
+
+    for q = 1, M.TURN_QUEUE_SLOTS do
+        local used = TQ.entries[q] ~= nil
+        local base = used and TurnSlotAlpha(q) or 0.0
+        local dx, dy, fade = 0.0, 0.0, 1.0
+        local from = anim and anim.from[q]
+        if from and used then
+            local e = SlideT(anim, from)
+            dx, dy = from.dx * (1.0 - e), from.dy * (1.0 - e)
+            if from.fade then fade = e end
+        end
+        for _, part in ipairs(TQ_PARTS) do
+            local a = base * fade
+            if part == "TurnQueuePortrait" and not TQ.hasPic[q] then a = 0.0 end
+            SetChildOpacity(W.Battle, part .. q, a)
+            SetChildRenderOffset(W.Battle, part .. q, dx, dy)
+        end
+    end
+
+    -- 현재 턴 테두리: 새 카드가 올라오면 살짝 크게 시작해 제자리로
+    local s = 1.0 + 0.08 * (1.0 - e1)
+    SetChildOpacity(W.Battle, "TurnQueueFrame", showActive and e1 or 0.0)
+    SetChildRenderScale(W.Battle, "TurnQueueFrame", s, s)
+
+    local g = TQ.ghost
+    if g then
+        local e = TqEase(g.t / TQ_GHOST_SEC)
+        for _, part in ipairs(TQ_GHOST) do
+            local a = 1.0 - e
+            if part == "TurnQueueGhostPortrait" and not g.hasPic then a = 0.0 end
+            SetChildOpacity(W.Battle, part, a)
+            SetChildRenderOffset(W.Battle, part, -80.0 * e, -6.0 * e)
+        end
+    end
+end
+
+local function HideTurnQueueGhost()
+    for _, part in ipairs(TQ_GHOST) do
+        SetChildOpacity(W.Battle, part, 0.0)
+        ResetChildTransform(W.Battle, part)
+    end
+end
+
+-- 새 목록이 옛 목록에서 앞의 몇 칸이 빠진 것인지 (턴이 넘어감). 맨 위가 그대로면 0, 알 수 없으면 nil
+local function FindTurnShift(old, new)
+    if new[1] == old[1] then return 0 end
+    for k = 1, TQ_MAX_SHIFT do
+        if old[1 + k] ~= nil and old[1 + k] == new[1] then return k end
+    end
+    return nil
+end
+
+-- 새 칸 q의 카드가 옛 목록 어디에 있었는지: shift만큼 밀린 자리를 먼저 보고, 없으면 가장 가까운 같은 유닛
+local function FindTurnSource(old, used, key, q, shift)
+    local want = q + shift
+    if old[want] == key and not used[want] then return want end
+    local best, bestDist = nil, math.huge
+    for j = 1 + shift, #old do
+        if old[j] == key and not used[j] and math.abs(j - want) < bestDist then
+            best, bestDist = j, math.abs(j - want)
+        end
+    end
+    return best
+end
+
+-- TickBattleOverlays가 매 프레임 부른다
+TickTurnQueue = function(dt)
+    if not (W.Battle and W.Battle:IsValid()) or not TQ.slots then return end
+    TQ.time = TQ.time + dt
+    if not TQ.anim and not TQ.ghost then
+        ApplyTurnQueueFrame(true)
+        return
+    end
+    if TQ.anim then TQ.anim.t = TQ.anim.t + dt end
+    if TQ.ghost then TQ.ghost.t = TQ.ghost.t + dt end
+    ApplyTurnQueueFrame(false)
+    if TQ.anim and TQ.anim.t >= TQ.anim.dur then TQ.anim = nil end
+    if TQ.ghost and TQ.ghost.t >= TQ_GHOST_SEC then
+        TQ.ghost = nil
+        HideTurnQueueGhost()
+    end
+end
+
+-- 전투 시작 시: 다음 RefreshTurnOrder는 처음 나타나는 연출로 그린다
+ResetTurnQueueAnim = function()
+    TQ.keys, TQ.entries, TQ.hasPic, TQ.activeIdx = {}, {}, {}, nil
+    TQ.anim, TQ.ghost = nil, nil
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    HideTurnQueueGhost()
+    for q = 1, M.TURN_QUEUE_SLOTS do
+        for _, part in ipairs(TQ_PARTS) do ResetChildTransform(W.Battle, part .. q) end
+    end
+    ResetChildTransform(W.Battle, "TurnQueueFrame")
+end
+
 function M.RefreshTurnOrder(entries, activeIdx)
     TurnOrderExternal = true
     entries = entries or {}
     SetChildVisible(W.Battle, "TurnOrderPanel", true)
-    for q = 1, 6 do
-        local en = entries[q]
-        local bg, act, txt = "TurnQueueBg" .. q, "TurnQueueActive" .. q, "TurnQueueTxt" .. q
-        SetChildVisible(W.Battle, bg, en ~= nil)
-        SetChildVisible(W.Battle, txt, en ~= nil)
-        if en then
-            local isActive = (q == activeIdx) and en.state ~= "dead"
-            local label
-            if en.state == "dead" then
-                label = "[불능] " .. en.name
-            elseif isActive then
-                label = "▶ " .. en.name
-            elseif en.state == "done" then
-                label = "[완료] " .. en.name
-            else
-                label = string.format("%d. %s", q, en.name)
-            end
-            if en.spd and en.state ~= "dead" then
-                label = string.format("%s (SPD %d)", label, en.spd)
-            end
-            SetChildText(W.Battle, txt, label)
+    local rects = TurnSlotRects()
+    if not rects then return end
 
-            local c = en.isEnemy and M.ENEMY_COLOR or M.GetHeroColor(en.heroId)
-            local dim = (en.state == "dead" or en.state == "done") and 0.5 or 1.0
-            SetChildColor(W.Battle, txt, c[1] * dim, c[2] * dim, c[3] * dim, 1.0)
-            SetChildColor(W.Battle, act, c[1], c[2], c[3], 1.0)
-            SetChildVisible(W.Battle, act, isActive)
-            if (CurrentUITier or 1) >= 1 then
-                SetChildTexture(W.Battle, bg,
-                    isActive and (TEX_DIR .. "T_UI_TurnPillActive.png") or (TEX_DIR .. "T_UI_TurnPillBg.png"))
+    local n = M.TURN_QUEUE_SLOTS
+    local keys = {}
+    for q = 1, n do
+        local en = entries[q]
+        if not en then break end
+        keys[q] = en.key or tostring(en.name)
+    end
+
+    -- 목록이 바뀌었을 때만 연출을 새로 시작한다 (RefreshBattleUI마다 같은 목록으로 불린다)
+    local changed = (#keys ~= #TQ.keys)
+    for q = 1, #keys do
+        if keys[q] ~= TQ.keys[q] then changed = true break end
+    end
+
+    if changed then
+        local old = TQ.keys
+        local from, maxDelay = {}, 0.0
+        local shift = (#old > 0) and FindTurnShift(old, keys) or nil
+        if #old == 0 then
+            -- 처음 나타날 때: 위에서부터 차례로 왼쪽에서 들어온다
+            for q = 1, #keys do
+                local delay = (q - 1) * TQ_STAGGER
+                from[q] = { dx = -40.0, dy = 0.0, fade = true, delay = delay }
+                maxDelay = math.max(maxDelay, delay)
             end
-            local pillAlpha = isActive and 1.0 or ((en.state == "dead" or en.state == "done") and 0.52 or math.max(0.72, 0.92 - (q - 1) * 0.04))
-            SetChildOpacity(W.Battle, bg, pillAlpha)
         else
-            SetChildVisible(W.Battle, act, false)
+            -- 카드마다 옛 자리에서 새 자리로 움직인다 (턴을 마친 유닛은 다시 들어간 자리로 옮겨 가 보인다)
+            -- 맨 위가 빠졌으면 (턴이 넘어감) 그 카드는 왼쪽으로 빠진다. 옛 목록에 없던 카드는 새로 나타난다.
+            local k = shift or 0
+            local used = {}
+            for q = 1, #keys do
+                local src = FindTurnSource(old, used, keys[q], q, k)
+                if src then
+                    used[src] = true
+                    if src ~= q then
+                        local sx, sy = SlotCenter(rects, src)
+                        from[q] = { dx = sx - rects[q].cx, dy = sy - rects[q].cy, fade = false }
+                    end
+                else
+                    local sx, sy = SlotCenter(rects, q + 1)
+                    from[q] = { dx = sx - rects[q].cx, dy = sy - rects[q].cy, fade = true }
+                end
+            end
+            local gone = TQ.entries[1]
+            if k >= 1 and gone then
+                local hasPic = PaintTurnCard(
+                    { bg = "TurnQueueGhostBg", pic = "TurnQueueGhostPortrait", txt = "TurnQueueGhostTxt" },
+                    TQ.ghostHome, rects[1], gone, true)
+                TQ.ghost = { t = 0.0, hasPic = hasPic }
+            end
+        end
+        TQ.anim = { t = 0.0, dur = TQ_SLIDE_SEC + maxDelay, from = from }
+    end
+
+    TQ.keys, TQ.activeIdx = keys, activeIdx
+    TQ.entries = {}
+    for q = 1, n do
+        local en = (q <= #keys) and entries[q] or nil
+        TQ.entries[q] = en
+        if en then
+            TQ.hasPic[q] = PaintTurnCard(
+                { bg = "TurnQueueBg" .. q, strip = "TurnQueueActive" .. q, pic = "TurnQueuePortrait" .. q, txt = "TurnQueueTxt" .. q },
+                TQ.textHome[q], rects[q], en, q == activeIdx)
+        else
+            TQ.hasPic[q] = false
         end
     end
+    ApplyTurnQueueFrame(false)
 end
 
 -- ---------------------------------------------------------------- 회피 격자 (5칸)
@@ -1494,6 +1805,59 @@ function M.SetDodgeGridFocus(screenX, screenY, t)
     end
 end
 
+-- 회피·쳐내기 성공 순간: 타이밍 링이 닿은 자리에서 링 두 겹과 섬광이 퍼지며 서서히 투명해진다.
+-- 격자는 판정 순간 숨으므로 효과는 루트에 따로 있다 (DefenseBurstRing1/2, DefenseBurstCore: 격자와 같은 자리)
+M.DEFENSE_BURST = {
+    -- 위젯 크기 기준 배율. 1.0 = 타이밍 링 기본 크기, 타격 순간 링은 ringTo(0.84)
+    { name = "DefenseBurstRing1", delay = 0.00, dur = 0.42, from = 0.84, to = 1.95, alpha = 1.00 },
+    { name = "DefenseBurstRing2", delay = 0.06, dur = 0.52, from = 0.84, to = 1.45, alpha = 0.70 },
+    { name = "DefenseBurstCore",  delay = 0.00, dur = 0.30, from = 0.60, to = 1.50, alpha = 0.55 },
+}
+local DEFENSE_BURST_COLOR = {
+    DODGE = { 0.40, 0.95, 0.90 },   -- 판정 문구 색과 같다 (JUDGE_STYLES)
+    PARRY = { 1.00, 0.74, 0.30 },
+}
+
+local function HideDefenseBurst()
+    TimingBurst.t = nil
+    for _, b in ipairs(M.DEFENSE_BURST) do
+        SetChildOpacity(W.Battle, b.name, 0.0)
+        ResetChildTransform(W.Battle, b.name)
+    end
+end
+
+function TimingBurst.Play(c, dx, dy, k)
+    if not (c and W.Battle and W.Battle:IsValid()) then return end
+    for _, b in ipairs(M.DEFENSE_BURST) do
+        SetChildColor(W.Battle, b.name, c[1], c[2], c[3], 1.0)
+    end
+    TimingBurst.dx, TimingBurst.dy, TimingBurst.k = dx or 0.0, dy or 0.0, k or 1.0
+    TimingBurst.t = 0.0
+end
+
+-- result: "DODGE" | "PARRY" (그 밖은 무시)
+function M.PlayDefenseBurst(result)
+    TimingBurst.Play(DEFENSE_BURST_COLOR[result], 0.0, 0.0, 1.0)
+end
+
+local function TickDefenseBurst(dt)
+    if not TimingBurst.t then return end
+    TimingBurst.t = TimingBurst.t + dt
+    local done = true
+    for _, b in ipairs(M.DEFENSE_BURST) do
+        local u = (TimingBurst.t - b.delay) / b.dur
+        if u < 1.0 then done = false end
+        u = math.max(0.0, math.min(1.0, u))
+        local e = 1.0 - (1.0 - u) ^ 3   -- 처음에 확 퍼지고 끝으로 갈수록 느려진다
+        local scale = (b.from + (b.to - b.from) * e) * TimingBurst.k
+        SetChildRenderOffset(W.Battle, b.name, TimingBurst.dx, TimingBurst.dy)
+        SetChildRenderScale(W.Battle, b.name, scale, scale)
+        local a = (TimingBurst.t < b.delay) and 0.0 or b.alpha * (1.0 - u) ^ 1.6   -- 서서히 투명해진다
+        SetChildOpacity(W.Battle, b.name, a)
+    end
+    if done then HideDefenseBurst() end
+end
+
 -- ---------------------------------------------------------------- 판정 팝업 · 피해 숫자
 local JUDGE_STYLES = {
     PERFECT = { "PERFECT!", 1.00, 0.88, 0.32 },
@@ -1546,9 +1910,8 @@ local function EaseOutCubic(t)
 end
 
 -- UI-09 키네틱 모션 상태 (커맨드 슬라이드인 / 활성 영웅 카드 리프트 / 보스 HP 칩 데미지 잔상)
-local CMD_STAGGER_BTNS = { "BtnAttack", "BtnSkill", "BtnSkill2", "BtnSwitch" }
 -- 파티 카드는 루트 캔버스에 형제로 놓인 여러 위젯으로 이뤄진다. 배경만 올리면 글자·HP 바·클릭 영역이 제자리에 남으므로 함께 올린다
-local PARTY_CARD_PARTS = { "PartyCardBg", "PartyActiveBar", "PartyName", "PartyStatus", "PartyHpText", "PartyHpBar", "BtnPartySlot" }
+local PARTY_CARD_PARTS = { "PartyCardBg", "PartyActiveBar", "PartyName", "PartyStatus", "PartyHpText", "PartyHpBar", "PartyApText", "PartyApBar", "BtnPartySlot" }
 local function SetPartyCardOffset(slotIdx, dy)
     for _, part in ipairs(PARTY_CARD_PARTS) do
         SetChildRenderOffset(W.Battle, part .. slotIdx, 0.0, dy)
@@ -1556,6 +1919,121 @@ local function SetPartyCardOffset(slotIdx, dy)
 end
 local CmdMenuWasVisible = false
 local CmdSlideElapsed = 1.0
+-- 커맨드 메뉴 붓 자국 등장 (참고: 붓으로 칠해지는 메뉴). 시간은 초
+local CMD_ROWS = {
+    { btn = "BtnAttack", ribbon = "RibbonBg_Attack", label = "LblAttack",cap = "KeyCap_Attack", capTxt = "KeyCapTxt_Attack", sfx = "Attack" },
+    { btn = "BtnSkill",  ribbon = "RibbonBg_Skill",  label = "LblSkill", cap = "KeyCap_Skill", capTxt = "KeyCapTxt_Skill", sfx = "Skill" },
+    { btn = "BtnSkill2", ribbon = "RibbonBg_Skill2", label = "LblSkill2",cap = "KeyCap_Skill2", capTxt = "KeyCapTxt_Skill2", sfx = "Skill2" },
+    { btn = "BtnItem",   ribbon = "RibbonBg_Item",   label = "LblItem",  cap = "KeyCap_Item", capTxt = "KeyCapTxt_Item", sfx = "Item" },
+    { btn = "BtnSwitch", ribbon = "RibbonBg_Switch", label = "LblSwitch",cap = "KeyCap_Switch", capTxt = "KeyCapTxt_Switch", sfx = "Switch" },
+}
+local CMD_STROKE_SEC = 0.26   -- 붓 띠 한 줄이 끝까지 칠해지는 시간
+local CMD_ROW_DELAY  = 0.06   -- 줄마다 늦추는 시간
+local CMD_LABEL_SEC  = 0.18   -- 글자가 떠오르는 시간
+local CMD_SWASH_SEC  = 0.36   -- 뒤의 큰 붓 자국이 번지는 시간
+local CMD_CAP_SEC    = 0.14   -- 키캡이 찍히는 시간
+local CMD_RIBBON_SLANT = 30   -- 기울인 붓 띠가 버튼 아래로 내려가는 높이 (디자인 px, 위젯 RibbonBg_* Offsets.W와 같다)
+-- 명령을 고르면 그 줄 뒤에서 먹물이 퍼진다 (CmdInkSplash: 루트, 패널 바로 아래 ZOrder 3이라 글자를 가리지 않고 패널이 숨어도 남는다)
+local CMD_INK_BURST_SEC = 0.16   -- 먹물이 퍼지는 시간
+local CMD_INK_FADE_SEC  = 0.34   -- 퍼진 뒤 사라지는 시간
+local CMD_INK_W, CMD_INK_H = 380, 190
+local CMD_ROW_OF = { ATTACK = 1, SKILL = 2, SKILL2 = 3, ITEM = 4, SWITCH = 5, BACK = 5 }
+local CmdInk = nil               -- { t, row } 재생 중인 먹물
+local CMD_DRAW_TOTAL = (#CMD_ROWS - 1) * CMD_ROW_DELAY + CMD_STROKE_SEC * 0.35 + math.max(CMD_STROKE_SEC, CMD_LABEL_SEC)
+local CmdRowWidths = nil      -- 줄마다 붓 띠 너비 (디자인 px, 등장 첫 프레임에 잰다: 메뉴마다 버튼 앵커가 바뀐다)
+local CmdSwashReplay = true   -- 이번 등장에서 뒤의 큰 붓 자국도 다시 번지게 할지 (메뉴 전환 때는 그대로 둔다)
+
+ReplayCommandDraw = function(withSwash)
+    CmdSlideElapsed = 0.0
+    CmdRowWidths = nil
+    CmdSwashReplay = withSwash and true or false
+end
+
+local function EaseOutQuart(t)
+    local u = 1.0 - math.max(0.0, math.min(1.0, t))
+    return 1.0 - u * u * u * u
+end
+
+-- 붓 띠 너비 = 패널 너비 × 버튼 앵커 폭 (패널은 Padding 0, 버튼 Offsets 좌우 0)
+local function CommandRowWidths(panel)
+    local a1, _, a3 = panel:GetAnchors()
+    local panelW = (a3 - a1) * DESIGN_W
+    local widths = {}
+    for idx, row in ipairs(CMD_ROWS) do
+        local b = W.Battle:Find(row.btn)
+        local b1, _, b3 = 0.0, 0.0, 1.0
+        if b then b1, _, b3 = b:GetAnchors() end
+        widths[idx] = (b3 - b1) * panelW
+    end
+    return widths
+end
+
+-- cmd: Battle.TriggerCommand에 들어온 명령 (ATTACK / SKILL / SKILL2 / ITEM / SWITCH / BACK)
+function M.PlayCommandInk(cmd)
+    local idx = CMD_ROW_OF[cmd]
+    if not (idx and W.Battle and W.Battle:IsValid()) then return end
+    local panel = W.Battle:Find("CommandPanel")
+    local row = CMD_ROWS[idx]
+    local btn = W.Battle:Find(row.btn)
+    if not (panel and panel.Visible and btn and btn.Visible) then return end
+    -- 줄의 화면 위치 = 패널(영웅을 따라다닌다) 안에서 버튼 앵커 위치
+    local p1, p2, p3, p4 = panel:GetAnchors()
+    local b1, b2, b3 = btn:GetAnchors()
+    local pw, ph = (p3 - p1) * DESIGN_W, (p4 - p2) * DESIGN_H
+    local rowLeft = p1 * DESIGN_W + b1 * pw
+    local rowW = (b3 - b1) * pw
+    local x = rowLeft + rowW * 0.32
+    local y = p2 * DESIGN_H + b2 * ph + CMD_RIBBON_SLANT * 0.3
+    local ink = W.Battle:Find("CmdInkSplash")
+    if ink then ink:SetOffsets(x, y, CMD_INK_W, CMD_INK_H) end
+    if CmdInk then
+        local old = CMD_ROWS[CmdInk.row]
+        ResetChildTransform(W.Battle, old.cap)
+        ResetChildTransform(W.Battle, old.capTxt)
+    end
+    CmdInk = { t = 0.0, row = idx }
+end
+
+local function TickCommandInk(dt)
+    if not CmdInk then return end
+    CmdInk.t = CmdInk.t + dt
+    local t = CmdInk.t
+    local burst = EaseOutQuart(t / CMD_INK_BURST_SEC)
+    local s = 0.3 + 0.85 * burst + 0.08 * math.max(0.0, t - CMD_INK_BURST_SEC)   -- 촥 퍼진 뒤에도 조금씩 번진다
+    local a = 1.0 - math.max(0.0, math.min(1.0, (t - CMD_INK_BURST_SEC) / CMD_INK_FADE_SEC))
+    SetChildRenderScale(W.Battle, "CmdInkSplash", s * 1.08, s)
+    SetChildOpacity(W.Battle, "CmdInkSplash", a)
+    -- 고른 줄의 키캡도 한 번 크게 찍힌다
+    local row = CMD_ROWS[CmdInk.row]
+    local pop = 1.0 + 0.3 * (1.0 - EaseOutCubic(t / 0.22))
+    SetChildRenderScale(W.Battle, row.cap, pop, pop)
+    SetChildRenderScale(W.Battle, row.capTxt, pop, pop)
+    if t >= CMD_INK_BURST_SEC + CMD_INK_FADE_SEC then
+        SetChildOpacity(W.Battle, "CmdInkSplash", 0.0)
+        ResetChildTransform(W.Battle, "CmdInkSplash")
+        ResetChildTransform(W.Battle, row.cap)
+        ResetChildTransform(W.Battle, row.capTxt)
+        CmdInk = nil
+    end
+end
+
+local function ResetCommandDraw()
+    ResetChildTransform(W.Battle, "CommandPanel")
+    ResetChildTransform(W.Battle, "CmdBrushSwash")
+    SetChildOpacity(W.Battle, "CmdBrushSwash", 1.0)
+    for _, row in ipairs(CMD_ROWS) do
+        ResetChildTransform(W.Battle, row.btn)
+        ResetChildTransform(W.Battle, row.ribbon)
+        ResetChildTransform(W.Battle, row.label)
+        SetChildOpacity(W.Battle, row.ribbon, 1.0)
+        SetChildOpacity(W.Battle, row.label, 1.0)
+        ResetChildTransform(W.Battle, row.cap)
+        ResetChildTransform(W.Battle, row.capTxt)
+        local capA = (CmdCapShown[row.sfx] ~= false) and 1.0 or 0.0
+        SetChildOpacity(W.Battle, row.cap, capA)
+        SetChildOpacity(W.Battle, row.capTxt, capA)
+    end
+end
 local PartyCardTargetLift = { 0.0, 0.0, 0.0 }
 local PartyCardCurLift    = { 0.0, 0.0, 0.0 }
 local BossHpTrail     = 1.0
@@ -1587,11 +2065,12 @@ end
 
 local function ResetBattleMotion()
     CmdMenuWasVisible = false
-    CmdSlideElapsed = 1.0
-    ResetChildTransform(W.Battle, "CommandPanel")
-    for _, btnName in ipairs(CMD_STAGGER_BTNS) do
-        ResetChildTransform(W.Battle, btnName)
-    end
+    CmdSlideElapsed = CMD_DRAW_TOTAL
+    CmdMenuKey = nil
+    CmdInk = nil
+    SetChildOpacity(W.Battle, "CmdInkSplash", 0.0)
+    ResetChildTransform(W.Battle, "CmdInkSplash")
+    ResetCommandDraw()
     for i = 1, 3 do
         PartyCardTargetLift[i] = 0.0
         PartyCardCurLift[i] = 0.0
@@ -1607,29 +2086,57 @@ end
 
 local function TickBattleMotion(dt)
     if not (W.Battle and W.Battle:IsValid()) then return end
+    TickCommandInk(dt)
 
-    -- 1. CommandPanel 스태거 슬라이드인 (표시 전환 시 자동 재생)
+    -- 1. CommandPanel 붓 자국 등장 (표시 전환 시 자동 재생)
+    --    줄마다 붓 띠가 왼쪽에서 오른쪽으로 칠해지듯 늘어나고, 글자는 띠가 지나간 뒤 떠오른다. 뒤의 붓 자국은 대각선으로 번진다.
     local cmdPanel = W.Battle:Find("CommandPanel")
     local cmdVis = (cmdPanel ~= nil) and cmdPanel.Visible or false
     if cmdVis and not CmdMenuWasVisible then
-        CmdSlideElapsed = 0.0
+        ReplayCommandDraw(true)
     end
     CmdMenuWasVisible = cmdVis
-    if cmdVis and CmdSlideElapsed < 0.34 then
+    if cmdVis and CmdSlideElapsed < CMD_DRAW_TOTAL then
         CmdSlideElapsed = CmdSlideElapsed + dt
-        local panelT = EaseOutCubic(CmdSlideElapsed / 0.18)
-        SetChildRenderOffset(W.Battle, "CommandPanel", -22.0 * (1.0 - panelT), 0.0)
-        for idx, btnName in ipairs(CMD_STAGGER_BTNS) do
-            local delay = (idx - 1) * 0.035
-            local btnT = EaseOutCubic((CmdSlideElapsed - delay) / 0.18)
-            SetChildRenderOffset(W.Battle, btnName, -38.0 * (1.0 - btnT), 0.0)
+        local t = CmdSlideElapsed
+        if not CmdRowWidths then CmdRowWidths = CommandRowWidths(cmdPanel) end
+
+        if CmdSwashReplay then
+            local swashT = EaseOutCubic(t / CMD_SWASH_SEC)
+            SetChildOpacity(W.Battle, "CmdBrushSwash", swashT)
+            SetChildRenderScale(W.Battle, "CmdBrushSwash", 0.86 + 0.14 * swashT, 0.86 + 0.14 * swashT)
+            SetChildRenderOffset(W.Battle, "CmdBrushSwash", -40.0 * (1.0 - swashT), 24.0 * (1.0 - swashT))
+        end
+
+        for idx, row in ipairs(CMD_ROWS) do
+            local start = (idx - 1) * CMD_ROW_DELAY
+            local strokeT = EaseOutQuart((t - start) / CMD_STROKE_SEC)
+            local sx = 0.02 + 0.98 * strokeT
+            local w = CmdRowWidths and CmdRowWidths[idx] or 0.0
+            -- 배율은 가운데 기준이라 왼쪽 끝이 제자리에 있도록 옮긴다
+            SetChildRenderScale(W.Battle, row.ribbon, sx, 1.0)
+            SetChildRenderOffset(W.Battle, row.ribbon, -(1.0 - sx) * w * 0.5, 0.0)
+            SetChildOpacity(W.Battle, row.ribbon, math.min(1.0, math.max(0.0, (t - start) / 0.05)))
+            SetChildRenderOffset(W.Battle, row.btn, -16.0 * (1.0 - strokeT), 0.0)
+
+            -- 키캡은 붓이 닿자마자 살짝 크게 찍힌 뒤 제자리로
+            local capT = EaseOutCubic((t - start) / CMD_CAP_SEC)
+            local capA = (CmdCapShown[row.sfx] ~= false) and capT or 0.0
+            local capS = 1.3 - 0.3 * capT
+            SetChildOpacity(W.Battle, row.cap, capA)
+            SetChildOpacity(W.Battle, row.capTxt, capA)
+            if not (CmdInk and CmdInk.row == idx) then   -- 고른 줄의 키캡은 먹물 연출이 크기를 정한다
+                SetChildRenderScale(W.Battle, row.cap, capS, capS)
+                SetChildRenderScale(W.Battle, row.capTxt, capS, capS)
+            end
+
+            local labelT = EaseOutCubic((t - start - CMD_STROKE_SEC * 0.35) / CMD_LABEL_SEC)
+            SetChildOpacity(W.Battle, row.label, labelT)
+            SetChildRenderOffset(W.Battle, row.label, -12.0 * (1.0 - labelT), 0.0)
         end
         -- 끝난 프레임에 한 번만 제자리로 둔다 (매 프레임 0을 쓰면 다른 코드가 준 오프셋을 덮는다)
-        if CmdSlideElapsed >= 0.34 then
-            SetChildRenderOffset(W.Battle, "CommandPanel", 0.0, 0.0)
-            for _, btnName in ipairs(CMD_STAGGER_BTNS) do
-                SetChildRenderOffset(W.Battle, btnName, 0.0, 0.0)
-            end
+        if CmdSlideElapsed >= CMD_DRAW_TOTAL then
+            ResetCommandDraw()
         end
     end
 
@@ -1735,6 +2242,22 @@ function M.PlayDiamondKeyPressOut(grade)
         pcall(function() keyTxt:SetFontSize(DIAMOND_KEY_BASE_FONT) end)
         pcall(function() keyTxt:SetOffsets(0.0, 0.0, DIAMOND_KEY_BASE_W, DIAMOND_KEY_BASE_H) end)
         keyTxt.Opacity = 1.0
+    end
+end
+
+-- 공격 타이밍을 맞추면(PERFECT/GOOD) 회피·쳐내기와 같은 퍼지는 고리가 판정 자리에서 나온다
+
+-- grade: "PERFECT" | "GOOD" (그 밖은 무시), onBar: 가로 타이밍 바로 판정한 공격 (정밀사격 등)
+function M.PlayAttackBurst(grade, onBar)
+    local c = (grade == "PERFECT" or grade == "GOOD") and TimingBurst[grade] or nil
+    if not (c and W.Battle and W.Battle:IsValid()) then return end
+    if DiamondActive or DiamondPressAnim then
+        local panel = W.Battle:Find("DiamondTimingPanel")
+        local ox, oy = 0.0, 0.0
+        if panel then ox, oy = panel:GetOffsets() end
+        TimingBurst.Play(c, ox, oy + TimingBurst.diamondDy, 240.0 / TimingBurst.ringPx)
+    elseif onBar then
+        TimingBurst.Play(c, TimingBurst.needleX, TimingBurst.needleDy, TimingBurst.needleK)
     end
 end
 
@@ -2046,6 +2569,8 @@ local function ResetOverheads()
 end
 
 function M.TickBattleOverlays(dt)
+    TickDefenseBurst(dt)
+    if TickTurnQueue then TickTurnQueue(dt) end
     if TickMageQte then TickMageQte(dt) end
     if TickChargeRing then TickChargeRing(dt) end
     if JudgeTimer > 0 then
@@ -2389,11 +2914,13 @@ function M.ResetBattleOverlays()
     M.SetEnemyMode(true)
     TurnOrderExternal = false
     LastEnemies = nil
-    for q = 1, 6 do
+    for q = 1, M.TURN_QUEUE_SLOTS do
         local c, a = DEFAULT_QUEUE_TXT_COLOR, DEFAULT_QUEUE_ACTIVE_COLOR
         SetChildColor(W.Battle, "TurnQueueTxt" .. q, c[1], c[2], c[3], c[4])
         SetChildColor(W.Battle, "TurnQueueActive" .. q, a[1], a[2], a[3], a[4])
     end
+    ResetTurnQueueAnim()
+    HideDefenseBurst()
     M.HideDodgeGrid()
     M.HideDiamondTiming()
     M.ResetMageSequence()
@@ -2503,9 +3030,11 @@ for p = 1, 5 do
     AddSkin("SharedApPip" .. p .. "_Off", "T_UI_ApPipOff.png", { 1, 1, 1, 0.85 }, { 0.25, 0.26, 0.30, 0.90 })
     AddSkin("SharedApPip" .. p .. "_On",  "T_UI_ApPipOn.png",  { 1, 1, 1, 1.00 }, { 0.95, 0.95, 0.95, 1.00 })
 end
-for q = 1, 6 do
+for q = 1, M.TURN_QUEUE_SLOTS do
     AddSkin("TurnQueueBg" .. q, "T_UI_TurnPillBg.png", { 1, 1, 1, 0.88 }, { 0.10, 0.11, 0.14, 0.92 })
 end
+AddSkin("TurnQueueGhostBg", "T_UI_TurnPillActive.png", { 1, 1, 1, 1.00 }, { 0.10, 0.11, 0.14, 0.92 })
+AddSkin("TurnQueueFrame", "T_UI_PartyCardActive.png", { 1, 1, 1, 1.00 }, { 0.94, 0.78, 0.34, 0.0 })  -- Tier 0은 숨김 (가는 금색 테두리를 단색으로 못 그린다)
     for i = 1, 3 do
         AddSkin("PartyCardBg" .. i,    "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.95 }, { 0.08, 0.09, 0.12, 0.92 })
         -- 카드 전체를 덮는 강조 이미지라 Tier 0 단색은 옅게 (글자가 묻히지 않게)
@@ -2514,12 +3043,17 @@ end
         AddSkin("EnemySlot" .. i,      "T_UI_PartyCardBg.png",     { 1, 1, 1, 0.92 }, { 0.08, 0.09, 0.12, 0.92 })
         AddSkin("EnemySelected" .. i,  "T_UI_PartyCardActive.png", { 0.95, 0.87, 0.69, 1.00 }, { 0.94, 0.78, 0.34, 0.25 })
     end
-    AddSkin("RibbonBg_Attack", "T_UI_CmdBrushPlate.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
-    AddSkin("RibbonBg_Skill",  "T_UI_CmdBrushPlate.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
-    AddSkin("RibbonBg_Skill2", "T_UI_CmdBrushPlate.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
-    AddSkin("RibbonBg_Switch", "T_UI_CmdBrushPlate.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Attack", "T_UI_CmdBrushPlateSlant.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Skill",  "T_UI_CmdBrushPlateSlant.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Skill2", "T_UI_CmdBrushPlateSlant.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("RibbonBg_Switch", "T_UI_CmdBrushPlateSlant.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
     -- UI-12 초록·검정 브러시 커맨드: Tier 0은 스워시를 숨긴다 (단색 상자 판만 남긴다)
     AddSkin("CmdBrushSwash",   "T_UI_CmdBrushSwash.png", { 1, 1, 1, 0.92 }, { 0, 0, 0, 0 })
+    AddSkin("RibbonBg_Item",   "T_UI_CmdBrushPlateSlant.png", { 1, 1, 1, 0.96 }, { 0.08, 0.09, 0.12, 0.92 })
+    AddSkin("CmdInkSplash",    "T_UI_CmdInkSplash.png", { 1, 1, 1, 1.00 }, { 0.06, 0.07, 0.08, 0.85 })
+    for _, sfx in ipairs({ "Attack", "Skill", "Skill2", "Item", "Switch" }) do
+        AddSkin("KeyCap_" .. sfx, "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.86 })
+    end
     AddSkin("QteKeyBg",        "T_UI_KeycapFrame.png",   { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
     for _, cap in ipairs({ "Parry1", "DodgeLR1", "DodgeLR2", "DodgeUD1", "DodgeUD2" }) do
         AddSkin("KeyGuideCap_" .. cap, "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.86 })
@@ -2728,6 +3262,11 @@ local function ApplyBattleSkin(tier)
         local c = (tier == 0) and s.flat or s.orig
         SetChildTexture(root, s.name, (tier == 0) and "" or s.tex)
         SetChildColor(root, s.name, c[1], c[2], c[3], c[4])
+    end
+    -- 명령 띠: 기울인 붓 그림은 버튼 아래로 CMD_RIBBON_SLANT만큼 내려 그린다. Tier 0 단색 상자는 버튼 높이 그대로
+    for _, sfx in ipairs({ "Attack", "Skill", "Skill2", "Item", "Switch" }) do
+        local rb = root:Find("RibbonBg_" .. sfx)
+        if rb then rb:SetOffsets(0, 0, 0, (tier == 0) and 0 or -CMD_RIBBON_SLANT) end
     end
     -- 초상화: Tier 0은 직업 대표 색 단색 블록, Tier 1+는 원래 그림
     for i = 1, 3 do
