@@ -14,8 +14,16 @@
 
 namespace
 {
-	// 판정 면은 그려지는 면과 같은 카메라를 봐야 한다. 게임 월드는 게임 뷰포트가 실제로 그리고
-	// 마우스 Ray(ScreenToWorldRay)를 만드는 카메라(PlayerCamera)를, 그 밖의 월드는 MainCamera를 쓴다.
+	// 판정 면은 그려지는 면과 같은 시점을 봐야 한다. 게임 월드는 게임 뷰포트가 마지막으로 그린 시점
+	// (마우스 Ray(ScreenToWorldRay)도 이 시점으로 만든다)을 쓴다.
+	const FViewContext* FindTraceView(const UWorld* World)
+	{
+		if (!World || !GEngine) return nullptr;
+		FWorldContext* Context = GEngine->GetWorldContextFromWorld(World);
+		return Context && Context->GameViewport ? Context->GameViewport->GetLastViewContext() : nullptr;
+	}
+
+	// 아직 그린 시점이 없으면 플레이어 카메라를, 게임 뷰포트가 없는 월드는 MainCamera를 쓴다.
 	UCameraComponent* FindTraceCamera(const UWorld* World)
 	{
 		if (!World) return nullptr;
@@ -124,8 +132,16 @@ void UBillboardComponent::GetWorldTransformedMatrix(FMatrix* OutWorldMatrix) con
 {
 	const FVector WorldPos = GetWorldLocation();
 
+	const UWorld* World = GetOwner() ? GetOwner()->GetWorld() : nullptr;
 	FViewContext View;
-	if (UCameraComponent* Camera = FindTraceCamera(GetOwner() ? GetOwner()->GetWorld() : nullptr))
+	if (const FViewContext* RenderedView = FindTraceView(World))
+	{
+		View.CameraPosition = RenderedView->CameraPosition;
+		View.CameraForward = RenderedView->CameraForward;
+		View.bOrthographic = RenderedView->bOrthographic;
+		View.ProjectionScaleY = RenderedView->ProjectionScaleY;
+	}
+	else if (UCameraComponent* Camera = FindTraceCamera(World))
 	{
 		View.CameraPosition = Camera->GetWorldLocation();
 		View.CameraForward = Camera->GetWorldRotation().Quaternion().GetForwardVector();

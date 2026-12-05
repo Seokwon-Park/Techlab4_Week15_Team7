@@ -14,6 +14,22 @@
   - Recovery Point: Jungle Signature Drink Vending Machine (`정글 시그니처 음료 자판기`) heals all 6 heroes to full (replaces Healing Fountain; treasure chests and save crystals are removed).
   - Stage Gates: Blocked until Boss N is defeated and Feature N unlocks the hidden path.
 
+### Stage Themes (Provisional)
+
+Decided in `Q-01` (2026-12-05). The themes are KRAFTON Jungle campus locations, used for `ZoneTitle` labels and stage props (Role C). They may be revised later.
+
+| Stage | Theme |
+|---|---|
+| 1 | `정글 앞마당` (Jungle front yard) |
+| 2 | `주차장` (Parking lot) |
+| 3 | `1층 식당` (1F cafeteria) |
+| 4 | `1층 강당` (1F auditorium) |
+| 5 | `2층 엘리베이터 앞` (2F elevator lobby) |
+| 6 | `2층 206호` (Room 206) |
+| 7 | `3층 엘리베이터 앞` (3F elevator lobby) |
+| 8 | `3층 306호` (Room 306) |
+| 9 | `3층 307호` (Room 307, final boss `수료 심사`) |
+
 ## 2. State Persistence & Snapshot Checkpoints
 
 No disk save/load. "Continue" (`이어하기`) works until the application closes.
