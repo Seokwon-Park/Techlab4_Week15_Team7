@@ -181,27 +181,30 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 
 	if (FInputSystem::IsKeyPressed(EKeyCode::F8))
 		ToggleBetweenPIEandSIE();
-	if (FInputSystem::IsKeyPressed(EKeyCode::Escape))
-		GameViewport.InputKey(nullptr, static_cast<int32>(EKeyCode::Escape), true);
-	if (GameViewport.ConsumeExitRequest())
+	// 게임이 Esc를 받는 중(일시정지 메뉴)이고 입력이 게임으로 가는 상태면 Esc는 아래 루프에서 게임 키로 넘긴다.
+	// 그 밖의 경우와 Shift+Esc는 PIE 종료다.
+	const bool bGameTakesInput = !bIsSimulatingInEditor && bGameMouseCaptured;
+	const bool bEscapeToGame = bGameTakesInput && GameViewport.ShouldForwardEscapeToGame();
+	if ((FInputSystem::IsKeyPressed(EKeyCode::Escape) && !bEscapeToGame) || GameViewport.ConsumeExitRequest())
 	{
 		RequestEndPlayMap();
 		return;
 	}
 	// SIE에서는 게임에 입력을 넘기지 않는다. 카메라 이동과 선택은 에디터 뷰포트가 처리한다.
 	// 캡처 전(Shift+F1로 풀었거나 아직 클릭 전)에도 F8/Esc만 받고 게임 입력은 막는다 (UE와 동일)
-	if (bIsSimulatingInEditor || !bGameMouseCaptured)
+	if (!bGameTakesInput)
 	{
 		GameViewport.LostFocus();
 		return;
 	}
 	// Enhanced Input Context가 어떤 키든 매핑할 수 있도록 키보드 전체를 넘긴다.
-	// Esc / F8은 위에서 에디터가 처리했고, 마우스 버튼 가상 키는 아래 마우스 루프가 넘긴다.
+	// F8은 위에서 에디터가 처리했고, Esc는 게임이 받을 때만 넘긴다. 마우스 버튼 가상 키는 아래 마우스 루프가 넘긴다.
 	for (int32 Code = 1; Code < 256; ++Code)
 	{
 		if (FInputSystem::IsMouseVirtualKey(Code)) continue;
 		const EKeyCode Key = static_cast<EKeyCode>(Code);
-		if (Key == EKeyCode::Escape || Key == EKeyCode::F8) continue;
+		if (Key == EKeyCode::F8) continue;
+		if (Key == EKeyCode::Escape && !GameViewport.IsEscapeHandledByGame()) continue;
 		if (FInputSystem::IsKeyPressed(Key))
 			GameViewport.InputKey(nullptr, Code, true);
 		if (FInputSystem::IsKeyReleased(Key))

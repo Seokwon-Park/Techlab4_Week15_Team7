@@ -7,7 +7,7 @@
 | Widget | Purpose | Key Named Elements |
 |---|---|---|
 | `JRPG_Battle.widget` | Main battle HUD (192 named) | `SharedApPanel`/`SharedApNum`/`SharedApPip1..5_*`, `MultiEnemyPanel`/`EnemySlot1..3`, `TurnQueueBg/Active/Txt1..6`, `DodgeGridPanel`/`DodgeCell_*`, `JudgePopupText`, `DamageNum_{Ally,Enemy}1..3`, `TimingPanel` (`Rhythm*`, `ChargeBar`, `ChargeZone_0..3`), `QtePanel` (`QteSeqText`), `CommandPanel`, `SwapPanel` |
-| `JRPG_Pause.widget` | Pause menu (`Esc`) | `PauseDim`, `PauseCard`, `BtnResume`, `BtnPauseTitle`, `BtnPauseQuit` |
+| `JRPG_Pause.widget` | Pause menu (`Esc` in Field/Battle; Resume / Title / Quit, driven by `UI.RefreshPauseMenu(cursor)`) | `PauseDim`, `PauseCard`, `BtnResume`, `BtnPauseTitle`, `BtnPauseQuit` |
 | `JRPG_Notice.widget` | Global notice overlay | `TutorialPanel`/`TutorialText`, `NoticeBannerPanel`/`NoticeKicker`/`NoticeTitle`/`NoticeSub` |
 | `JRPG_Title.widget` | Title menu (5 buttons) | `BtnNewGame`, `BtnContinue`, `BtnHowToPlay`, `BtnCredits`, `BtnQuit`, `TitleBestScore` |
 | `JRPG_FieldHUD.widget` | Field HUD | `ZoneTitle`, `ObjectiveText`, `TimerText`, `EvoKillsText`, `CheckpointText`, `FieldHpText/Bar1..3`, `ToastPanel` |

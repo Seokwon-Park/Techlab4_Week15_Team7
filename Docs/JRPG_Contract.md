@@ -29,6 +29,7 @@
 - `Field.Enter(showWelcomeToast)` / `Field.Tick(dt, pressed)`
 - `Field.SelectSlot(idx)` / `Field.SwapWithReserve()` / `Field.ExecuteInteraction(target)`
 - `Field.SaveCheckpoint(encounterId, returnPosition?)` saves the run state and the supplied return position (defaults to the player's current position) before combat. `Field.SetCheckpointLevel(levelName, capsuleHalfHeight?)` registers the owning scene and optionally its player's world-space capsule half-height. With that dimension configured, proximity encounters project their return position outside the trigger and raycast down from the player's head height. The scene's player start is used if the direction is undefined or the ray finds no surface below its origin. `Field.RestoreCheckpoint()` restores the snapshot and returns the encounter ID on a successful in-run retry. The caller then starts that encounter. `Field.RestoreContinueCheckpoint()` restores the saved field position, run state, and defeated field actors after returning to the title. Its caller enters the normal field flow. Tutorial flags and elapsed time stay live across retries and title resumes.
+- `Field.HasContinueCheckpoint()` (UI-03) returns whether a saved checkpoint can be resumed. `jrpg_main.lua` assigns it to `UI.ContinueAvailable`, and the Title Continue button calls `Field.RestoreContinueCheckpoint()` and then `EnterField(false)`. A checkpoint level must be registered (`Field.SetCheckpointLevel`) for Continue to appear. `JRPG_Prototype.scene` installs none, so Continue shows only in Role C checkpoint scenes (for example `Test_C_Stage01_Checkpoint.scene`).
 
 ### 1.4 `jrpg_ui.lua` (소유: D)
 - `UI.W`: 생성된 위젯 테이블 (`Boot`, `Title`, `Dialogue`, `FieldHUD`, `Battle`, `Help`, `Credits`, `Result`, `GameOver`, `Pause`, `Notice`)
@@ -42,6 +43,15 @@
 - Battle feedback helpers (Role A):
   - `UI.ShowDodgePromptFeedback(msg, isWarning)` — displays `Battle.InputLocked` / `Battle.InputBlocked2D` feedback on `DodgePromptText`.
   - `UI.RefreshBattleBuffs(buffs)` — renders `Battle.BuffChanged` payload (`{ { id, turns, slotIdx? }, ... }`) into `BattleBuffText`.
+- Title and pause helpers (Role D, `UI-03`):
+  - `UI.ContinueAvailable` — overridable function that decides whether the Title shows Continue. Default: `Checkpoint.Valid` game value. `jrpg_main.lua` replaces it with `Field.HasContinueCheckpoint`.
+  - `UI.TITLE_CONTINUE_IDX = 5` — Title option index of `BtnContinue`.
+  - `UI.GetTitleOrder()` — returns `{ 1, 5, 2, 3, 4 }` when Continue is available, otherwise `{ 1, 2, 3, 4 }`.
+  - `UI.HitTestTitle(nx, ny)` — normalized-coordinate hit test for Title buttons (mouse input).
+  - `UI.Title` shows the saved checkpoint evolution stage (`Checkpoint.Evo.Stage`) when a checkpoint exists.
+  - `UI.IsPauseOpen()` — whether `JRPG_Pause.widget` is open.
+  - `UI.PAUSE_OPTION_COUNT = 3` — Resume, Title, Quit.
+  - `UI.RefreshPauseMenu(cursor)` — highlights the pause option at `cursor` (1..`PAUSE_OPTION_COUNT`).
 
 ### 1.5 `jrpg_present.lua` (소유: D)
 - 연출과 효과음의 창구다. 함수 목록은 파일 맨 위 주석에 있다
@@ -92,6 +102,19 @@
 - `FX.PlayVfx(key, targetOrPos, opts)` — plays the mapped VFX when `Evo.Has("Particle")` is true, or `Evo.HasFor(vfxActor | target | opts.sourceActor, "Particle")` is true (Stage 8 Boss `bossException = "particle"`), or `opts.bossException` / `opts.force` is set.
 - `FX.SFX` event feedback keys: `input_locked`, `input_blocked2d`, `buff_apply`, `buff_expire`, `heal`, `hidden_path` (in addition to existing combat/UI keys).
 - Hitstop/timestop durations (`perfectHitstopMs`, `goodHitstopMs`, `parryTimestopMs`, `dodgeTimestopMs`) are read directly from `jrpg_data_party.lua` (`JUDGE_CONFIG`).
+
+### 1.8 Pause menu & Escape routing (`jrpg_main.lua` Role A + engine binding Role B, `UI-03`)
+
+- Engine global `SetEscapeHandledByGame(bool)` (`Source/Runtime/Script/LuaBindingsInput.cpp`, backed by `FGameViewportClient::SetEscapeHandledByGame` / `IsEscapeHandledByGame` / `ShouldForwardEscapeToGame`):
+  - `true`: `Escape` is forwarded to the game instead of ending play. `Shift+Esc` always ends PIE or standalone play.
+  - The flag resets on `SetWorld` and `Reset`.
+  - `jrpg_main.lua` sets it `true` in every state except `BOOT_SPLASH` and `TITLE`, and sets it `false` on `EndPlay`.
+- Pause flow (`jrpg_main.lua`):
+  - `Esc` in `FIELD` or `BATTLE` opens `JRPG_Pause.widget` (Resume / Title / Quit). It is blocked during help, `InputLock`, the evolution cutscene (`EvoCut.IsPlaying`), the 2D spiral, dialogue, and transitions.
+  - While open, the world is frozen by calling `StartHitStop(0.10, 0.0001)` every frame, `Battle.Tick` is skipped so the battle clock stays frozen, and the player is locked.
+  - Keys: `W`/`Up` and `S`/`Down` move, `Enter`/`Space` select, `Esc` resumes. Mouse clicks go to `BtnResume`, `BtnPauseTitle`, and `BtnPauseQuit`.
+  - Title calls `EnterTitle`. Quit calls `EnterBootSplash` because no engine quit API is exposed.
+  - Resume clears the hitstop with `StartHitStop(0, 1)`.
 
 ---
 
