@@ -250,8 +250,13 @@ local function EnterTitle()
         SetViewTargetWithBlend(Actors.TitleCamera, 0.6, "EaseInOut", 2.0)
     end
     StartCameraFade(0.6, 0.0, 0.45, 0.0, 0.0, 0.0, false)
-    FX.StopBgm()
-    pcall(function() obj:PlayAudio() end)
+    -- 타이틀 BGM (AUDIO-01). 소리 교체 바인딩이 없는 옛 에디터에서는 씬에 지정된 소리를 그대로 튼다
+    if obj.SetAudioSound and FX.PlayBgm("title") then
+        -- 타이틀 BGM 재생됨
+    else
+        FX.StopBgm()
+        pcall(function() obj:PlayAudio() end)
+    end
 end
 
 EnterField = function(showWelcomeToast)
@@ -641,6 +646,8 @@ function BeginPlay()
     end
 
     UI.CreateWidgets()
+    -- 씬에 BGM 액터가 없으면 디렉터의 AudioComponent로 BGM을 바꿔 튼다 (AUDIO-01)
+    FX.SetBgmFallbackActor(obj)
     BindButtons()
     ResetRunState()
     EnterBootSplash()

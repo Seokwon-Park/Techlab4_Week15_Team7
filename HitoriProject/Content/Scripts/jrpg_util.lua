@@ -2,11 +2,12 @@
 
 local M = {}
 
+-- 오리지널 합성 효과음 (AUDIO-01: 임시 음원 Hit/AE86/Footstep 교체). step = 메뉴 이동, chime = 결정
 M.SOUNDS = {
-    hit   = "Content/Sounds/Hit.wav",
-    heavy = "Content/Sounds/AE86_BackfirePop.wav",
-    step  = "Content/Sounds/Footstep_StoneL.flac",
-    chime = "Content/Sounds/Footstep_StoneR.flac",
+    hit   = "Content/Sounds/SFX/SFX_Hit.wav",
+    heavy = "Content/Sounds/SFX/SFX_HitHeavy.wav",
+    step  = "Content/Sounds/SFX/SFX_UI_Focus.wav",
+    chime = "Content/Sounds/SFX/SFX_UI_Click.wav",
 }
 
 function M.SafePlaySound(path, vol, pitch)

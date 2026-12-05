@@ -13,7 +13,7 @@
 | `jrpg_battle_present.lua` | A | Adapter routing `Battle.*` events to `jrpg_present.lua` and `jrpg_ui.lua` |
 | `jrpg_data_party.lua` | A | Hero roster stats, skills, `JUDGE_CONFIG`, portrait IDs |
 | `jrpg_session.lua` | A | Shared run state (`S.Run`, `S.Actors`), hero stat helpers, score breakdown |
-| `jrpg_util.lua` | A | Shared helpers (audio, VFX, camera aim, hit-test rects, anim flags) |
+| `jrpg_util.lua` | A | Shared helpers (audio, VFX, camera aim, hit-test rects, anim flags); `Util.SOUNDS` maps to `Content/Sounds/SFX/*` (AUDIO-01) |
 | `jrpg_evolution.lua` | B | Evolution stage (`0..9`) registry, toggle dispatch, boss exceptions |
 | `jrpg_evolution_director.lua` | B | Evolution reveal sequence orchestration |
 | `jrpg_evo_look.lua` | B | Stage 1 Texture toggle (average color monochrome <-> textured) & hit/KO visual states |
@@ -41,7 +41,7 @@
 | `jrpg_data_enemy.lua` | C | 19 canonical enemies (`ENEMY_DB`: 9 mobs, 9 feature bosses with `unlockFeature`/`bossException`, 3-phase final boss `수료 심사`) and stage encounters (`ENCOUNTER_DB`) |
 | `jrpg_ui.lua` | D | Widget lifecycle, HUD/battle/overlay refresh, tiered UI evolution (`Tier 0/1/2`), class colors, settings menu model (`UI.SETTINGS`, `GetSettingValue` / `SetSettingValue`, `TickSettings`; UI-13) |
 | `jrpg_text.lua` | D | Team 7 story (`STORY` table), dialogue beats, staff roll, tutorial/unlock/join notices |
-| `jrpg_fx.lua` | D | Sound playback wrapper & combat presentation (hitstop, timestop, slowmo, camera zoom) |
+| `jrpg_fx.lua` | D | Sound playback wrapper & combat presentation (hitstop, timestop, slowmo, camera zoom); BGM switching via `FX.PlayBgm(key)` / `FX.BGM_PATHS` / `FX.SetBgmFallbackActor` (AUDIO-01) |
 | `jrpg_present.lua` | D | Presentation integration facade combining `jrpg_ui`, `jrpg_fx`, and `jrpg_text` |
 | `Test/test_b_enemy_db.lua` | B | STAGE-03 encounter picker for `Test_B_EnemyDB.scene` (`N`/`M` select, `B`/`V` start battle) |
 | `Test/test_d_ui_showcase.lua` | D | Interactive hotkey QA harness cycling all 11 widgets, Tier 0/1/2, battle overlays, and 24 SFX cues (`UI-11`) |
@@ -49,6 +49,7 @@
 ## Key Engine C++ Binding Files (`Source/Runtime/`)
 
 - `Source/Runtime/Script/LuaBindings.cpp` — Core Lua bindings (`PlaySound2D`, `OpenLevel`, `SetGameValue`/`GetGameValue`, `Widget` runtime setters, coroutines), and the audio volume globals `SetUserVolume(channel, volume)` / `GetUserVolume(channel)` (UI-13; channels `"Master"` | `"Music"` | `"Effects"`, volume `0..1`, backed by `FAudioDevice::SetUserVolume` / `GetUserVolume` in `Source/Runtime/Audio/AudioDevice.*`).
+- `Source/Runtime/Script/LuaBindingsActor.cpp` — Actor methods, including `actor:SetAudioSound(path)` (AUDIO-01): stops the first AudioComponent, swaps its sound, and returns `false` if the sound or component is missing. Call `PlayAudio()` afterwards.
 - `Source/Runtime/Audio/AudioDevice.*` — `FAudioDevice` user volume channels (UI-13). Multiplied in `ComputeSourceParams` on top of the evolution audio gate. `Music` = AudioComponent sounds (BGM actors); `Effects` = component-less `PlaySound2D` / `PlaySoundAtLocation`.
 - `Source/Runtime/GameFramework/TopDownPlayerController.*` — `CameraLookSensitivity` (UI-13, clamped `0.1..3`), applied to mouse yaw in `OnCameraRotate`.
 - `Source/Runtime/Script/LuaBindingsInput.cpp` — Input, time, and camera bindings (`StartHitStop`, `StartCameraFade`, `StartCameraShake`), the mouse look scale global `SetCameraLookSensitivity(scale)` (UI-13; returns `false` for non-JRPG controllers), the Escape routing global `SetEscapeHandledByGame(bool)` (UI-03; backed by `FGameViewportClient` in `Source/Runtime/Engine/GameViewportClient.*`, which exposes `SetEscapeHandledByGame` / `IsEscapeHandledByGame` / `ShouldForwardEscapeToGame`), and the screen shatter effect (`StartScreenShatter`, `StopScreenShatter`, `IsScreenShattering`; renderer in `Render/PostProcess/ScreenShatterRenderer.*`).
