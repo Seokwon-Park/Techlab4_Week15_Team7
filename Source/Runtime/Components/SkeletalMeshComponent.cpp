@@ -220,12 +220,81 @@ void USkeletalMeshComponent::RefreshBoneTransforms()
 	if (BoneSpaceTransforms.Num() != Bones.Num())
 		OnSkeletalMeshChanged();
 
+	if (bBoneLeansDirty)
+		ResolveBoneLeans();
+
 	ComponentSpaceTransforms.SetNum(Bones.Num());
 	for (int i = 0; i < Bones.Num(); ++i)
 	{
 		const FMatrix Local = BoneSpaceTransforms[i].GetLocalMatrix();
 		const int32 Parent = Bones[i].ParentIndex;
 		ComponentSpaceTransforms[i] = Parent < 0 ? Local : Local * ComponentSpaceTransforms[Parent];
+
+		// 자세 보정: 본 자리를 축으로 돌린다. 부모가 먼저 계산되므로 자식은 돌아간 부모를 그대로 따른다
+		for (const FBoneLean& Lean : BoneLeans)
+		{
+			if (Lean.BoneIndex != i) continue;
+			FMatrix& M = ComponentSpaceTransforms[i];
+			const FVector Pivot(M[3][0], M[3][1], M[3][2]);
+			M = M * FMatrix::MakeTranslation(Pivot * -1.0f) * Lean.Rotation * FMatrix::MakeTranslation(Pivot);
+		}
+	}
+}
+
+namespace
+{
+	// 축 Axis로 Degrees만큼 돌린다. 양수면 Up이 Toward 쪽으로, 음수면 반대로 넘어간다 (좌표계 손잡이에 기대지 않는다)
+	FQuat MakeLeanQuat(const FVector& Axis, const FVector& Up, const FVector& Toward, float Degrees)
+	{
+		const float Radians = Degrees * 3.14159265f / 180.0f;
+		FQuat Q = FQuat::MakeFromAxisAngle(Axis, Radians);
+		if (FVector::Dot(Q.RotateVector(Up), Toward) * Radians < 0.0f)
+			Q = FQuat::MakeFromAxisAngle(Axis, -Radians);
+		return Q;
+	}
+}
+
+void USkeletalMeshComponent::SetBoneLean(const FString& BoneName, float ForwardDegrees, float SideDegrees)
+{
+	for (int32 i = 0; i < BoneLeans.Num(); ++i)
+	{
+		if (BoneLeans[i].BoneName != BoneName) continue;
+		BoneLeans.RemoveAt(static_cast<uint32>(i));
+		break;
+	}
+	if (ForwardDegrees != 0.0f || SideDegrees != 0.0f)
+	{
+		FBoneLean Lean;
+		Lean.BoneName = BoneName;
+		Lean.Forward = ForwardDegrees;
+		Lean.Side = SideDegrees;
+		BoneLeans.Add(Lean);
+	}
+	bBoneLeansDirty = true;
+	MarkBoneTransformsDirty();
+}
+
+void USkeletalMeshComponent::ClearBoneLeans()
+{
+	if (BoneLeans.IsEmpty()) return;
+	BoneLeans.Reset();
+	MarkBoneTransformsDirty();
+}
+
+void USkeletalMeshComponent::ResolveBoneLeans()
+{
+	bBoneLeansDirty = false;
+	// 캐릭터 기준 축(X 앞, Y 오른쪽, Z 위)을 메시 컴포넌트 공간으로 옮긴다. 메시가 캡슐 아래에서 돌아가 있어도 같은 방향이 된다
+	const FQuat ToComponent = GetRelativeRotationQuat().Inverse();
+	const FVector Forward = ToComponent.RotateVector(FVector(1, 0, 0));
+	const FVector Right = ToComponent.RotateVector(FVector(0, 1, 0));
+	const FVector Up = ToComponent.RotateVector(FVector(0, 0, 1));
+	for (FBoneLean& Lean : BoneLeans)
+	{
+		Lean.BoneIndex = FindBoneIndex(Lean.BoneName);
+		const FMatrix Pitch = FTransform(MakeLeanQuat(Right, Up, Forward, Lean.Forward), FVector::ZeroVector).GetLocalMatrix();
+		const FMatrix Roll = FTransform(MakeLeanQuat(Forward, Up, Right, Lean.Side), FVector::ZeroVector).GetLocalMatrix();
+		Lean.Rotation = Pitch * Roll;
 	}
 }
 
@@ -546,6 +615,7 @@ void USkeletalMeshComponent::OnSkeletalMeshChanged()
 	BoneSpaceTransforms.Reset();
 	for (const FBoneInfo& Bone : GetBones())
 		BoneSpaceTransforms.Add(Bone.LocalBindPose);
+	bBoneLeansDirty = !BoneLeans.IsEmpty();   // 본 번호가 바뀌었을 수 있다
 	RefreshClothSolver();
 }
 bool USkeletalMeshComponent::RequiresCPUSkinning() const
