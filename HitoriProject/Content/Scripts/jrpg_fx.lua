@@ -4,7 +4,8 @@
 --   무음 처리는 B의 엔진 오디오 게이트(jrpg_evo_audio.lua)가 맡는다. 진화 3단계(오디오) 전에는
 --   이 월드의 모든 소리 볼륨이 0이 되므로, 여기서는 진화 단계를 따로 검사하지 않고 그냥 재생한다.
 --   FX.PlaySfx(key, opts)       효과음 (SFX 표의 키). opts.isBoss3Exception = true는 boss3Only 전용 키에만 허용
---   FX.PlayBgm(key)             BGM 전환. 씬에 AudioComponent가 붙은 액터(BGM 표의 이름)가 있어야 한다
+--   FX.PlayBgm(key)             BGM 전환. 씬에 BGM 표 이름의 액터가 있으면 그것을, 없으면
+--                               FX.SetBgmFallbackActor로 넘긴 액터에 FX.BGM_PATHS 소리를 끼워 튼다 (AUDIO-01)
 --   FX.StopBgm()
 --   FX.AllowBoss3Sounds(keys)   보스 3 전용 예외 사운드를 미리 허용 (보스 3 씬 BeginPlay에서)
 --   FX.AllowDefaultBoss3Sounds() 기본 보스 3 전용 키 일괄 허용 (boss3_telegraph, boss3_hit, boss3_roar)
@@ -85,9 +86,27 @@ FX.BGM = {
     ending = "BGM_Ending",
 }
 
+-- key -> 오리지널 합성 BGM (Tools/Audio/gen_jrpg_bgm.py, AUDIO-01). 씬에 BGM 액터가 없으면
+-- 대체 액터(디렉터의 AudioComponent)에 이 소리를 끼워 재생한다.
+local BGM_DIR = "Content/Sounds/BGM/"
+FX.BGM_PATHS = {
+    title  = BGM_DIR .. "BGM_Title.wav",
+    field  = BGM_DIR .. "BGM_Field.wav",
+    battle = BGM_DIR .. "BGM_Battle.wav",
+    boss   = BGM_DIR .. "BGM_Boss.wav",
+    ending = BGM_DIR .. "BGM_Ending.wav",
+}
+
 local CurrentBgmActor = nil
+local CurrentBgmKey = nil
+local FallbackBgmActor = nil
 local AllowedPaths = {}
 local WarnedBgm = {}
+
+-- 씬 BGM 액터가 없을 때 쓸 액터 (AudioComponent 1개, bLooping). jrpg_main BeginPlay에서 디렉터를 넘긴다.
+function FX.SetBgmFallbackActor(actor)
+    FallbackBgmActor = actor
+end
 
 local function AllowBoss3Entry(key, entry)
     if not entry then return false end
@@ -153,7 +172,8 @@ local function FindBgmActor(key)
         a = GetActorByName(name)
         Actors[name] = a
     end
-    if not (a and a:IsValid()) and not WarnedBgm[name] then
+    local hasFallback = FallbackBgmActor and FallbackBgmActor:IsValid() and FX.BGM_PATHS[key]
+    if not (a and a:IsValid()) and not hasFallback and not WarnedBgm[name] then
         WarnedBgm[name] = true
         print("[FX] BGM 액터가 씬에 없음: " .. name)
     end
@@ -165,16 +185,34 @@ function FX.StopBgm()
         CurrentBgmActor:StopAudio()
     end
     CurrentBgmActor = nil
+    CurrentBgmKey = nil
 end
 
+-- 씬에 BGM 표 이름의 액터가 있으면 그것을, 없으면 대체 액터에 BGM_PATHS 소리를 끼워 재생한다.
+-- 재생했으면(또는 이미 재생 중이면) true
 function FX.PlayBgm(key)
+    if key == CurrentBgmKey and CurrentBgmActor and CurrentBgmActor:IsValid() then return true end
     local a = FindBgmActor(key)
-    if a == CurrentBgmActor and a ~= nil then return end
     FX.StopBgm()
     if a then
         a:PlayAudio()
         CurrentBgmActor = a
+        CurrentBgmKey = key
+        return true
     end
+    local path = FX.BGM_PATHS[key]
+    local fb = FallbackBgmActor
+    if path and fb and fb:IsValid() and fb.SetAudioSound then
+        local ok, set = pcall(function() return fb:SetAudioSound(path) end)
+        if ok and set then
+            fb:PlayAudio()
+            CurrentBgmActor = fb
+            CurrentBgmKey = key
+            return true
+        end
+        print("[FX] BGM 소리 교체 실패: " .. tostring(path))
+    end
+    return false
 end
 
 -- ============================================================================
