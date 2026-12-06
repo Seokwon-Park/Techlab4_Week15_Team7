@@ -153,6 +153,9 @@ public:
 	bool bRenderBeforeDOF = false;
 	// 뒷면 컬링을 끄고 뒷면 픽셀의 법선을 뒤집는다. 천처럼 면 한 장으로 된 메시에 쓴다
 	bool bTwoSided = false;
+	// 반투명(Translucent)에서만 쓴다. 유리처럼 디퍼드와 같은 GGX 해 하이라이트 + 환경 큐브맵 반사 + 프레넬을 더한다.
+	// Unlit이면(빛 진화 전) 꺼진다
+	bool bTranslucentReflection = false;
 	EDepthStencilState DepthStencilState = EDepthStencilState::Default;
 	ESamplerState SamplerState = ESamplerState::LinearClamp;
 
