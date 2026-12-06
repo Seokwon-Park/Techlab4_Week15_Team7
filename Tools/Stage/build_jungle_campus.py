@@ -310,6 +310,32 @@ def game_rig(player_start):
     return out
 
 
+# Actors placed by hand in the editor survive a rebuild: stage encounters `Enc_<encounter id>`
+# (jrpg_field.lua, STAGE-09) and anything under the outliner folder `Stages`.
+def is_hand_placed(actor):
+    folder = actor.get("Properties", {}).get("FolderPath", "")
+    return actor["Name"].startswith("Enc_") or folder == "Stages" or folder.startswith("Stages/")
+
+
+def carry_hand_placed(scene):
+    path = os.path.join(DST_ROOT, *SCENE_OUT.split("/"))
+    if not os.path.exists(path):
+        return 0
+    with open(path, encoding="utf-8") as f:
+        old = json.load(f)
+    level = scene["World"]["PersistentLevel"]
+    taken = {a["Name"] for a in level["Actors"]}
+    kept = 0
+    for a in old["World"]["PersistentLevel"]["Actors"]:
+        if is_hand_placed(a):
+            if a["Name"] in taken:
+                sys.exit(f"hand-placed actor {a['Name']} collides with a generated actor")
+            level["Actors"].append(a)
+            taken.add(a["Name"])
+            kept += 1
+    return kept
+
+
 def evo_director():
     return {
         "Class": "AActor",
@@ -453,6 +479,7 @@ def main():
             tree, scene, DETAIL_PREFIX, lambda p, data: generated.__setitem__(p, data))
         print(f"merge: {stats}")
     assets = sorted(trace(tree, [scene, extra_refs, swaps]))   # swaps: raised heightmap/SplatMap
+    print(f"hand-placed actors kept: {carry_hand_placed(scene)}")
 
     if not args.dry_run:
         reset_generated_dirs()
