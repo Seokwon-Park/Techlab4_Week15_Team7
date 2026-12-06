@@ -292,9 +292,12 @@ Handlers["Battle.DamageApplied"] = function(p)
     end
     if p.isDead then Sfx("enemy_death", { cooldown = 0.1 }) end
     if enemy and p.isDead then VFX.PlayEnemyDeath(enemy) end
-    -- 쳐내기 반격: 파동은 DefenseJudge에서 이미 틀었고, 맞는 순간 베기 히트만
+    -- 쳐내기 반격: 대형 파장 버스트 + 베기 히트 (참고 12, 13)
     if p.isCounter then
-        if enemy then VFX.PlayHitSlash(enemy) end
+        if enemy then
+            VFX.PlayCounterBurst(enemy, { scale = 1.25 })
+            VFX.PlayHitSlash(enemy)
+        end
         return
     end
     local heroId = HeroId(slot)
@@ -309,9 +312,14 @@ Handlers["Battle.DamageApplied"] = function(p)
             elseif p.source == "ICE_SPEAR" then
                 VFX.PlayIceMagic(enemy)          -- 얼음 창 3발이 원뿔 모양으로 꽂힌 뒤 파편으로 터진다
             elseif p.source == "SKILL" then
-                VFX.PlayFireMagic(enemy, { scale = 1.35 })   -- 1번 마법 "폭발" (주문 캐스팅): 큰 불 폭발 하나만
-            elseif not (FireballAt[slot] and Clock - FireballAt[slot] < 2.0) then
-                VFX.PlayFireMagic(enemy)   -- 불덩이 없이 들어온 피해(광역 추가 타 등)만 바로 폭발
+                VFX.PlayFireMagic(enemy, { scale = 1.35 })   -- 1번 마법 "폭발" (주문 캐스팅)
+                VFX.PlayMageRadialBurst(enemy, { scale = 1.30 })
+            else
+                -- COMBAT-09 (참고 8): 마법사 평타 적중 시 방사형 폭발 버스트 레이어링
+                VFX.PlayMageRadialBurst(enemy, { scale = 1.10 })
+                if not (FireballAt[slot] and Clock - FireballAt[slot] < 2.0) then
+                    VFX.PlayFireMagic(enemy)
+                end
             end
         end
         return
@@ -321,11 +329,13 @@ Handlers["Battle.DamageApplied"] = function(p)
     if not enemy then return end
     if BattleVFX.ArcherIds[heroId] then
         VFX.PlayHitPierce(enemy)   -- 화살 궤적은 판정 때 이미 쐈다
+        VFX.PlayCounterBurst(enemy, { compName = "EvoVFX_HitRing", scale = 0.65 })
         return
     end
     -- 근접 무기: 첫 타의 무기 리본은 AttackJudge에서 스윙에 맞춰 켰다. 광폭 연타의 추가 타는 판정이 없으니 여기서 켠다
     Sfx("sword_hit", { jitter = true, cooldown = 0.05 })
     VFX.PlayHitSlash(enemy)
+    VFX.PlayCounterBurst(enemy, { compName = "EvoVFX_HitRing", scale = 0.72 })
     if B and B.subState == "BERSERK_RHYTHM" and hero then VFX.PlayWeaponSlash(hero, heroId, { duration = 0.30 }) end
     if BattleVFX.HeavyIds[heroId] then VFX.PlayHeavyImpactDust(enemy) end
 end
@@ -502,6 +512,7 @@ Handlers["Battle.DefenseJudge"] = function(p)
             elseif p.element == "fire" then VFX.PlayFireMagic(hero) end
             if p.result == "PARRY" then
                 VFX.PlayParry(hero)
+                VFX.PlayCounterBurst(hero, { compName = "EvoVFX_ParryRing", forward = 0.45, scale = 0.90 })
                 didParry = true
             elseif p.result == "DODGE" then
                 VFX.PlayDodge(hero)

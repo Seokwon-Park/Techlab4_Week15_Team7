@@ -245,7 +245,7 @@ end
 
 Handlers["Battle.DamageApplied"] = function(p)
     if p.amount > 0 then
-        Present.OnDamage(p.side == "ALLY" and "ally" or "enemy", p.slotIdx, p.amount, p.isHeal)
+        Present.OnDamage(p.side == "ALLY" and "ally" or "enemy", p.slotIdx, p.amount, p.isHeal, p.element)
     end
 end
 
