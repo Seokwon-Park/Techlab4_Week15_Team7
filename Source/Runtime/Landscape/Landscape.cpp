@@ -191,6 +191,40 @@ void ALandscape::RebuildChunksInRegion(int32 MinX, int32 MinY, int32 MaxX, int32
 	}
 }
 
+bool ALandscape::SwapHeightmapForPlay(const FString& InHeightmapPath, const FString& InSplatMap)
+{
+	if (Chunks.IsEmpty())
+		return false;   // 렌더 자원이 없는 지형 (레벨에서 두 번째 지형 등)
+
+	const bool bHeightChanged = InHeightmapPath != HeightmapPath;
+	if (bHeightChanged)
+	{
+		const FString PrevPath = HeightmapPath;
+		const FLandscapeCoordinates PrevCoordinates = Coordinates;
+		TArray<uint16> PrevHeights = Heights;
+		HeightmapPath = InHeightmapPath;
+		const bool bLoaded = LoadHeightmap();
+		if (!bLoaded || Coordinates.SizeX != PrevCoordinates.SizeX || Coordinates.SizeY != PrevCoordinates.SizeY)
+		{
+			HTR_LOG(Warning, "[Terrain] {}: cannot swap heightmap to '{}' (load failed or size differs)", GetName(), InHeightmapPath);
+			HeightmapPath = PrevPath;
+			Coordinates = PrevCoordinates;
+			Heights = std::move(PrevHeights);
+			UpdateLocalBoundsFromHeights();
+			return false;
+		}
+		RebuildChunksInRegion(0, 0, Coordinates.SizeX - 1, Coordinates.SizeY - 1);
+		OnHeightEditFinished();   // 하이트필드 충돌을 새 높이로
+	}
+
+	if (InSplatMap != Material.SplatMap)
+	{
+		Material.SplatMap = InSplatMap;
+		TerrainMaterial.Load(Material);
+	}
+	return true;
+}
+
 void ALandscape::OnHeightEditFinished()
 {
 	if (CollisionComponent)
