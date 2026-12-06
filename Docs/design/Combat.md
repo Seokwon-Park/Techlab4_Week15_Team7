@@ -16,10 +16,10 @@
 | Paladin | `임정환 코치님` | Support | 115 | 18 | 11 | Melee | After Stage 5 Boss |
 
 - **Voluntary Swap (`5` / `Q`)**: Consumes current turn; incoming hero acts starting next round.
-- **KO Emergency Swap**: When an active hero falls, immediately pick a reserve hero without consuming a turn.
+- **KO & Wipe Tag-In** (decided 2026-12-06): A single KO'd active hero stays down in its slot (no automatic replacement) until revived with an item. Only when all active heroes are KO'd do living, joined reserve heroes step in automatically (no turn consumed). Defeat if no reserve can step in.
 - **Buff Persistence**: Personal buffs clear when swapped out; party-wide effects (`소프트 스킬`, enemy blind) persist.
 - **Field Swap**: `1/2/3` + `Q` changes active formation carried into the next battle.
-- **Defeat**: All active heroes KO with no reserve left. No fleeing.
+- **Defeat**: All active heroes KO with no living reserve to tag in. No fleeing.
 
 ## 2. Turn Order, Actions & Shared AP
 
