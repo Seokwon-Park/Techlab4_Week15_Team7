@@ -1754,14 +1754,16 @@ local function EnsureRunItems()
             greentea_latte    = 2,
             sweetpotato_latte = 2,
             ginger_tea        = 2,
+            hot_choco         = 2,
         }
-    elseif Run.items.ginger_tea == nil then
-        Run.items.ginger_tea = 2
+    else
+        if Run.items.ginger_tea == nil then Run.items.ginger_tea = 2 end
+        if Run.items.hot_choco  == nil then Run.items.hot_choco  = 2 end
     end
     return Run.items
 end
 
-local ITEM_ORDER = { "greentea_latte", "sweetpotato_latte", "ginger_tea" }
+local ITEM_ORDER = { "greentea_latte", "sweetpotato_latte", "ginger_tea", "hot_choco" }
 
 local function GetAvailableItems()
     local items = EnsureRunItems()
@@ -1802,6 +1804,31 @@ local function UseBattleItem(itemId)
         SetBattleBanner("남은 아이템이 없습니다!", 0.95)
         SafePlaySound(SOUNDS.step, 0.35, 0.7)
         return
+    end
+
+    -- 핫 초코: 쓰러진 동료가 없으면 소모·턴 소비 없이 안내만 띄운다
+    local reviveTarget, reviveSlot = nil, nil
+    if itemId == "hot_choco" then
+        for i = 1, 3 do
+            local m = Run.party[i]
+            if m and (m.hp or 0) <= 0 then
+                reviveTarget, reviveSlot = m, i
+                break
+            end
+        end
+        if not reviveTarget then
+            for _, m in ipairs(Run.reserve or {}) do
+                if m and (m.hp or 0) <= 0 then
+                    reviveTarget = m
+                    break
+                end
+            end
+        end
+        if not reviveTarget then
+            SetBattleBanner("쓰러진 동료가 없습니다!", 0.95)
+            SafePlaySound(SOUNDS.step, 0.35, 0.7)
+            return
+        end
     end
 
     items[itemId] = count - 1
@@ -1872,6 +1899,26 @@ local function UseBattleItem(itemId)
         Battle.log1 = string.format("[%s] 핫 생강차 섭취... 너무 쓰다! (HP -%d)", active.name, lost)
         Battle.log2 = string.format("남은 수량: %d개  |  현재 HP %d/%d", items[itemId], active.hp, active.maxHp or 100)
         SetBattleBanner(string.format("핫 생강차!! (%s HP -%d)", active.name, lost), 1.15)
+    elseif itemId == "hot_choco" and reviveTarget then
+        local revHp = math.max(1, math.floor((reviveTarget.maxHp or 100) * 0.50 + 0.5))
+        reviveTarget.hp = revHp
+        reviveTarget.acted = false
+        if reviveSlot then
+            SetBattleAnim(GetSlotActor(reviveSlot), "IsDead", false)
+            SafePlayVFX(Actors.BattleVFX_Hero, SLOT_POSITIONS[reviveSlot] + FVector(0, 0, 1.3), 1.9)
+            Emit("Battle.DamageApplied", {
+                side = "ALLY",
+                slotIdx = reviveSlot,
+                heroId = reviveTarget.id,
+                amount = revHp,
+                isHeal = true,
+                source = "ITEM_HOT_CHOCO",
+            })
+        end
+        Battle.log1 = string.format("[%s] 핫 초코 사용! %s 부활! (HP %d/%d)",
+            active.name, reviveTarget.name, reviveTarget.hp, reviveTarget.maxHp or 100)
+        Battle.log2 = string.format("남은 수량: %d개", items[itemId])
+        SetBattleBanner(string.format("핫 초코! %s 부활!! (HP +%d)", reviveTarget.name, revHp), 1.25)
     end
 
     RefreshBattleUI()
@@ -1879,7 +1926,7 @@ local function UseBattleItem(itemId)
     Battle.stateTimer = 0.90
 end
 
-local ITEM_SLOT_INDEX = { ATTACK = 1, SKILL = 2, SKILL2 = 3 }
+local ITEM_SLOT_INDEX = { ATTACK = 1, SKILL = 2, SKILL2 = 3, ITEM = 4 }
 
 -- ============================================================================
 -- 명령 실행 (캐릭터별 AP 소비, 6장 직업별 기술, 아이템)
@@ -3518,6 +3565,7 @@ function M.Tick(dt, pressed)
             if pressed["1"] then M.TriggerCommand("ATTACK")
             elseif pressed["2"] then M.TriggerCommand("SKILL")
             elseif pressed["3"] then M.TriggerCommand("SKILL2")
+            elseif pressed["4"] then M.TriggerCommand("ITEM")
             elseif pressed["Backspace"] or pressed["Q"] or pressed["5"] or pressed["Escape"] then M.TriggerCommand("BACK")
             end
         end
