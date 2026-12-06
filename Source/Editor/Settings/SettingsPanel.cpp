@@ -278,6 +278,8 @@ bool FSettingsPanel::SaveSettings() const
 			File << "ShowFlag." << Info.Name << "=" << (Settings.ShowFlags.Get(Info) ? 1 : 0) << "\n";
 		}
 	}
+	// 렌즈 플레어 기본 끔 이후에 저장된 파일 표시. 이 키가 없는 예전 editor.ini는 불러올 때 한 번 끈다
+	File << "LensFlaresDefaultOff=1\n";
 
 	File << "LightCullingMode=" << (Settings.LightCullingMode == ELightCullingMode::Off ? "Off" : Settings.LightCullingMode == ELightCullingMode::Tiled ? "Tiled" : Settings.LightCullingMode == ELightCullingMode::Tiled25D ? "Tiled25D" : "Clustered") << "\n";
 	File << "RenderingPath=" << (Settings.RenderingPath == ERenderingPath::Forward ? "Forward" : "Deferred") << "\n";
@@ -343,6 +345,7 @@ bool FSettingsPanel::LoadSettings()
 
 	uint8 LocationComponentMasks[4]{};
 	uint8 RotationComponentMasks[4]{};
+	bool bLensFlaresDefaultOffSaved = false;
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
 		Settings.bViewLocationSaved[Index] = false;
@@ -421,6 +424,7 @@ bool FSettingsPanel::LoadSettings()
                 {
                     Settings.ShowFlags.SetByName(Key.substr(9), std::stoi(ValueStr) != 0);
                 }
+                else if (Key == "LensFlaresDefaultOff") bLensFlaresDefaultOffSaved = std::stoi(ValueStr) != 0;
                 else if (Key == "Wireframe") Settings.bWireframe = std::stoi(ValueStr) != 0;
 				else if (Key == "DrawPrimitives") Settings.ShowFlags.Rendering = std::stoi(ValueStr) != 0;
 				else if (Key == "CacheShadows") Settings.bCacheShadows = std::stoi(ValueStr) != 0;
@@ -523,6 +527,9 @@ bool FSettingsPanel::LoadSettings()
 	}
 
 	File.close();
+	// 렌즈 플레어는 에디터 뷰포트·PIE 모두 기본 끔. 기본값이 켜짐이던 때 저장된 editor.ini의 값은 따르지 않는다
+	if (!bLensFlaresDefaultOffSaved)
+		Settings.ShowFlags.LensFlares = false;
 	if (!std::isfinite(Settings.SceneDepthMaxRange))
 		Settings.SceneDepthMaxRange = 50.0f;
 	Settings.SceneDepthMaxRange = FMath::Clamp(Settings.SceneDepthMaxRange, 0.1f, 10000.0f);

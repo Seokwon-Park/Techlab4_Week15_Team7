@@ -48,6 +48,13 @@ Action.LungeHold      = 0.06
 Action.LungeBack      = 0.2
 Action.HitTime        = 0.3
 Action.HitShake       = 0.08   -- 흔들림 폭 (m)
+Action.HitKnock       = 0.24   -- 피격 넉백: 맞은 쪽이 뒤(자기 전방 반대)로 밀려나는 거리 (m)
+Action.HitKnockOut    = 0.06   -- 넉백 정점까지 시간 (나머지 HitTime 동안 제자리로)
+Action.DodgeLean      = 12     -- 좌우 회피 때 이동 방향으로 기우는 각도 (도). 반대로 기울면 부호를 바꾼다
+Action.DodgeLeanRest  = 0.35   -- 회피 자리에 머무는 동안 남는 기울기 비율
+Action.CrouchLean     = 10     -- 숙이기 때 앞으로 숙이는 각도 (도, pitch +)
+Action.JumpStretch    = 1.12   -- 점프 도약 순간 세로로 늘어나는 배율
+Action.LandSquash     = 0.86   -- 점프에서 내려올 때 눌리는 배율
 Action.BlinkPeriod    = 0.06   -- 깜빡임 반 주기 (초)
 Action.BlinkBright    = 2.5    -- 깜빡일 때 색 배율 (하얗게. 빨강은 위험 칸 전용이라 안 씀)
 Action.DeathTime      = 0.45
@@ -74,8 +81,8 @@ local AnimBool = {
 }
 
 -- ── 액터별 상태 ─────────────────────────────────────────────────────────
--- 위치 = Home + Slide(회피·점프) + Lunge(공격) + Shake(피격)
--- 크기 = Home 크기 × (1, 1, SquashZ),  회전 = Home 회전 + Tilt(넘어짐 pitch)
+-- 위치 = Home + Slide(회피·점프) + Lunge(공격) + Shake(피격 흔들림·넉백)
+-- 크기 = Home 크기 × (1, 1, SquashZ),  회전 = Home 회전 + Tilt(넘어짐 pitch) + Lean(숙이기 pitch) + Roll(회피 기울기)
 
 local States = {}   -- 액터 UUID → 상태 (모듈은 월드마다 새로 읽히므로 레벨이 바뀌면 비워진다)
 local Zero = FVector(0, 0, 0)
@@ -84,7 +91,7 @@ local function GetState(actor)
     local key = actor.UUID
     local s = States[key]
     if not s or not s.Actor:IsValid() then
-        s = { Actor = actor, Token = {}, Slide = Zero, Lunge = Zero, Shake = Zero, SquashZ = 1, Tilt = 0 }
+        s = { Actor = actor, Token = {}, Slide = Zero, Lunge = Zero, Shake = Zero, SquashZ = 1, Tilt = 0, Lean = 0, Roll = 0 }
         States[key] = s
     end
     return s
@@ -92,6 +99,7 @@ end
 
 local function IsResting(s)
     return s.Slide == Zero and s.Lunge == Zero and s.Shake == Zero and s.SquashZ == 1 and s.Tilt == 0
+        and s.Lean == 0 and s.Roll == 0
 end
 
 local function CaptureHome(s)
@@ -102,7 +110,7 @@ end
 function Action.SetHome(actor)
     local s = GetState(actor)
     CaptureHome(s)
-    s.Slide, s.Lunge, s.Shake, s.SquashZ, s.Tilt = Zero, Zero, Zero, 1, 0
+    s.Slide, s.Lunge, s.Shake, s.SquashZ, s.Tilt, s.Lean, s.Roll = Zero, Zero, Zero, 1, 0, 0, 0
 end
 
 local function Apply(s)
@@ -112,7 +120,7 @@ local function Apply(s)
     local hs = s.HomeScale
     a.Scale = FVector(hs.x, hs.y, hs.z * s.SquashZ)
     local hr = s.HomeRot
-    a.Rotation = FRotator(hr.pitch + s.Tilt, hr.yaw, hr.roll)
+    a.Rotation = FRotator(hr.pitch + s.Tilt + s.Lean, hr.yaw, hr.roll + s.Roll)
 end
 
 -- 쉼 자세 기준 로컬 축 (yaw만 본다. Z-up, X 전방, Y 오른쪽)
@@ -188,18 +196,27 @@ function Tweens.Attack(s, opts)
 end
 Tweens.Skill, Tweens.Shoot, Tweens.Support = Tweens.Attack, Tweens.Attack, Tweens.Attack
 
-function Tweens.Hit(s, opts)
-    local _, right = Axes(s)
-    local amp = Action.HitShake
+-- 피격 하얀 깜빡임 (피격 클립이 있어도 같이 튼다: 맞은 순간이 한눈에 보이게)
+local function HitBlink(s)
     local actor = s.Actor
     Tween(s, "Blink", Action.HitTime, function(a)
         local on = a < 1 and math.floor(a * Action.HitTime / Action.BlinkPeriod) % 2 == 0
         local k = on and Action.BlinkBright or 1
         if k ~= s.BlinkK then s.BlinkK = k; Look.SetTint(actor, k, k, k) end
     end)
-    return Tween(s, "Shake", Action.HitTime, function(a)
-        local decay = 1 - a
-        s.Shake = right * (math.sin(a * math.pi * 8) * amp * decay)
+end
+
+-- 깜빡임 + 좌우 흔들림 + 뒤로 밀려났다 돌아오는 넉백 (피격 클립이 없는 적, 애니메이션 단계 전)
+function Tweens.Hit(s, opts)
+    local fwd, right = Axes(s)
+    local amp = Action.HitShake
+    local knock = opts.Knock or Action.HitKnock
+    local total, out = Action.HitTime, Action.HitKnockOut
+    HitBlink(s)
+    return Tween(s, "Shake", total, function(a)
+        local t = a * total
+        local k = (t < out) and EaseOut(t / out) or (1 - EaseInOut((t - out) / (total - out)))
+        s.Shake = right * (math.sin(a * math.pi * 8) * amp * (1 - a)) - fwd * (knock * k)
         if a >= 1 then s.Shake = Zero end
     end, opts.OnDone)
 end
@@ -208,21 +225,40 @@ local function SlideTo(s, offset, duration, opts)
     return TweenField(s, "Slide", "Slide", offset, duration, EaseOut, opts.OnDone)
 end
 
+-- 회피 기울기: 빠르게 이동 방향으로 기울었다가, 그 자리에 머무는 동안 조금만 남긴다
+local function LeanPulse(s, field, peak, rest)
+    local from = s[field]
+    local inT = Action.DodgeTime * 0.6
+    local total = inT + 0.22
+    Tween(s, field, total, function(a)
+        local t = a * total
+        if t < inT then s[field] = Lerp(from, peak, EaseOut(t / inT))
+        else s[field] = Lerp(peak, rest, a >= 1 and 1 or EaseInOut((t - inT) / (total - inT))) end
+    end)
+end
+
 function Tweens.Dodge(s, opts)
     local _, right = Axes(s)
     local dir = opts.Dir or "Left"
     if dir == "Up" then return Tweens.Jump(s, opts) end
     if dir == "Down" then return Tweens.Crouch(s, opts) end
     local sign = (dir == "Right") and 1 or -1
+    LeanPulse(s, "Roll", sign * Action.DodgeLean, sign * Action.DodgeLean * Action.DodgeLeanRest)
     return SlideTo(s, right * (sign * Action.DodgeDistance), Action.DodgeTime, opts)
 end
 
 function Tweens.Jump(s, opts)
+    -- 도약 순간 세로로 늘었다가 공중에서 원래 크기로
+    local total = Action.DodgeTime + 0.12
+    Tween(s, "Squash", total, function(a)
+        s.SquashZ = (a >= 1) and 1 or (1 + (Action.JumpStretch - 1) * math.sin(a * math.pi))
+    end)
     return SlideTo(s, FVector(0, 0, Action.JumpHeight), Action.DodgeTime, opts)
 end
 
 function Tweens.Crouch(s, opts)
     local from = s.SquashZ
+    TweenField(s, "Lean", "Lean", Action.CrouchLean, Action.DodgeTime, EaseOut)
     return Tween(s, "Squash", Action.DodgeTime, function(a)
         s.SquashZ = Lerp(from, Action.CrouchScale, a >= 1 and 1 or EaseOut(a))
     end, opts.OnDone)
@@ -230,9 +266,21 @@ end
 
 function Tweens.Recenter(s, opts)
     local from = s.SquashZ
-    Tween(s, "Squash", Action.RecenterTime, function(a)
-        s.SquashZ = Lerp(from, 1, a >= 1 and 1 or EaseInOut(a))
-    end)
+    local wasAir = s.Slide.z > 0.05
+    if wasAir then
+        -- 점프에서 내려오면 착지 순간 살짝 눌렸다가 펴진다
+        Tween(s, "Squash", Action.RecenterTime + 0.12, function(a)
+            local land = Action.RecenterTime / (Action.RecenterTime + 0.12)
+            if a < land then s.SquashZ = Lerp(from, 1, EaseInOut(a / land))
+            else s.SquashZ = (a >= 1) and 1 or (1 - (1 - Action.LandSquash) * math.sin((a - land) / (1 - land) * math.pi)) end
+        end)
+    else
+        Tween(s, "Squash", Action.RecenterTime, function(a)
+            s.SquashZ = Lerp(from, 1, a >= 1 and 1 or EaseInOut(a))
+        end)
+    end
+    TweenField(s, "Roll", "Roll", 0, Action.RecenterTime, EaseInOut)
+    TweenField(s, "Lean", "Lean", 0, Action.RecenterTime, EaseInOut)
     return TweenField(s, "Slide", "Slide", Zero, Action.RecenterTime, EaseInOut, opts.OnDone)
 end
 
@@ -248,6 +296,13 @@ end
 function Tweens.Revive(s, opts)
     Look.SetGray(s.Actor, false)
     return TweenField(s, "Tilt", "Tilt", 0, Action.RecenterTime, EaseInOut, opts.OnDone)
+end
+
+-- B5: 적 사망 가라앉기 트윈 (Slide 채널 Z 오프셋으로 처리해 Apply()와 위치 충돌 방지)
+function Tweens.Sink(s, opts)
+    local depth = (opts and opts.Depth) or 0.30
+    local dur = (opts and opts.Duration) or 0.50
+    return TweenField(s, "Slide", "Slide", FVector(0, 0, -depth), dur, EaseInOut, opts and opts.OnDone)
 end
 
 Tweens.Parry = Tweens.Attack
@@ -296,6 +351,9 @@ end
 
 local function PlayAnim(s, graph, action, opts)
     local on = opts.On ~= false
+    if action == "Sink" then
+        return Tweens.Sink(s, opts)
+    end
     if action == "Recenter" then
         graph:SetBool("IsJumping", false)
         graph:SetBool("IsCrouching", false)
@@ -306,7 +364,7 @@ local function PlayAnim(s, graph, action, opts)
         graph:SetBool("IsDead", false)
         Look.SetGray(s.Actor, false)
         Look.SetTint(s.Actor, 1, 1, 1)
-        s.SquashZ, s.Tilt = 1, 0
+        s.SquashZ, s.Tilt, s.Lean, s.Roll = 1, 0, 0, 0
         RestoreDissolve(s)
         Apply(s)
         return nil
@@ -319,6 +377,15 @@ local function PlayAnim(s, graph, action, opts)
     -- 공격 클립이 없는 적(예: Idle만 있거나 Static인 잡몹)은 몸통박치기 트윈으로 대체한다
     elseif (action == "Attack" or action == "Skill") and not graph:GetBool("AnimSet_HasAttack", true) then
         Tweens.Attack(s, opts)
+    end
+    -- 피격: 클립이 있으면 깜빡임만 더하고, 없는 적(12종 중 11종)은 깜빡임 + 흔들림 + 넉백 트윈으로 맞은 티를 낸다
+    if action == "Hit" then
+        if graph:GetBool("AnimSet_HasHit", true) then
+            HitBlink(s)
+        else
+            graph:SetBool("DoHit", false)   -- 받을 상태가 없어 켜진 채 남지 않게
+            Tweens.Hit(s, opts)
+        end
     end
     -- 쓰러짐 클립이 없는 적: 보스(DissolveFx > 0)는 즉시 동작 정지 → 파티클 폭발 + 0.45초 내 완전 소멸
     if action == "Death" and not graph:GetBool("AnimSet_HasDeath", true) then
@@ -393,7 +460,7 @@ end
 
 -- ── 공개 함수 ───────────────────────────────────────────────────────────
 
-local Known = { Recenter = true, Revive = true }
+local Known = { Recenter = true, Revive = true, Sink = true }
 for name in pairs(AnimBool) do Known[name] = true end
 
 function Action.UsesAnimation(actor)
@@ -430,7 +497,7 @@ function Action.Reset(actor)
     local dissolvedDead = g and g:GetBool("IsDead", false) and (g:GetFloat("AnimSet_DissolveFx", 0) > 0.5)
     if not dissolvedDead then RestoreDissolve(s) end
     if s.HomeLoc then
-        s.Slide, s.Lunge, s.Shake, s.SquashZ, s.Tilt = Zero, Zero, Zero, dissolvedDead and 0.001 or 1, 0
+        s.Slide, s.Lunge, s.Shake, s.SquashZ, s.Tilt, s.Lean, s.Roll = Zero, Zero, Zero, dissolvedDead and 0.001 or 1, 0, 0, 0
         Apply(s)
     end
     s.BlinkK = nil

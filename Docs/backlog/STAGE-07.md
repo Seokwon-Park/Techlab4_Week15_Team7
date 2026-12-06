@@ -13,11 +13,11 @@ created: 2026-12-06
 
 ## Scope & Completion Criteria
 
-Once the stage scenes are complete, place the battle arenas from `HitoriProject/Content/Scenes/Test_B_BattleArena.scene` into every stage scene that hosts battles, and wire them to the battle flow. Background: [EVO-09 history](../history/EVO/EVO-09.md), [Scripts](../codemap/Scripts.md), [StagesAndFlow](../design/StagesAndFlow.md).
+Once the stage scenes are complete, place the battle arenas from `HitoriProject/Content/Scenes/Test_B_BattleSandbox.scene` into every stage scene that hosts battles, and wire them to the battle flow. Background: [EVO-09 history](../history/EVO/EVO-09.md), [Scripts](../codemap/Scripts.md), [StagesAndFlow](../design/StagesAndFlow.md).
 
 - What exists (EVO-09): the three arenas (`mob` meadow, `boss` temple, `final` eclipse plain, 90m apart) are components of one scene actor, `BattleArenaAnchor`. `jrpg_evo_arena.lua` indexes them by name; `jrpg_battle.lua` `M.Start` picks the arena from the encounter and shifts the battle slots to its center (`Arena.SetActiveTheme`).
 - Per stage scene:
-  - Copy `BattleArenaAnchor` from `Test_B_BattleArena.scene` (or run `node Tools/Evo/arena-bake.js anchor <scene>`, PIE once, then `merge <scene>`), and place the anchor in an empty area outside the playable field, with the full 3 x 90m layout clear of field geometry.
+  - Copy the `BattleArenaAnchor` actor from `Test_B_BattleSandbox.scene`, PIE once so the runtime build writes `Saved/EvoArenaBake.json`, then merge those components into the anchor, and place the anchor in an empty area outside the playable field, with the full 3 x 90m layout clear of field geometry.
   - Remove or hide the scene's legacy battle placeholders (`Battle_Floor`, `Battle_Ring`, `Battle_Pillar_1..4`) and the always-on SubUV quads `BattleVFX_Enemy` / `BattleVFX_Hero` if present.
   - Check that the battle camera, `BattleHero_*` / `BattleEnemy*` actors, turn marker and lights follow the arena center for all three themes (mob, Stage 1-9 boss, final boss).
   - Check that the arena fog, sky and sun presets switch back to the field look when a battle ends.
