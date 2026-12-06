@@ -45707,7 +45707,7 @@
                   "Location": {
                     "X": -133.1,
                     "Y": -68.325,
-                    "Z": 0.0
+                    "Z": -0.04
                   },
                   "Rotation": {
                     "Pitch": 0.0,
@@ -45774,7 +45774,7 @@
             },
             "FolderPath": "Campus/Detailed/Approach",
             "HeightmapPath": "Content/Models/CampusSurvey/CampusStage_Unraised_CrossingGrade.r16",
-            "LODDistanceScale": 1.2000000476837158,
+            "LODDistanceScale": 2.5,
             "LODMorphRange": 0.30000001192092896,
             "Layer0TravelCost": 1.0,
             "Layer1TravelCost": 1.0,
@@ -45796,172 +45796,6 @@
             "bActorEnableCollision": true,
             "bCastShadow": true,
             "bEnableMorphing": true
-          }
-        },
-        {
-          "Class": "AStaticMeshActor",
-          "Components": [
-            {
-              "Class": "USceneComponent",
-              "Name": "DefaultSceneRoot",
-              "Parent": "",
-              "ParentActor": "",
-              "Properties": {
-                "Transform": {
-                  "Location": {
-                    "X": -133.1,
-                    "Y": -68.325,
-                    "Z": 0.0
-                  },
-                  "Rotation": {
-                    "Pitch": 0.0,
-                    "Roll": 0.0,
-                    "Yaw": 0.0
-                  },
-                  "Scale": {
-                    "X": 1.0,
-                    "Y": 1.0,
-                    "Z": 1.0
-                  }
-                },
-                "bAutoActivate": true,
-                "bHiddenInGame": false,
-                "bVisible": false
-              }
-            },
-            {
-              "Class": "UStaticMeshComponent",
-              "Name": "UStaticMeshComponent",
-              "OverrideMaterials": [
-                {},
-                {
-                  "Asset": "Content/Models/CampusSurvey/Terrain_StaticSurface_Final.mat"
-                }
-              ],
-              "Parent": "DefaultSceneRoot",
-              "ParentActor": "",
-              "Properties": {
-                "StaticMesh": "Content/Models/CampusSurvey/Terrain_StaticMesh_Raised.obj",
-                "Transform": {
-                  "Location": {
-                    "X": 0.0,
-                    "Y": 0.0,
-                    "Z": 0.0
-                  },
-                  "Rotation": {
-                    "Pitch": 0.0,
-                    "Roll": 0.0,
-                    "Yaw": 0.0
-                  },
-                  "Scale": {
-                    "X": 1.0,
-                    "Y": 1.0,
-                    "Z": 1.0
-                  }
-                },
-                "TranslucencySortPriority": 0,
-                "bAutoActivate": true,
-                "bBlockComponent": false,
-                "bCastHiddenShadow": false,
-                "bCastShadow": true,
-                "bGenerateOverlapEvents": false,
-                "bHiddenInGame": false,
-                "bReceiveShadow": true,
-                "bReceivesDecals": false,
-                "bSimulatePhysics": false,
-                "bUseCCD": false,
-                "bVisible": false
-              }
-            }
-          ],
-          "Name": "CampusDetail_Terrain_StaticMesh_Alternate_Terrain",
-          "Properties": {
-            "FolderPath": "Campus/Detailed/Approach",
-            "ScriptPath": "",
-            "bActorEnableCollision": false
-          }
-        },
-        {
-          "Class": "AStaticMeshActor",
-          "Components": [
-            {
-              "Class": "USceneComponent",
-              "Name": "DefaultSceneRoot",
-              "Parent": "",
-              "ParentActor": "",
-              "Properties": {
-                "Transform": {
-                  "Location": {
-                    "X": -133.1,
-                    "Y": -68.325,
-                    "Z": 0.0
-                  },
-                  "Rotation": {
-                    "Pitch": 0.0,
-                    "Roll": 0.0,
-                    "Yaw": 0.0
-                  },
-                  "Scale": {
-                    "X": 1.0,
-                    "Y": 1.0,
-                    "Z": 1.0
-                  }
-                },
-                "bAutoActivate": true,
-                "bHiddenInGame": false,
-                "bVisible": false
-              }
-            },
-            {
-              "Class": "UStaticMeshComponent",
-              "Name": "UStaticMeshComponent",
-              "OverrideMaterials": [
-                {},
-                {
-                  "Asset": "Content/Models/CampusSurvey/Terrain_StaticSurface.mat"
-                }
-              ],
-              "Parent": "DefaultSceneRoot",
-              "ParentActor": "",
-              "Properties": {
-                "StaticMesh": "Content/Models/CampusSurvey/Terrain_StaticMesh_Unraised.obj",
-                "Transform": {
-                  "Location": {
-                    "X": 0.0,
-                    "Y": 0.0,
-                    "Z": 0.0
-                  },
-                  "Rotation": {
-                    "Pitch": 0.0,
-                    "Roll": 0.0,
-                    "Yaw": 0.0
-                  },
-                  "Scale": {
-                    "X": 1.0,
-                    "Y": 1.0,
-                    "Z": 1.0
-                  }
-                },
-                "TranslucencySortPriority": 0,
-                "bAutoActivate": true,
-                "bBlockComponent": false,
-                "bCastHiddenShadow": false,
-                "bCastShadow": true,
-                "bGenerateOverlapEvents": false,
-                "bHiddenInGame": false,
-                "bReceiveShadow": true,
-                "bReceivesDecals": false,
-                "bSimulatePhysics": false,
-                "bUseCCD": false,
-                "bVisible": false
-              }
-            }
-          ],
-          "Name": "CampusDetail_Terrain_StaticMesh_Alternate_Flat",
-          "Properties": {
-            "FolderPath": "Campus/Detailed/Approach",
-            "ScriptPath": "",
-            "bActorEnableCollision": false
           }
         },
         {
@@ -65333,7 +65167,7 @@
                     "Z": 1.0
                   }
                 },
-                "VolumeMultiplier": 0.0,
+                "VolumeMultiplier": 0.22,
                 "bAllowSpatialization": false,
                 "bAutoActivate": false,
                 "bHiddenInGame": true,
