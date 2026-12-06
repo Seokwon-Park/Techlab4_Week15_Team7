@@ -49,6 +49,14 @@ local STAGE_ENC_PREFIX = "Enc_"
 local STAGE_MOB_RADIUS = 2.8
 local STAGE_BOSS_RADIUS = 5.2
 local HIDDEN_POS = FVector(0, 0, -50)
+-- 조우·필드 파동은 XY 거리에 더해 높이 차이도 이 안이어야 한다 (다른 층·옥상 아래 적과 싸우지 않게, BUG-encounter-height).
+-- 플레이어 위치는 캡슐 가운데(발 + 캡슐 반높이 0.96m), Enc_ 액터는 발 위치 → 발끼리 비교한다
+local ENCOUNTER_MAX_HEIGHT = 1.5
+local PLAYER_FEET_OFFSET = 0.96
+
+local function WithinEncounterHeight(playerPos, enemyPos)
+    return math.abs(playerPos.z - PLAYER_FEET_OFFSET - enemyPos.z) <= ENCOUNTER_MAX_HEIGHT
+end
 local StageEncountersBuilt = false
 
 -- 스켈레탈 메시가 없는 액터(에디터에 놓은 빈 Enc_ 액터 등)에서는 GetAnimGraph가 에러를 낸다 → nil
@@ -266,7 +274,7 @@ local function TriggerFieldStrikeWave(player)
     local bestMob, bestDist = nil, 999
     for _, mob in ipairs(CollectFieldMobTargets()) do
         local d = Dist2D(waveCenter, mob.actor.Location)
-        if d <= hitRadius and d < bestDist then
+        if d <= hitRadius and d < bestDist and WithinEncounterHeight(pPos, mob.actor.Location) then
             bestDist = d
             bestMob = mob
         end
@@ -587,7 +595,7 @@ function M.Tick(dt, pressed)
             if not Run.defeated[enc.id] and IsEncounterActive(enc) and actor and actor:IsValid() then
                 local enemyPos = actor.Location
                 local distance = Dist2D(pos, enemyPos)
-                if distance <= enc.radius then
+                if distance <= enc.radius and WithinEncounterHeight(pos, enemyPos) then
                     StartEncounter(enc.id, GetEncounterReturnPosition(pos, enemyPos, enc.radius, distance))
                     return
                 end
