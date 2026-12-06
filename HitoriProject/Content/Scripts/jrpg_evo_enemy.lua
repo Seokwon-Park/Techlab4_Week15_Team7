@@ -669,6 +669,20 @@ local function Sync(actor, t, scale)
     end
 end
 
+-- 필드 보스도 전투 아레나와 같은 보스 예외를 건다 (예: 보스 4는 스태틱 메시 단계 전에도 모델로 보인다).
+-- 전투 쪽은 jrpg_main의 SetBossExceptions가 아레나 슬롯에만 걸고 지운다. 필드 액터는 한 번 걸고 그대로 둔다 (STAGE-13)
+local ExceptionFeature = {
+    texture = "Texture", ["3d"] = "3D", audio = "Audio", static_mesh = "StaticMesh", anim = "Animation",
+    light = "Light", shadow = "Shadow", particle = "Particle", terrain = "Terrain",
+}
+local FieldExceptionDone = {}
+local function FieldBossException(actor, f)
+    if not (actor and actor:IsValid()) or FieldExceptionDone[actor.UUID] then return end
+    FieldExceptionDone[actor.UUID] = true
+    local feature = ExceptionFeature[f.Template.bossException or ""]
+    if feature then Evo.SetAlwaysOn(actor, feature) end
+end
+
 local BattleMod
 local function BattleEnemies()
     if BattleMod == nil then
@@ -733,7 +747,9 @@ function Enemy.Tick(dt)
         end
     end
     for _, f in ipairs(DB()) do
-        Sync(ActorNamed(f.ActorName), f.Template, 1)
+        local actor = ActorNamed(f.ActorName)
+        FieldBossException(actor, f)
+        Sync(actor, f.Template, 1)
     end
     for key, entry in pairs(Dressed) do
         if entry.Actor:IsValid() then
