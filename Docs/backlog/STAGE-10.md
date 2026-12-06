@@ -1,9 +1,9 @@
 ---
 id: STAGE-10
 title: Jungle Campus Stage Gates and Hidden-Path Unlocks
-status: Waiting
+status: In Progress
 assignee: 황성민
-branch:
+branch: feature/stage-10
 area: STAGE
 depends_on: [STAGE-09]
 created: 2026-12-06
