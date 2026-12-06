@@ -132,6 +132,9 @@ private:
 	// 그림자 마스크 (Forward). SceneTextures.ScreenShadowMask를 만든다.
 	bool RenderForwardShadowProjections(FRenderGraphBuilder& Graph, FSceneTextures& SceneTextures);
 	// 라이트 컬링 (Forward)
+	// 디퍼드 조명 패스용 칸별 광원 목록 (Clustered)
+	bool BuildDeferredLightGrid(FRenderGraphBuilder& Graph, FRenderer* Renderer, const FSceneRenderOptions& Options,
+		FSceneViewTargets& Targets);
 	bool ComputeLightGrid(FRenderGraphBuilder& Graph, FRenderer* Renderer, FSceneViewTargets& Targets,
 		ELightCullingMode CullingMode);
 	// 데칼 (Forward)

@@ -1061,6 +1061,8 @@ AdvanceTurn = function()
                 Battle.turnCursor = idx
                 Battle.activeSlot = entry.slot
                 SyncActiveAP()
+                -- 자기 턴이 올 때마다 AP +1 (AdvanceTurn에서 턴을 넘겨받을 때만, 메뉴 취소로 돌아오는 경우 제외)
+                AddHeroAP(m, AP_CFG.turnStartGain or 1, "TURN_START")
                 local targetHint = (#(Battle.enemies or {}) > 1) and " | [←/→/Tab] 대상 전환" or ""
                 Battle.log1 = string.format("다음 턴: %s! (AP %d/%d)%s",
                     m.display, m.ap or 0, m.maxAp or 5, targetHint)

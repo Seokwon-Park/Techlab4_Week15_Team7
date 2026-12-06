@@ -2,9 +2,11 @@
 -- 기획서 5.4 / 5.5 / 6.0 ~ 6.6 수치는 코드에 박지 않고 이 데이터 파일에 둔다.
 
 -- 캐릭터별 AP 설정 (COMBAT-09 확정: 시작 2, 선제 +1, 최대 9, 기본 공격 +1, 쳐내기 +1)
+-- 자기 턴이 올 때마다 +1 (turnStartGain, 같은 턴에 메뉴로 돌아와도 한 번만)
 local AP_CONFIG = {
     start           = 2,
     max             = 9,
+    turnStartGain   = 1,
     basicAttackGain = 1,
     perfectGain     = 0,
     parryGain       = 1,

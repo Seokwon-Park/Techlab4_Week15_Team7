@@ -345,8 +345,8 @@ function M.Enter(showWelcomeToast)
     Gates.Sync()
     S.InputLock = 0.20
     ShowOnlyScreen(W.FieldHUD, 10)
-    -- 3D 해금 이후 필드 이동에서는 마우스를 숨기고 잠가 숄더뷰 회전에 집중한다 (2D는 커서 표시)
-    SetMouseCursorVisible(not Evo.Has("3D"))
+    -- 필드 이동 중에는 2D·3D 모두 마우스를 숨기고 화면 중앙에 잠근다 (시점 회전은 3D에서만, jrpg_main Tick)
+    SetMouseCursorVisible(false)
     if Actors.Player and Actors.Player:IsValid() then
         S.LockedPlayerPos = Actors.Player.Location
         -- 좌클릭 공격·우클릭 테스트 이동(엔진 데모 입력)은 JRPG 필드에서 끈다

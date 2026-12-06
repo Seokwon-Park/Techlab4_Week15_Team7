@@ -116,6 +116,12 @@ Atmo.VoidRift = {
 Atmo.VoidDustPos = { -14.0, 82.0, 1.5 }
 -- 비: 카메라 머리 위에 따라붙는 파티클 + 비 올 때 캠퍼스 노면/건물 젖음 머티리얼
 Atmo.RainHeight = 0.0
+-- 실내(플레이어 머리 위에 지붕)에서는 비 파티클과 빗소리를 멈춘다. 젖은 바닥은 그대로 둔다
+Atmo.Indoor = {
+    interval = 0.25,   -- 검사 간격 (초)
+    headUp   = 2.0,    -- 플레이어 위치에서 이만큼 위에서 쏜다 (캡슐 밖, m)
+    maxDist  = 40.0,   -- 이 거리 안에 막히는 것이 있으면 실내 (m)
+}
 Atmo.Wetness = {
     roughScale = 0.20,   -- 원래 Roughness에 곱함 (촉촉한 수막 반사)
     roughMin   = 0.08,
@@ -331,6 +337,7 @@ local function EnsureMoon()
         pcall(comp.SetMaterialUnlit, comp, slot, true)
     end
     pcall(function() comp.CastShadow = false end)
+    pcall(function() comp.CollisionMode = "None" end)   -- 하늘 장식: 실내 판정 광선에 걸리지 않게
     Extras.Moon = comp
     return comp
 end
@@ -775,16 +782,39 @@ local function SetWetness(on)
     Extras.WetOn = on
 end
 
-local function SetRain(on)
-    if on then
+-- 비 파티클·빗소리를 실제로 켜고 끈다 (비가 오는 단계라도 실내면 끈다)
+local function SetRainPlaying(play)
+    if play == (Extras.RainPlaying == true) then return end
+    if play then
         local rain = EnsureRain()
-        if rain and not Extras.RainOn then pcall(rain.ActivateParticle, rain, true) end
-        if RainAudio and RainAudio:IsValid() and not Extras.RainOn then pcall(RainAudio.PlayAudio, RainAudio) end
-    elseif Extras.RainOn then
+        if rain then pcall(rain.ActivateParticle, rain, true) end
+        if RainAudio and RainAudio:IsValid() then pcall(RainAudio.PlayAudio, RainAudio) end
+    else
         if Extras.Rain and Extras.Rain:IsValid() then pcall(Extras.Rain.DeactivateParticle, Extras.Rain) end
         if RainAudio and RainAudio:IsValid() then pcall(RainAudio.StopAudio, RainAudio) end
     end
-    Extras.RainOn = on and true or false
+    Extras.RainPlaying = play
+end
+
+-- 플레이어 머리 위로 광선을 쏴서 지붕·천장이 있으면 실내
+local function IsPlayerIndoors()
+    if not (PhysicsRaycast and GetPlayerPawn) then return false end
+    local pawn = GetPlayerPawn()
+    if not (pawn and pawn:IsValid()) then return false end
+    local loc = pawn.Location
+    local cfg = Atmo.Indoor
+    local ok, hit = pcall(PhysicsRaycast, FVector(loc.x, loc.y, loc.z + cfg.headUp), FVector(0, 0, 1), cfg.maxDist)
+    return ok and hit ~= nil
+end
+
+local function SetRain(on)
+    on = on and true or false
+    if on and not Extras.RainOn then
+        Extras.Indoor = IsPlayerIndoors()
+        Extras.IndoorCheck = Atmo.Indoor.interval
+    end
+    Extras.RainOn = on
+    SetRainPlaying(on and not Extras.Indoor)
     SetWetness(Extras.RainOn)
 end
 
@@ -1080,6 +1110,18 @@ function Atmo.Tick(dt)
     if Extras.RainOn and Extras.Rain and Extras.Rain:IsValid() and GetCameraLocation then
         local cam = GetCameraLocation()
         if cam then Extras.Rain.Location = FVector(cam.x, cam.y, cam.z + Atmo.RainHeight) end
+    end
+    -- 건물 안에 들어가면 비를 멈추고, 나오면 다시 내린다
+    if Extras.RainOn then
+        Extras.IndoorCheck = (Extras.IndoorCheck or 0) - dt
+        if Extras.IndoorCheck <= 0 then
+            Extras.IndoorCheck = Atmo.Indoor.interval
+            local indoor = IsPlayerIndoors()
+            if indoor ~= Extras.Indoor then
+                Extras.Indoor = indoor
+                SetRainPlaying(not indoor)
+            end
+        end
     end
     -- 떠다니는 바위 · 보스 가는 길 부유 기둥/파편 · 공허 균열 궤도 암석 (9단계 전용)
     local stage9Active = p and Evo.Has("Terrain") and (p.rocks or p.bossPath or p.voidRift)

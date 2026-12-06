@@ -186,7 +186,7 @@ Enemy.Models = {
                                Death   = "FBX/Boss_Slasher/Boss_Slasher_Death.anim.bin" },
                      -- 대기 클립이 없다: Attack1 첫 자세에 상체 숨쉬기 흔들림을 얹는다 (대기 클립을 구하면 Clips.Idle만 바꾸고 이 줄을 지운다)
                      ProcIdle = { Bone = "Spine1", Amp = 4.0, SideAmp = 2.0, Speed = 1.8 } },
-    Boss_Warrok  = { Skeletal = "FBX/Boss_Warrok/Boss_Warrok.fbx.bin", Size = 3.2,
+    Boss_Warrok  = { Skeletal = "FBX/Boss_Warrok/Boss_Warrok.fbx.bin", Size = 6.4,   -- 그림자 군주: 3.2에서 2배
                      Textures = { { Base = F .. "Boss_Warrok/Textures/bear_diffuse.png", Normal = F .. "Boss_Warrok/Textures/bear_normal.png" } },
                      Clips = { Idle   = "FBX/Boss_Warrok/Boss_Warrok_Idle1.anim.bin",
                                Attack = "FBX/Boss_Warrok/Boss_Warrok_Swipe.anim.bin",
@@ -200,7 +200,7 @@ Enemy.Models = {
                                     Attack2 = "FBX/Boss_IceElemental/Boss_IceElemental_Attack2.anim.bin",
                                     Attack3 = "FBX/Boss_IceElemental/Boss_IceElemental_Attack3.anim.bin",
                                     Skill   = "FBX/Boss_IceElemental/Boss_IceElemental_Attack3.anim.bin" } },
-    Boss_Dragon  = { Skeletal = "FBX/Boss_Dragon/Boss_Dragon.fbx.bin", Size = 4.6, DissolveFx = 3,
+    Boss_Dragon  = { Skeletal = "FBX/Boss_Dragon/Boss_Dragon.fbx.bin", Size = 9.2, DissolveFx = 3,   -- 대지의 조율자: 4.6에서 2배
                      Textures = { { Slot = "head", Base = F .. "Boss_Dragon/Textures/head_Base_Color.png", Normal = F .. "Boss_Dragon/Textures/head_Normal.png" },
                                   { Slot = "horn", Base = F .. "Boss_Dragon/Textures/horn_Base_Color.png", Normal = F .. "Boss_Dragon/Textures/horn_Normal.png" },
                                   { Base = F .. "Boss_Dragon/Textures/body_Base_Color.png", Normal = F .. "Boss_Dragon/Textures/body_Normal.png" } },

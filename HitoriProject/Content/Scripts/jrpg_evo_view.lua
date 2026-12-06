@@ -52,11 +52,11 @@ end
 
 local function ApplyFieldShoulderView()
     local is3D = Evo.Has("3D")
-    -- 필드 탐험 중 3D 전환 시 마우스 커서를 숨겨 잠그고, 2D로 돌아가면 다시 보인다
+    -- 필드 탐험 중에는 2D·3D 모두 마우스 커서를 숨겨 화면 중앙에 잠근다
     local okS, Sess = pcall(require, "jrpg_session")
     if okS and type(Sess) == "table" and Sess.State == "FIELD" and not Sess.HelpOpen then
         if type(SetMouseCursorVisible) == "function" then
-            SetMouseCursorVisible(not is3D)
+            SetMouseCursorVisible(false)
         end
     end
     if not is3D then return end

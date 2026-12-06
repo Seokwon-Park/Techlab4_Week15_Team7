@@ -372,6 +372,12 @@ void FBodyInstance::SetBodyTransform(const FTransform& InWorldTransform)
         DynamicActor->setKinematicTarget(WorldPose);
     }
 
+    // 정적 바디를 옮기면 PhysX가 브로드페이즈·쿼리 구조를 다시 맞춘다. stat physics 진단용으로 센다
+    if (Actor->is<physx::PxRigidStatic>() && Scene)
+    {
+        Scene->NoteStaticBodyMove(OwnerComponent);
+    }
+
     // 현재 강체 자세의 즉시 변경
     Actor->setGlobalPose(WorldPose);
 }

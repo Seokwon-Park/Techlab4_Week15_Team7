@@ -373,6 +373,18 @@ void FViewportsPanel::DrawStatOverlay(ImDrawList* DrawList, const ImVec2& ViewMi
 			Lines.Add({ std::format("{}  {} steps  {:.2f} ms", Label,
 				PhysicsScene->GetLastTickStepCount(), PhysicsScene->GetLastTickStepTimeMs()), ValueColor });
 			Lines.Add({ std::format("  Hit / Overlap  {:.2f} ms", PhysicsScene->GetLastTickEventTimeMs()), ValueColor });
+			// PhysX 통계: 어느 바디가 시뮬레이션 비용을 만드는지 찾는 진단 줄
+			const FPhysicsSimCounts& Sim = PhysicsScene->GetLastSimCounts();
+			Lines.Add({ std::format("  Bodies  static {}  dynamic {}/{} awake  kinematic {}/{} moving",
+				Sim.StaticBodies, Sim.ActiveDynamic, Sim.DynamicBodies, Sim.ActiveKinematic, Sim.KinematicBodies), ValueColor });
+			Lines.Add({ std::format("  Shapes {}  Pairs {} (touching {})  new {} lost {}",
+				Sim.Shapes, Sim.ContactPairs, Sim.PairsWithContacts, Sim.NewPairs, Sim.LostPairs), ValueColor });
+			Lines.Add({ std::format("  BroadPhase add {} remove {}  Static moves {}",
+				Sim.BroadPhaseAdds, Sim.BroadPhaseRemoves, Sim.StaticMoves), ValueColor });
+			for (const FString& Name : Sim.AwakeDynamicNames)
+				Lines.Add({ std::format("    awake: {}", Name), ValueColor });
+			for (const FString& Name : Sim.StaticMoveNames)
+				Lines.Add({ std::format("    static moved: {}", Name), ValueColor });
 		}
 		else
 		{
@@ -445,6 +457,18 @@ void FViewportsPanel::DrawStatOverlay(ImDrawList* DrawList, const ImVec2& ViewMi
 			Line.Values[1] = std::format("{:.2f}", Data.GetRecentAverageMs());
 			Line.Values[2] = std::format("{:.2f}", Data.GetMaxMs());
 			ProfileLines.Add(Line);
+		}
+
+		// GPU 구간 시간 (RealtimeGPUProfiler가 몇 프레임 늦게 채운다). 단계별 그림자·조명 비용을 보는 용도
+		if (FStatRegistry::GetAllGPU().Num() > 0) {
+			ProfileLines.Add({"GPU Profile (ms)", TitleColor, {"Last", "Avg", "Max"}});
+			for (const auto &[Name, Data] : FStatRegistry::GetAllGPU()) {
+				FProfileStatLine Line{"  " + FString(Name), ValueColor};
+				Line.Values[0] = std::format("{:.2f}", Data.GetLastMs());
+				Line.Values[1] = std::format("{:.2f}", Data.GetRecentAverageMs());
+				Line.Values[2] = std::format("{:.2f}", Data.GetMaxMs());
+				ProfileLines.Add(Line);
+			}
 		}
 	}
 

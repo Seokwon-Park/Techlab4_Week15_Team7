@@ -38,6 +38,9 @@ Campus.LandscapeSwaps = {
     },
 }
 
+-- 캠퍼스 장식 소품(식당 의자·정원 테이블·B1 야외 의자 45개)은 씬에서 물리 시뮬레이션이 켜져 있다.
+-- 서로·캠퍼스 콜리전 박스와 계속 접촉을 풀며 잠들지 못해 PhysX 스텝이 무거워지므로 시작할 때 고정한다
+Campus.FreezePhysicsProps = true
 local Members = {}   -- { Actor, Set, Owned (지형 모듈 담당 여부), Comps = { { Comp, Visible, Collision } } }
 local Swaps = {}     -- { Actor, Def, Raised (지금 솟은 높이맵인지) }
 
@@ -52,8 +55,10 @@ local function TerrainOwned(name)
     return name:sub(-5) == "_Flat" or name:sub(-8) == "_Terrain"
 end
 
+local FrozenProps = 0
 local function Scan()
     Members = {}
+    FrozenProps = 0
     for _, actor in ipairs(GetAllActors()) do
         local set = SetOf(actor.Name)
         if set then
@@ -66,6 +71,10 @@ local function Scan()
                 -- 파티클은 파티클 모듈이 보이기를 맡는다 (8단계 전에는 이미 숨겨 둔다). 여기서 되돌리면 일찍 켜진다
                 if comp and not comp:IsParticle() then
                     local prim = comp:IsPrimitive()
+                    if prim and Campus.FreezePhysicsProps and comp.SimulatePhysics then
+                        comp.SimulatePhysics = false   -- 동적 → 키네마틱 (제자리에 고정)
+                        FrozenProps = FrozenProps + 1
+                    end
                     if prim or comp:IsLight() then
                         table.insert(m.Comps, {
                             Comp = comp,
@@ -141,7 +150,7 @@ function Campus.InitScene()
     if n == 0 then return end
     Campus.Apply()
     Evo.AddApplier(Campus.Apply)
-    print(string.format("[Evo] campus set actors: %d", n))
+    print(string.format("[Evo] campus set actors: %d, physics props frozen: %d", n, FrozenProps))
 end
 
 return Campus

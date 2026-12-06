@@ -2,6 +2,7 @@
 
 #include "Core/Delegate/Delegate.h"
 #include "Containers/Array.h"
+#include "Core/EngineString.h"
 #include <geometry/PxGeometryHelpers.h>
 #include <cstdint>
 #include <memory>
@@ -22,6 +23,27 @@ namespace physx
 	class PxQuat;
 	class PxRigidActor;
 }
+
+// stat physics 진단용: 마지막 스텝의 PhysX 통계, 깨어 있는 동적 바디와 옮겨진 정적 바디의 액터 이름
+struct FPhysicsSimCounts
+{
+	static constexpr int32 MaxNames = 6;
+	uint32 StaticBodies = 0;
+	uint32 DynamicBodies = 0;
+	uint32 ActiveDynamic = 0;
+	uint32 KinematicBodies = 0;
+	uint32 ActiveKinematic = 0;
+	uint32 Shapes = 0;
+	uint32 ContactPairs = 0;
+	uint32 PairsWithContacts = 0;
+	uint32 NewPairs = 0;
+	uint32 LostPairs = 0;
+	uint32 BroadPhaseAdds = 0;
+	uint32 BroadPhaseRemoves = 0;
+	uint32 StaticMoves = 0;               // 지난 틱 동안 SetBodyTransform으로 옮긴 정적 바디 수
+	TArray<FString> AwakeDynamicNames;    // 잠들지 않은 (키네마틱 아닌) 동적 바디의 액터 이름
+	TArray<FString> StaticMoveNames;      // 옮겨진 정적 바디의 액터 이름
+};
 
 // 씬 읽기 잠금 안에서 복사한 단순 충돌 형상
 struct FPhysicsOverlapShape
@@ -59,6 +81,10 @@ public:
 		LastTickEventTimeMs = 0.0;
 	}
 	int32 GetLastTickStepCount() const { return LastTickStepCount; }
+	// stat physics가 켜져 있을 때만 채운다
+	const FPhysicsSimCounts& GetLastSimCounts() const { return LastSimCounts; }
+	// 정적 바디가 옮겨질 때 BodyInstance가 알린다 (stat physics가 켜져 있을 때만 센다)
+	void NoteStaticBodyMove(const UPrimitiveComponent* Component);
 	double GetLastTickStepTimeMs() const { return LastTickStepTimeMs; }
 	double GetLastTickEventTimeMs() const { return LastTickEventTimeMs; }
 	float GetInterpolationAlpha() const;
@@ -107,6 +133,12 @@ private:
 	double LastTickStepTimeMs = 0.0;
 	// 게임 스레드에서 Hit·Overlap을 수신자에게 전달한 시간
 	double LastTickEventTimeMs = 0.0;
+
+	// stat physics 진단 값 (CaptureSimCounts가 스텝 직후 채운다)
+	FPhysicsSimCounts LastSimCounts;
+	uint32 PendingStaticMoves = 0;
+	TArray<FString> PendingStaticMoveNames;
+	void CaptureSimCounts();
 
 	// PhysX 쿼리, 엔진 히트 결과
 	bool QuerySingle(const FRay& WorldRay, float MaxDistance, const physx::PxGeometry* SweepGeometry,

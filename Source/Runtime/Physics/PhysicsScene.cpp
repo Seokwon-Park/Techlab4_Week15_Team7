@@ -19,10 +19,13 @@
 #include <geometry/PxGeometryQuery.h>
 #include <extensions/PxShapeExt.h>
 #include <algorithm>
+#include <vector>
 #include <PxPhysics.h>
 #include <PxScene.h>
 #include <PxSceneDesc.h>
 #include <PxSceneLock.h>
+#include <PxSimulationStatistics.h>
+#include <PxRigidDynamic.h>
 #include "Physics/PhysXSimEventCallback.h"
 
 // 고정 크기 버퍼로 나뉘어 전달되는 전체 겹침 결과 수집
@@ -144,6 +147,7 @@ void FPhysicsScene::Tick(float DeltaSeconds)
 			{
 				const uint64 ElapsedCycles = FPlatformTime::GetCycles64() - StartCycles;
 				LastTickStepTimeMs += FPlatformTime::ToMilliseconds64(ElapsedCycles);
+				CaptureSimCounts();
 			}
 		}
 
@@ -173,6 +177,69 @@ void FPhysicsScene::Tick(float DeltaSeconds)
 			LastTickEventTimeMs = FPlatformTime::ToMilliseconds64(FPlatformTime::GetCycles64() - StartCycles);
 		}
 	}
+}
+
+void FPhysicsScene::CaptureSimCounts()
+{
+	// 쓰기 잠금 안(Tick의 simulate 구간)에서만 부른다
+	physx::PxSimulationStatistics Stats;
+	Scene->getSimulationStatistics(Stats);
+
+	FPhysicsSimCounts Counts;
+	Counts.StaticBodies = Stats.nbStaticBodies;
+	Counts.DynamicBodies = Stats.nbDynamicBodies;
+	Counts.ActiveDynamic = Stats.nbActiveDynamicBodies;
+	Counts.KinematicBodies = Stats.nbKinematicBodies;
+	Counts.ActiveKinematic = Stats.nbActiveKinematicBodies;
+	for (uint32 Type = 0; Type < physx::PxGeometryType::eGEOMETRY_COUNT; ++Type)
+		Counts.Shapes += Stats.nbShapes[Type];
+	Counts.ContactPairs = Stats.nbDiscreteContactPairsTotal;
+	Counts.PairsWithContacts = Stats.nbDiscreteContactPairsWithContacts;
+	Counts.NewPairs = Stats.nbNewPairs;
+	Counts.LostPairs = Stats.nbLostPairs;
+	Counts.BroadPhaseAdds = Stats.getNbBroadPhaseAdds();
+	Counts.BroadPhaseRemoves = Stats.getNbBroadPhaseRemoves();
+
+	// 잠들지 않은 동적 바디 (키네마틱 제외): 계속 접촉을 풀고 있는 소품을 찾는 용도
+	const physx::PxU32 NumDynamic = Scene->getNbActors(physx::PxActorTypeFlag::eRIGID_DYNAMIC);
+	if (NumDynamic > 0)
+	{
+		std::vector<physx::PxActor*> Actors(NumDynamic);
+		Scene->getActors(physx::PxActorTypeFlag::eRIGID_DYNAMIC, Actors.data(), NumDynamic);
+		for (physx::PxActor* PxActor : Actors)
+		{
+			auto* Dynamic = PxActor ? PxActor->is<physx::PxRigidDynamic>() : nullptr;
+			if (!Dynamic || Dynamic->isSleeping() ||
+				Dynamic->getRigidBodyFlags().isSet(physx::PxRigidBodyFlag::eKINEMATIC))
+				continue;
+			if (Counts.AwakeDynamicNames.Num() >= FPhysicsSimCounts::MaxNames)
+				break;
+			const UPrimitiveComponent* Comp = FindHitComponent(Dynamic);
+			const AActor* Owner = Comp ? Comp->GetOwner() : nullptr;
+			Counts.AwakeDynamicNames.Add(Owner ? Owner->GetName() : FString("(no owner)"));
+		}
+	}
+
+	Counts.StaticMoves = PendingStaticMoves;
+	Counts.StaticMoveNames = PendingStaticMoveNames;
+	PendingStaticMoves = 0;
+	PendingStaticMoveNames.Reset();
+	LastSimCounts = std::move(Counts);
+}
+
+void FPhysicsScene::NoteStaticBodyMove(const UPrimitiveComponent* Component)
+{
+	if (!FStatOverlay::IsEnabled(EStatFlags::Physics))
+		return;
+	++PendingStaticMoves;
+	if (PendingStaticMoveNames.Num() >= FPhysicsSimCounts::MaxNames)
+		return;
+	const AActor* Owner = Component ? Component->GetOwner() : nullptr;
+	const FString Name = Owner ? Owner->GetName() : FString("(no owner)");
+	for (const FString& Existing : PendingStaticMoveNames)
+		if (Existing == Name)
+			return;
+	PendingStaticMoveNames.Add(Name);
 }
 
 void FPhysicsScene::RefreshOverlapEvents(const UPrimitiveComponent* Component)

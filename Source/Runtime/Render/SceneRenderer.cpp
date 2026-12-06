@@ -137,6 +137,7 @@ bool FSceneRenderer::IntersectSphereFrustum(const FVector4& PositionRadius, cons
 // 아래 두 함수는 UEditorEngine의 같은 이름 함수 본문이다. TargetWorld·SceneView 대신 멤버 World·View를 쓴다.
 bool FSceneRenderer::RenderHeightFog(FRenderer* Renderer, FTexture2D* DepthTarget, FTexture2D* ColorTarget)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_Fog);
 	FHeightFogRenderer* FogRenderer = Renderer->GetHeightFog();
 	if (!World || !FogRenderer || !DepthTarget || !ColorTarget || !View.bIsPerspective)
 		return false;
@@ -311,6 +312,15 @@ bool FSceneRenderer::BindDeferredLighting(FRenderer* Renderer, uint32 Width, uin
 	RenderCommand::BindShaderResource(5, EnvCube, EShaderBindFlagBits::Pixel);
 	RenderCommand::BindSamplerState(0, ESamplerState::LinearClamp, EShaderBindFlagBits::Pixel);
 
+	// 칸별 광원 목록 (b3, t9/t10/t12). 목록을 못 만들었으면 GridMode가 Off라 셰이더가 전체 광원을 돈다.
+	FForwardLightTileGrid& Tiles = LightResources.GetTiles();
+	Tiles.PreparePixelShader(Renderer, bTilesBuilt);
+	RenderCommand::BindConstantBuffer(3, Tiles.GetPixelConstants(), EShaderBindFlagBits::Pixel);
+	const std::array<FStructuredBuffer*, 3> TileBuffers = Tiles.GetPixelResources();
+	RenderCommand::BindShaderResource(9, TileBuffers[0], EShaderBindFlagBits::Pixel);
+	RenderCommand::BindShaderResource(10, TileBuffers[1], EShaderBindFlagBits::Pixel);
+	RenderCommand::BindShaderResource(12, TileBuffers[2], EShaderBindFlagBits::Pixel);
+
 	return true;
 }
 
@@ -389,6 +399,7 @@ bool FSceneRenderer::AddWorldNormalPass(FRenderGraphBuilder& Graph, FRenderer* R
 
 void FSceneRenderer::ExecuteWorldNormalPass(FRenderer* Renderer, bool bDrawPrimitives)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_WorldNormal);
 	if (!bDrawPrimitives) return;
 	FMeshPassProcessor Processor;
 	TArray<FMeshDrawBatch> Batches;
@@ -473,6 +484,8 @@ bool FSceneRenderer::AddCorePasses(FRenderGraphBuilder& Graph, FRenderer* Render
 		{
 			// 불투명 물체의 표면 정보를 GBuffer에 쓴 뒤, 그 정보로 조명을 계산해 Color에 더한다.
 			if (!RenderBasePass(Graph, Renderer, Options, SceneTextures, false)) return false;
+			// 화면을 칸(클러스터)으로 나눠 칸마다 닿는 광원 목록을 만든다. 조명 패스가 픽셀마다 전체 광원을 돌지 않게 한다.
+			if (!BuildDeferredLightGrid(Graph, Renderer, Options, Targets)) return false;
 			if (!RenderLights(Graph, Renderer, SceneTextures)) return false;
 
 			// Shadow Mask 뷰 모드: 그림자 광원을 최대 4개까지 채널 하나씩 그려 조명 대신 보여 준다.
@@ -559,6 +572,7 @@ bool FSceneRenderer::AddCorePasses(FRenderGraphBuilder& Graph, FRenderer* Render
 
 void FSceneRenderer::ExecuteSkyboxPass(FSkyboxRenderer* Skybox)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_Skybox);
 	if (bCorePassSucceeded && Skybox)
 		Skybox->OnRender(View.ViewProjectionMatrix, View.ViewLocation);
 }
@@ -615,12 +629,14 @@ bool FSceneRenderer::AddToneMapPasses(FRenderGraphBuilder& Graph, FRenderer* Ren
 
 void FSceneRenderer::ExecuteExposureMeterPass(FExposureMeterRenderer* Meter, FTexture2D* LightingHDR)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_PostProcess);
 	if (bCorePassSucceeded)
 		Meter->Render(LightingHDR);
 }
 
 void FSceneRenderer::ExecuteToneMapPass(FRenderer* Renderer, bool bGamma, float DisplayGamma, float ExposureEV, float CameraExposure)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_PostProcess);
 	if (!bCorePassSucceeded) return;
 	FPipelineState* Pipeline = FRenderResourceManager::GetPSO(EPSOType::ToneMap);
 	if (!Pipeline || !Pipeline->Shader || !Pipeline->Shader->VertexShader || !Pipeline->Shader->PixelShader) return;
@@ -682,6 +698,7 @@ bool FSceneRenderer::RenderBasePass(FRenderGraphBuilder& Graph, FRenderer* Rende
 
 void FSceneRenderer::ExecuteGBufferPass(FRenderer* Renderer)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_GBuffer);
 	TArray<FMeshDrawBatch> Batches;
 	FMeshPassProcessor Processor;
 	bCorePassSucceeded = Processor.Build(View, RenderData.RenderQueue,
@@ -759,6 +776,7 @@ bool FSceneRenderer::AddDeferredLightPass(FRenderGraphBuilder& Graph, FRenderer*
 
 void FSceneRenderer::ExecuteDeferredLightPass(FRenderer* Renderer, uint32 Width, uint32 Height, int32 SingleLightIndex)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_DeferredLights);
 	if (!bCorePassSucceeded) return;
 	if (!BindDeferredLighting(Renderer, Width, Height, SingleLightIndex))
 	{
@@ -779,10 +797,12 @@ void FSceneRenderer::ExecuteDeferredLightPass(FRenderer* Renderer, uint32 Width,
 		bCorePassSucceeded = false;
 	}
 	RenderCommand::UnbindShaderResources(3, 3, EShaderBindFlagBits::Pixel);
+	RenderCommand::UnbindShaderResources(9, 4, EShaderBindFlagBits::Pixel);   // 광원 목록 (다음 컬링 CS가 UAV로 쓴다)
 }
 
 void FSceneRenderer::ExecuteDeferredShadowProjectionPass(int32 LightId, uint32 Width, uint32 Height)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_ShadowProjection);
 	if (!bCorePassSucceeded) return;
 	RenderShadowProjectionsForLight(RenderData.VisibleLightInfos[LightId], 0, Width, Height);
 	RenderCommand::BindConstantBuffer(0, nullptr, EShaderBindFlagBits::Pixel);
@@ -851,6 +871,7 @@ bool FSceneRenderer::RenderForwardShadowProjections(FRenderGraphBuilder& Graph, 
 
 void FSceneRenderer::ExecuteForwardShadowProjectionPass(uint32 Width, uint32 Height)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_ShadowProjection);
 	if (!bCorePassSucceeded) return;
 	for (const FShadowedLight& Light : ShadowedLights)
 		RenderShadowProjectionsForLight(RenderData.VisibleLightInfos[Light.LightId], Light.Channel, Width, Height);
@@ -858,6 +879,24 @@ void FSceneRenderer::ExecuteForwardShadowProjectionPass(uint32 Width, uint32 Hei
 }
 
 // 화면을 칸(타일 또는 클러스터)으로 나눠 칸마다 영향을 주는 광원 목록을 만든다. Forward 경로에서 쓴다.
+// 디퍼드 경로의 광원 목록. Tiled25D는 불투명 깊이만으로 칸을 줄여 뒤에 오는 반투명이 광원을 놓치므로,
+// 픽셀이 자기 깊이로 칸을 고르는 Clustered를 쓴다 (Off만 그대로 둔다).
+bool FSceneRenderer::BuildDeferredLightGrid(FRenderGraphBuilder& Graph, FRenderer* Renderer, const FSceneRenderOptions& Options,
+	FSceneViewTargets& Targets)
+{
+	const ELightCullingMode CullingMode = View.bIsWireframe || Options.LightCullingMode == ELightCullingMode::Off
+		? ELightCullingMode::Off : ELightCullingMode::Clustered;
+	FForwardLightTileGrid& Tiles = RenderData.ViewLightResources.GetTiles();
+	FForwardLightingConstants GridLighting{};
+	std::memcpy(GridLighting.LightCounts, RenderData.LightParameterCounts, sizeof(RenderData.LightParameterCounts));
+	std::memcpy(GridLighting.LightOffsets, RenderData.LightParameterOffsets, sizeof(RenderData.LightParameterOffsets));
+	const bool bGridPrepared = bLightUploadSucceeded &&
+		Tiles.PrepareBuild(View, GridLighting, RenderData.ViewLightResources.GetSceneLights(), Targets.Depth.get(), CullingMode);
+	if (bGridPrepared && CullingMode != ELightCullingMode::Off && (RenderData.HasSpotLights() || RenderData.HasPointLights()))
+		return ComputeLightGrid(Graph, Renderer, Targets, CullingMode);
+	return true;
+}
+
 // UE의 FSceneRenderer::ComputeLightGrid와 같은 자리다.
 bool FSceneRenderer::ComputeLightGrid(FRenderGraphBuilder& Graph, FRenderer* Renderer, FSceneViewTargets& Targets,
 	ELightCullingMode CullingMode)
@@ -884,6 +923,7 @@ bool FSceneRenderer::ComputeLightGrid(FRenderGraphBuilder& Graph, FRenderer* Ren
 
 void FSceneRenderer::ExecuteLightGridPass(FRenderer* Renderer, FTexture2D* DepthTexture, FStructuredBuffer* SceneLights)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_LightGrid);
 	if (bCorePassSucceeded)
 		bTilesBuilt = RenderData.ViewLightResources.GetTiles().ExecuteBuild(Renderer, DepthTexture, SceneLights);
 }
@@ -1372,6 +1412,7 @@ bool FSceneRenderer::RenderTranslucency(FRenderGraphBuilder& Graph, FRenderer* R
 
 void FSceneRenderer::ExecuteTranslucencyPass(FRenderer* Renderer, EMeshPassType Pass, bool bBeforeDOF)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_Translucency);
 	if (bBeforeDOF && !bCorePassSucceeded) return;
 	FHeightFogRenderer* Fog = Renderer->GetHeightFog();
 	RenderTranslucent(Renderer, Fog ? Fog->GetTranslucentFogConstants(bHasFog) : nullptr, Pass);
@@ -1458,6 +1499,7 @@ void FSceneRenderer::ExecuteLightCullingDebugPass(FRenderer* Renderer)
 
 void FSceneRenderer::ExecuteCameraOverlayPass(FRenderer* Renderer, uint32 Width, uint32 Height, bool bVignette, bool bOverlay)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_PostProcess);
 	if (FCameraOverlayRenderer* Overlay = Renderer->GetCameraOverlay())
 		Overlay->OnRender(View, Width, Height, bVignette, bOverlay);
 }
@@ -1509,30 +1551,35 @@ void FSceneRenderer::ExecuteDOFVisualizePass(FRenderer* Renderer, FTexture2D* Co
 
 void FSceneRenderer::ExecuteLensFlareBrightPass(FRenderer* Renderer, FTexture2D* LightingHDR)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_LensFlare);
 	if (FLensFlareRenderer* Flare = Renderer->GetLensFlare())
 		Flare->RenderBrightPass(View, LightingHDR);
 }
 
 void FSceneRenderer::ExecuteLensFlareBokehPass(FRenderer* Renderer, FTexture2D* Bright)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_LensFlare);
 	if (FLensFlareRenderer* Flare = Renderer->GetLensFlare())
 		Flare->RenderBokeh(View, Bright);
 }
 
 void FSceneRenderer::ExecuteLensFlareGhostPass(FRenderer* Renderer, FTexture2D* Shaped, FTexture2D* Bright)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_LensFlare);
 	if (FLensFlareRenderer* Flare = Renderer->GetLensFlare())
 		Flare->RenderGhosts(View, Shaped, Bright);
 }
 
 void FSceneRenderer::ExecuteLensFlareBlurPass(FRenderer* Renderer, FTexture2D* Source, float DirectionX, float DirectionY)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_LensFlare);
 	if (FLensFlareRenderer* Flare = Renderer->GetLensFlare())
 		Flare->RenderBlur(Source, DirectionX, DirectionY);
 }
 
 void FSceneRenderer::ExecuteLensFlareCompositePass(FRenderer* Renderer, FTexture2D* Blurred)
 {
+	SCOPED_GPU_STAT(GPUStats::STAT_GPU_LensFlare);
 	if (FLensFlareRenderer* Flare = Renderer->GetLensFlare())
 		Flare->RenderComposite(View, Blurred);
 }

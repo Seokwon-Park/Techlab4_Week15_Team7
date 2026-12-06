@@ -2,6 +2,7 @@
 
 #include "LightData.hlsli"
 #include "PBRCommon.hlsli"
+#include "LightGridCommon.hlsli"   // b3: 칸별 광원 목록 상수
 
 Texture2D<float4> BaseColorMetallic : register(t0);
 Texture2D<float4> NormalRoughness : register(t1); // w < 0이면 bReceiveShadow가 꺼진 물체 (Roughness = -w - 1)
@@ -29,6 +30,10 @@ cbuffer DeferredLightConstants : register(b0)
 StructuredBuffer<FLightRenderParameters> SceneLights : register(t4);
 TextureCube<float4> EnvironmentCube : register(t5);
 SamplerState EnvSampler : register(s0);
+// 컬링 CS가 만든 칸별 광원 목록 (UberLit와 같은 슬롯). x/z가 0xffffffff면 그 종류는 목록 예약에 실패해 전체를 돈다.
+StructuredBuffer<uint4> TileLightRanges : register(t9);
+StructuredBuffer<uint> TilePointIndices : register(t10);
+StructuredBuffer<uint> TileSpotIndices : register(t12);
 
 struct FPSInput
 {
@@ -179,6 +184,22 @@ float3 AccumulateUnshadowedLights(uint Offset, uint Count, float3 WorldPosition,
     return Result;
 }
 
+// 칸 목록에 든 광원만 더한다 (목록 인덱스는 그 종류의 시작 위치 Offset에 더한다)
+float3 AccumulateListedLights(uint Offset, uint ListStart, uint ListCount, bool bUseList, StructuredBuffer<uint> Indices,
+    float3 WorldPosition, float3 N, float3 V, float3 Albedo, float Metallic, float Roughness)
+{
+    float3 Result = 0.0f;
+    [loop]
+    for (uint i = 0; i < ListCount; ++i)
+    {
+        uint LightIndex = bUseList ? Indices[ListStart + i] : i;
+        FLightRenderParameters Light = SceneLights[Offset + LightIndex];
+        if (Light.ShadowMapChannel != INVALID_SHADOW_CHANNEL) continue;
+        Result += EvaluateLight(Light, WorldPosition, N, V, Albedo, Metallic, Roughness);
+    }
+    return Result;
+}
+
 float4 mainPS(FPSInput Input) : SV_Target
 {
     int2 Pixel = int2(Input.Position.xy);
@@ -254,8 +275,22 @@ float4 mainPS(FPSInput Input) : SV_Target
     }
 
     Lighting += AccumulateUnshadowedLights(LightOffsets.z, LightCounts.z, WorldPosition, N, V, Albedo, Metallic, Roughness);
-    Lighting += AccumulateUnshadowedLights(LightOffsets.x, LightCounts.x, WorldPosition, N, V, Albedo, Metallic, Roughness);
-    Lighting += AccumulateUnshadowedLights(LightOffsets.y, LightCounts.y, WorldPosition, N, V, Albedo, Metallic, Roughness);
+    if (GridMode == LIGHT_GRID_MODE_OFF)
+    {
+        Lighting += AccumulateUnshadowedLights(LightOffsets.x, LightCounts.x, WorldPosition, N, V, Albedo, Metallic, Roughness);
+        Lighting += AccumulateUnshadowedLights(LightOffsets.y, LightCounts.y, WorldPosition, N, V, Albedo, Metallic, Roughness);
+    }
+    else
+    {
+        // 포인트·스포트는 이 픽셀 칸의 목록만 돈다 (UberLit CalculateTiledLighting과 같은 규칙)
+        uint4 Range = TileLightRanges[GetLightGridCellIndex(uint2(Pixel), Depth)];
+        bool bPointList = Range.x != 0xffffffffu;
+        bool bSpotList = Range.z != 0xffffffffu;
+        Lighting += AccumulateListedLights(LightOffsets.x, Range.x, bPointList ? Range.y : LightCounts.x, bPointList, TilePointIndices,
+            WorldPosition, N, V, Albedo, Metallic, Roughness);
+        Lighting += AccumulateListedLights(LightOffsets.y, Range.z, bSpotList ? Range.w : LightCounts.y, bSpotList, TileSpotIndices,
+            WorldPosition, N, V, Albedo, Metallic, Roughness);
+    }
     Lighting += AccumulateUnshadowedLights(LightOffsets.w, LightCounts.w, WorldPosition, N, V, Albedo, Metallic, Roughness);
     return float4(Lighting, 1.0f);
 }

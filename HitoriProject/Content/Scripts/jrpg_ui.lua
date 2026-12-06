@@ -413,9 +413,25 @@ function M.IsHudHidden()
     return HudHidden
 end
 
+-- 필드 HUD 티어별 색 (진화 게이지 칸). 패널·띠·칩 색은 NON_BATTLE_SKINS에 있다
+M.FieldHudStyle = {
+    [0] = { pipOn = { 0.86, 0.86, 0.89, 1.0 }, pipOff = { 0.24, 0.24, 0.26, 1.0 } },
+    [1] = { pipOn = { 0.40, 0.85, 1.00, 1.0 }, pipOff = { 0.12, 0.20, 0.30, 1.0 } },
+    [2] = { pipOn = { 0.95, 0.78, 0.42, 1.0 }, pipOff = { 0.20, 0.22, 0.27, 1.0 } },
+}
+M.ToastFit = { font = 22.0, pad = 64.0, minW = 420.0, maxW = 1700.0, pixelScale = 1.12, height = 58.0 }
+
 function M.ShowToast(msg, duration)
     ToastTimer = duration or 3.4
     SetChildText(W.FieldHUD, "ToastText", msg)
+    local panel = W.FieldHUD and W.FieldHUD:IsValid() and W.FieldHUD:Find("ToastPanel")
+    if panel and panel.SetOffsets then
+        local f = M.ToastFit
+        local scale = ((CurrentUITier or 1) < 2) and f.pixelScale or 1.0
+        local width = CmdLayout.TextWidth(tostring(msg or ""), f.font) * scale + f.pad
+        width = math.max(f.minW, math.min(f.maxW, width))
+        panel:SetOffsets(0, 0, width, f.height)
+    end
     SetChildVisible(W.FieldHUD, "ToastPanel", true)
 end
 
@@ -960,13 +976,26 @@ function M.RefreshFieldHUD(pos)
     local objective = Run.objectiveText or Text.FIELD_OBJECTIVE_DEFAULT
 
     local liveScore = S.ComputeScoreBreakdown and S.ComputeScoreBreakdown().total or 0
-    SetChildText(W.FieldHUD, "ZoneTitle", zoneName)
+    -- "스테이지 N · 구역" 은 번호를 배지로, 나머지를 제목으로 나눠 보인다
+    local stageNum, zoneRest = tostring(zoneName):match("^스테이지%s*(%d+)(.*)$")
+    if zoneRest then
+        zoneRest = zoneRest:gsub("^%s+", ""):gsub("^·", ""):gsub("^[%-:]", ""):gsub("^%s+", "")
+    end
+    stageNum = stageNum or tostring(math.min(9, evoStage + 1))
+    if not zoneRest or zoneRest == "" then zoneRest = zoneName end
+    SetChildText(W.FieldHUD, "ZoneBadgeNum", stageNum)
+    SetChildText(W.FieldHUD, "ZoneTitle", zoneRest)
     SetChildText(W.FieldHUD, "ObjectiveText", objective)
-    SetChildText(W.FieldHUD, "TimerText",
-        string.format("TIME  %s   |   SCORE  %d", Util.FormatTime(Run.elapsedTime or 0), liveScore))
-    SetChildText(W.FieldHUD, "EvoKillsText",
-        string.format("진화 단계  %d / 9   |   처치  %d", evoStage, Run.enemiesDefeated or 0))
+    SetChildText(W.FieldHUD, "TimerText", Util.FormatTime(Run.elapsedTime or 0))
+    SetChildText(W.FieldHUD, "ScoreText", tostring(liveScore))
+    SetChildText(W.FieldHUD, "EvoKillsText", string.format("진화 %d/9", evoStage))
+    SetChildText(W.FieldHUD, "KillText", string.format("처치 %d", Run.enemiesDefeated or 0))
     SetChildText(W.FieldHUD, "CheckpointText", ResolveCheckpointText(evoStage))
+    local style = M.FieldHudStyle[CurrentUITier or 1] or M.FieldHudStyle[1]
+    for i = 1, 9 do
+        local c = (i <= evoStage) and style.pipOn or style.pipOff
+        SetChildColor(W.FieldHUD, "EvoPip" .. i, c[1], c[2], c[3], c[4])
+    end
 
     local resNames = {}
     for _, rm in ipairs(Run.reserve) do table.insert(resNames, rm.name) end
@@ -3399,15 +3428,38 @@ local TIER2_DECOR = { "TopLeftCrest" }
 local NON_BATTLE_SKINS = {
     -- JRPG_FieldHUD.widget
     { w = "FieldHUD", name = "ZonePanel",         tex = { "", "", "" },
-      col = { [0] = { 0.08, 0.08, 0.09, 0.92 }, [1] = { 0.06, 0.11, 0.18, 0.90 }, [2] = { 0.04, 0.055, 0.08, 0.90 } } },
+      col = { [0] = { 0.09, 0.09, 0.10, 0.94 }, [1] = { 0.05, 0.10, 0.17, 0.90 }, [2] = { 0.04, 0.055, 0.08, 0.90 } } },
     { w = "FieldHUD", name = "StatsPanel",        tex = { "", "", "" },
-      col = { [0] = { 0.08, 0.08, 0.09, 0.92 }, [1] = { 0.06, 0.11, 0.18, 0.90 }, [2] = { 0.04, 0.055, 0.08, 0.90 } } },
+      col = { [0] = { 0.09, 0.09, 0.10, 0.94 }, [1] = { 0.05, 0.10, 0.17, 0.90 }, [2] = { 0.04, 0.055, 0.08, 0.90 } } },
+    -- 카드 강조색: Tier 0 흰 회색 / Tier 1 하늘색 / Tier 2 금색
+    { w = "FieldHUD", name = "ZoneAccent",
+      col = { [0] = { 0.86, 0.86, 0.89, 1.00 }, [1] = { 0.40, 0.85, 1.00, 1.00 }, [2] = { 0.95, 0.78, 0.42, 1.00 } } },
+    { w = "FieldHUD", name = "StatsAccent",
+      col = { [0] = { 0.86, 0.86, 0.89, 1.00 }, [1] = { 0.40, 0.85, 1.00, 1.00 }, [2] = { 0.95, 0.78, 0.42, 1.00 } } },
+    { w = "FieldHUD", name = "ZoneBadge",
+      col = { [0] = { 0.86, 0.86, 0.89, 1.00 }, [1] = { 0.40, 0.85, 1.00, 1.00 }, [2] = { 0.95, 0.78, 0.42, 1.00 } } },
+    { w = "FieldHUD", name = "ZoneDivider",
+      col = { [0] = { 0.86, 0.86, 0.89, 0.35 }, [1] = { 0.40, 0.85, 1.00, 0.45 }, [2] = { 0.95, 0.78, 0.42, 0.45 } } },
+    { w = "FieldHUD", name = "TimeChip",
+      col = { [0] = { 0.17, 0.17, 0.19, 1.00 }, [1] = { 0.08, 0.17, 0.27, 0.96 }, [2] = { 0.09, 0.11, 0.16, 0.96 } } },
+    { w = "FieldHUD", name = "ScoreChip",
+      col = { [0] = { 0.17, 0.17, 0.19, 1.00 }, [1] = { 0.08, 0.17, 0.27, 0.96 }, [2] = { 0.09, 0.11, 0.16, 0.96 } } },
+    { w = "FieldHUD", name = "TimeLabel",
+      col = { [0] = { 0.72, 0.72, 0.75, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.95, 0.78, 0.42, 1.00 } } },
+    { w = "FieldHUD", name = "ScoreLabel",
+      col = { [0] = { 0.72, 0.72, 0.75, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.95, 0.78, 0.42, 1.00 } } },
+    { w = "FieldHUD", name = "EvoKillsText",
+      col = { [0] = { 0.86, 0.86, 0.89, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.95, 0.78, 0.42, 1.00 } } },
+    { w = "FieldHUD", name = "KeyCap_Help",       tex = { "", TEX_DIR .. "T_UI_KeycapFrame.png", TEX_DIR .. "T_UI_KeycapFrame.png" },
+      col = { [0] = { 0.32, 0.32, 0.35, 1.00 }, [1] = { 0.75, 0.92, 1.00, 0.96 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
+    { w = "FieldHUD", name = "KeyCap_BossWarp",   tex = { "", TEX_DIR .. "T_UI_KeycapFrame.png", TEX_DIR .. "T_UI_KeycapFrame.png" },
+      col = { [0] = { 0.32, 0.32, 0.35, 1.00 }, [1] = { 0.75, 0.92, 1.00, 0.96 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
     { w = "FieldHUD", name = "ToastPanel",        tex = { "", TEX_DIR .. "T_UI_BossBarFrame.png", TEX_DIR .. "T_UI_BossBarFrame.png" },
       col = { [0] = { 0.10, 0.10, 0.11, 0.94 }, [1] = { 0.78, 0.90, 1.00, 0.92 }, [2] = { 1.00, 1.00, 1.00, 0.94 } } },
     { w = "FieldHUD", name = "FieldPartyBg",      tex = { "", TEX_DIR .. "T_UI_PartyCardBg.png", TEX_DIR .. "T_UI_PartyCardBg.png" },
       col = { [0] = { 0.07, 0.07, 0.08, 0.92 }, [1] = { 0.78, 0.90, 1.00, 0.90 }, [2] = { 1.00, 1.00, 1.00, 0.96 } } },
     { w = "FieldHUD", name = "ZoneTitle",
-      col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
+      col = { [0] = { 0.96, 0.96, 0.97, 1.00 }, [1] = { 0.56, 0.90, 1.00, 1.00 }, [2] = { 0.95, 0.82, 0.55, 1.00 } } },
     { w = "FieldHUD", name = "FieldPartyHeader",
       col = { [0] = { 0.88, 0.88, 0.90, 1.00 }, [1] = { 0.62, 0.92, 1.00, 1.00 }, [2] = { 0.95, 0.87, 0.69, 1.00 } } },
     { w = "FieldHUD", name = "ToastText",

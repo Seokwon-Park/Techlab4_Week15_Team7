@@ -583,7 +583,7 @@ local function OpenPause()
     SafePlaySound(SOUNDS.step, 0.35, 1.25)
 end
 
--- 정지를 풀고 메뉴를 닫는다. 화면은 그대로 (계속하기). 커서는 필드 규칙(3D면 숨김)으로 되돌린다.
+-- 정지를 풀고 메뉴를 닫는다. 화면은 그대로 (계속하기). 커서는 필드 규칙(숨김)으로 되돌린다.
 local function ClosePause()
     if not Paused then return end
     Paused = false
@@ -591,7 +591,8 @@ local function ClosePause()
     UI.TogglePause(false)
     if Battle and Battle.OnPauseChanged then Battle.OnPauseChanged(false) end
     StartHitStop(0.0, 1.0)
-    SetMouseCursorVisible(not Evo.Has("3D"))
+    -- 필드는 2D·3D 모두 커서 숨김 + 중앙 고정. 전투 등 다른 화면은 예전 규칙(3D면 숨김)
+    SetMouseCursorVisible(S.State ~= "FIELD" and not Evo.Has("3D"))
     S.InputLock = 0.15
 end
 
@@ -844,7 +845,8 @@ function Tick(dt)
         Actors.Player:SetJumpEnabled(fieldControl)
     end
     -- 마우스 시점 회전도 같은 조건: NPC·진화 스토리 대화(NPC_DIALOGUE), 도움말, 진화 연출 중에는 시점을 고정한다 (EVO-03)
-    if type(SetCameraLookEnabled) == "function" then SetCameraLookEnabled(fieldControl) end
+    -- 2D 탑뷰에서는 커서를 숨겨도 마우스로 시점이 돌지 않게 3D에서만 켠다
+    if type(SetCameraLookEnabled) == "function" then SetCameraLookEnabled(fieldControl and Evo.Has("3D")) end
 
     if Paused then
         TickPause(pressed)

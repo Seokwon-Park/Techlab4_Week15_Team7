@@ -25,7 +25,7 @@
 
 - **Turn Order**: Each round sorts all living active allies (up to 3) + all enemies (1-3) by `SPD` descending; ties favor allies, then lower slot index. Displayed in the top-left turn queue (**7 slots**, decided 2026-12-06): slot 1 is the unit acting now, followed by the rest of this round in its fixed order, then predicted next rounds (all living units re-sorted by their current `SPD`, same tie rule) repeated until the 7 slots are full, so a unit can appear more than once. A unit that finishes its turn leaves the top and reappears at its predicted next-round position; KO units are removed. Acting units are not dimmed or marked done.
 - **Actions**: `[1]` Attack (pick target -> ~1s timing bar -> `Space`), `[2]` Class Skill (consumes AP), `[3]` Priest 2nd Skill, `[5 / Q]` Swap. Melee moves to target and returns; ranged attacks in place.
-- **Shared Party AP**: Starts at **1** every battle (not carried across battles), max **5**. Attack `Perfect` gives `+1`, Parry gives `+1`. No per-hero MP, no Guard command, no items/potions.
+- **Per-Hero AP** (COMBAT-09; turn gain added 2026-12-07): each hero has their own AP, starting at **2** every battle (not carried across battles), max **9** (`AP_CONFIG` in `jrpg_data_party.lua`). A hero gains `+1` at the start of each of their own turns (`turnStartGain`, once per turn) and `+1` for a basic attack regardless of grade (`basicAttackGain`). Parry gives `+1`, and a preemptive strike gives every ally `+1`. No per-hero MP and no Guard command.
 
 ## 3. Battle Clock & Judgment Table
 
