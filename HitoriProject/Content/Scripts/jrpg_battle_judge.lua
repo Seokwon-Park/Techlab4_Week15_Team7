@@ -8,25 +8,17 @@
 --   - 2D 단계(스테이지 1~2): allowVertical=false 로 W/S 회피 차단
 
 local BattleClock = require("jrpg_battle_clock")
+local PartyData   = require("jrpg_data_party")
 
 local M = {}
 
+-- 판정 창·타임스톱 수치의 원본은 jrpg_data_party.lua JUDGE_CONFIG 하나다 (jrpg_fx.lua 히트스톱도 같은 표를 읽는다).
+-- 여기에는 그 표에 없는 판정기 전용 값만 두고, 나머지는 표를 그대로 덮어쓴다.
 M.DEFAULT_CONFIG = {
-    dodgeHalfMs       = 175.0,   -- 회피 판정 창 (±175ms)
-    parryHalfMs       = 105.0,   -- 쳐내기 판정 창 (±105ms)
-    attackPerfectMs   = 65.0,    -- 공격 Perfect ±65ms
-    attackGoodMs      = 145.0,   -- 공격 Good ±145ms
-    inputLockMs       = 260.0,   -- 판정 창 밖 오입력 시 잠금
     minWarnLeadMs     = 500.0,   -- 빨간 칸 예고 최소 0.5초
-    dodgeTimestopMs   = 140.0,   -- jrpg_fx.lua 동기화: DODGE 0.14s
-    parryTimestopMs   = 220.0,   -- jrpg_fx.lua 동기화: PARRY 0.22s
     postSequenceMs    = 320.0,   -- 마지막 타격 종료 후 시퀀스 마무리 대기
-
-    -- COMBAT-08 확정 규칙 (jrpg_data_party.lua JUDGE_CONFIG와 동일)
-    clampWindowToHalfInterval  = true,
-    confirmDamageAtWindowClose = true,
-    parryAoeApPerInput         = true,
 }
+for k, v in pairs(PartyData.JUDGE_CONFIG or {}) do M.DEFAULT_CONFIG[k] = v end
 
 M.CELL_PRESETS = {
     SINGLE     = { CENTER = true },

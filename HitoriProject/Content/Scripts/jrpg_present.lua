@@ -367,7 +367,13 @@ function P.OnDefenseJudge(result, opts)
     if r == "DODGE" or r == "PARRY" then
         UI.ShowJudgePopup(r)
         UI.PlayDefenseBurst(r)   -- 타이밍 링 자리에서 퍼지며 사라지는 효과
-        FX.OnDefenseJudge(r, opts.defender, opts.attacker)
+        if r == "PARRY" and UI.ShowParryCallout then
+            UI.ShowParryCallout(opts.defender, opts.attacker)
+        end
+        FX.OnDefenseJudge(r, opts.defender, opts.attacker, nil, {
+            parryCount = opts.parryCount,
+            isFinalParry = opts.isFinalParry,
+        })
     else
         FX.PlaySfx("hit")
         FX.PlayVfx("hit", opts.defender, { sourceActor = opts.attacker })
@@ -456,8 +462,8 @@ function P.OnBattleEvent(eventName, payload)
     end
 end
 
-function P.OnDamage(side, slot, value, isHeal)
-    UI.ShowDamageNumber(side, slot, value, isHeal)
+function P.OnDamage(side, slot, value, isHeal, element, opts)
+    UI.ShowDamageNumber(side, slot, value, isHeal, nil, element, opts)
     if isHeal then
         FX.PlaySfx("heal")
         local actor = (side == "ally") and S.Actors["BattleHero_" .. tostring(slot or 1)] or nil

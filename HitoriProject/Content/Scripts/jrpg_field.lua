@@ -7,6 +7,8 @@ local Text = require("jrpg_text")
 local Evo  = require("jrpg_evolution")
 local Checkpoint = require("jrpg_checkpoint")
 local EvoView = require("jrpg_evo_view")   -- 3D 숄더뷰를 대화 NPC 쪽으로 돌린다 (B, EVO-03)
+local EnemyData = require("jrpg_data_enemy")
+local VFX = require("jrpg_evo_vfx")
 
 local M = {}
 
@@ -184,9 +186,145 @@ function M.RestoreContinueCheckpoint()
     return true
 end
 
-local function StartEncounter(encounterId, returnPosition)
+local function StartEncounter(encounterId, returnPosition, opts)
     M.SaveCheckpoint(encounterId, returnPosition)
-    M.Flow.StartBattle(encounterId)
+    M.Flow.StartBattle(encounterId, opts)
+end
+
+-- COMBAT-09 (참고 1~2, 확정 4): 필드 좌클릭 전방 파동 선제 타격 (일반 잡몹 전용)
+local FieldWaveCooldown = 0.0
+local FieldWavePending = false
+
+local function IsBossEncounter(encId)
+    if encId == "boss" or encId == "final_boss_grad" then return true end
+    local enc = EnemyData.ENCOUNTER_DB and EnemyData.ENCOUNTER_DB[encId]
+    if enc then
+        if enc.isBoss then return true end
+        for _, eid in ipairs(enc.enemies or {}) do
+            local et = EnemyData.ENEMY_DB and EnemyData.ENEMY_DB[eid]
+            if et and (et.isBoss or et.kind == "boss" or et.kind == "final_boss") then return true end
+        end
+    end
+    local et = EnemyData.ENEMY_DB and EnemyData.ENEMY_DB[encId]
+    return (et and (et.isBoss or et.kind == "boss" or et.kind == "final_boss")) and true or false
+end
+
+local function CollectFieldMobTargets()
+    local list = {}
+    local seen = {}
+    for _, enc in ipairs(Encounters) do
+        if not IsBossEncounter(enc.id) and not Run.defeated[enc.id] then
+            local a = Actors[enc.actorName] or GetActorByName(enc.actorName)
+            if a and a:IsValid() then
+                seen[enc.id] = true
+                table.insert(list, { id = enc.id, actor = a, radius = enc.radius or 2.8 })
+            end
+        end
+    end
+    for encId, enc in pairs(EnemyData.ENCOUNTER_DB or {}) do
+        if not seen[encId] and enc.actorName and not IsBossEncounter(encId) and not Run.defeated[encId] then
+            local a = Actors[enc.actorName] or GetActorByName(enc.actorName)
+            if a and a:IsValid() then
+                table.insert(list, { id = encId, actor = a, radius = enc.radius or 2.8 })
+            end
+        end
+    end
+    return list
+end
+
+local function TriggerFieldStrikeWave(player)
+    if FieldWavePending or FieldWaveCooldown > 0 or S.State ~= "FIELD" then return end
+    FieldWaveCooldown = 0.55
+
+    -- 캐릭터 전방 파동 모션 + VFX + 사운드
+    local g = player.GetAnimGraph and player:GetAnimGraph()
+    if g then
+        g:SetBool("IsAttacking", true)
+        StartCoroutine(function()
+            local t = 0
+            while t < 0.35 do t = t + GetDeltaTime(); wait_frame() end
+            if player:IsValid() then
+                local gg = player:GetAnimGraph()
+                if gg then gg:SetBool("IsAttacking", false) end
+            end
+        end)
+    end
+    pcall(VFX.PlayFieldStrikeWave, player, { forward = 1.55, height = 1.05, scale = 1.20, force = true })
+    SafePlaySound(SOUNDS.heavy, 0.65, 1.35)
+    StartCameraShake(0.22)
+
+    if Run.encounterCooldown > 0 then return end
+
+    local pPos = player.Location
+    local yawRad = math.rad((player.Rotation and player.Rotation.yaw) or 0)
+    local fx, fy = math.cos(yawRad), math.sin(yawRad)
+    local waveCenter = FVector(pPos.x + fx * 1.9, pPos.y + fy * 1.9, pPos.z)
+    local hitRadius = 2.75
+
+    local bestMob, bestDist = nil, 999
+    for _, mob in ipairs(CollectFieldMobTargets()) do
+        local d = Dist2D(waveCenter, mob.actor.Location)
+        if d <= hitRadius and d < bestDist then
+            bestDist = d
+            bestMob = mob
+        end
+    end
+
+    if bestMob then
+        FieldWavePending = true
+        S.InputLock = 0.55
+        -- P2 #9 (영상 00:00~00:04): 파동 적중 순간 붉은/청록 충격파 + 꽃잎 소용돌이 + 0.25s 적 방향 돌진 펀치 + 히트스톱
+        pcall(VFX.PlayFieldStrikeWave, bestMob.actor, { forward = 0.0, height = 1.10, scale = 1.35, force = true })
+        pcall(VFX.PlayCounterBurst, bestMob.actor, { scale = 1.25, force = true })
+        SafePlaySound(SOUNDS.chime, 0.85, 1.25)
+        StartCameraShake(0.52)
+        if type(StartHitStop) == "function" then pcall(StartHitStop, 0.20, 0.12) end
+        local mobActor = bestMob.actor
+        local mobOrig = mobActor.Location
+        local kbDx, kbDy = mobOrig.x - pPos.x, mobOrig.y - pPos.y
+        local kbLen = math.sqrt(kbDx * kbDx + kbDy * kbDy)
+        local retPos = GetEncounterReturnPosition(pPos, mobOrig, bestMob.radius, Dist2D(pPos, mobOrig))
+        local hitId = bestMob.id
+        -- 3D에서는 StartScreenShatter가 얼어붙은 파동·꽃잎 프레임을 그대로 깨뜨리도록 검은 페이드를 생략한다
+        local is2D = not Evo.Has("3D")
+        if is2D and type(StartCameraFade) == "function" then
+            pcall(StartCameraFade, 0.0, 1.0, 0.25, 0.0, 0.0, 0.0, true)
+        end
+        -- #9: 0.12s 이즈아웃 몹 넉백(0.45m) + 0.25s 적 쪽 짧은 돌진 펀치를 같은 코루틴에서 부드럽게 보간
+        StartCoroutine(function()
+            local t = 0
+            local dur = 0.25
+            local kbDur = 0.12
+            while t < dur do
+                t = t + GetDeltaTime()
+                if kbLen > 0.01 then
+                    local nx, ny = kbDx / kbLen, kbDy / kbLen
+                    if mobActor and mobActor:IsValid() then
+                        local ku = math.min(1.0, t / kbDur)
+                        local kEase = 1.0 - (1.0 - ku) * (1.0 - ku)
+                        mobActor.Location = FVector(mobOrig.x + nx * 0.45 * kEase, mobOrig.y + ny * 0.45 * kEase, mobOrig.z)
+                    end
+                    if player and player:IsValid() then
+                        local u = math.min(1.0, t / dur)
+                        local step = 0.30 * math.sin(u * math.pi * 0.5)
+                        player.Location = FVector(pPos.x + nx * step, pPos.y + ny * step, pPos.z)
+                    end
+                end
+                wait_frame()
+            end
+            FieldWavePending = false
+            if S.State == "FIELD" then
+                StartEncounter(hitId, retPos, { preemptive = true })
+            else
+                -- P2 #9 버그 수정: 그사이 상태가 바뀌어 전투가 안 열렸으면 밀어 둔 몹과 플레이어 위치를 복원한다
+                if mobActor and mobActor:IsValid() then mobActor.Location = mobOrig end
+                if player and player:IsValid() then player.Location = pPos end
+                if is2D and type(StartCameraFade) == "function" then
+                    pcall(StartCameraFade, 1.0, 0.0, 0.2, 0.0, 0.0, 0.0, false)
+                end
+            end
+        end)
+    end
 end
 
 function M.Enter(showWelcomeToast)
@@ -232,7 +370,7 @@ function M.SelectSlot(idx)
             if Actors.Player and Actors.Player:IsValid() then
                 SafePlayVFX(Actors.FieldVFX, Actors.Player.Location + FVector(0, 0, 0.5), 1.5)
             end
-            ShowToast(string.format("🔄 파티원 교체! [%s] → 대기  /  [%s] 출전 합류!", outgoing.display, incoming.display), 3.4)
+            ShowToast(string.format("파티원 교체! [%s] → 대기  /  [%s] 출전 합류!", outgoing.display, incoming.display), 3.4)
         end
         return
     end
@@ -259,7 +397,7 @@ local function SwapFieldSlotWithReserve()
     if Actors.Player and Actors.Player:IsValid() then
         SafePlayVFX(Actors.FieldVFX, Actors.Player.Location + FVector(0, 0, 0.5), 1.5)
     end
-    ShowToast(string.format("🔄 파티원 교체! [%s] → 대기  /  [%s] 출전 합류!", outgoing.display, incoming.display), 3.4)
+    ShowToast(string.format("파티원 교체! [%s] → 대기  /  [%s] 출전 합류!", outgoing.display, incoming.display), 3.4)
 end
 
 function M.WarpToBoss()
@@ -377,6 +515,9 @@ function M.Tick(dt, pressed)
     if Run.encounterCooldown > 0 then
         Run.encounterCooldown = Run.encounterCooldown - dt
     end
+    if FieldWaveCooldown > 0 then
+        FieldWaveCooldown = math.max(0.0, FieldWaveCooldown - dt)
+    end
 
     if S.InputLock <= 0 then
         if pressed["1"] then M.SelectSlot(1)
@@ -386,7 +527,12 @@ function M.Tick(dt, pressed)
         elseif pressed["MouseClick"] then
             local nx, ny = Util.GetNormalizedMouse()
             local slot = Util.HitTestNormRects(UI.FIELD_PARTY_RECTS, nx, ny)
-            if slot then M.SelectSlot(slot) end
+            if slot then
+                M.SelectSlot(slot)
+            else
+                TriggerFieldStrikeWave(player)
+                if FieldWavePending then return end
+            end
         end
     end
 

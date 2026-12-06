@@ -379,7 +379,7 @@ end
 local SHATTER_CRACK_TIME = 0.35
 local SHATTER_FALL_TIME  = 1.1
 
-Field.Flow.StartBattle = function(enemyId)
+Field.Flow.StartBattle = function(enemyId, opts)
     -- 2D 세상(3D 해금 전): 달팽이 모양 검은 사각형이 바깥에서 안쪽으로 덮으며 전환
     if not S.HasEvoFeature("3d") then
         if UI.Is2DSpiralPlaying() then return end
@@ -389,13 +389,34 @@ Field.Flow.StartBattle = function(enemyId)
             S.LockedPlayerPos = Actors.Player.Location
         end
         UI.Play2DSpiralTransition(function()
-            Battle.Start(enemyId)
+            Battle.Start(enemyId, opts)
         end)
         return
     end
-    -- 3D 세상(3D 해금 후): 화면이 유리처럼 깨지며 전투 드러남
+    -- 3D 세상(3D 해금 후): 화면이 유리처럼 깨지며 전투 드러남 + 파편이 떨어질 때(#21) 카메라 앞 2.0m 꽃잎 소용돌이(#8)
     if StartScreenShatter then StartScreenShatter(0.5, 0.5, SHATTER_CRACK_TIME, SHATTER_FALL_TIME) end
-    Battle.Start(enemyId)
+    if Evo.Has("Audio") and FX and FX.PlaySfx then FX.PlaySfx("battle_transition") end
+    Battle.Start(enemyId, opts)
+    local okVfx, EvoVFX = pcall(require, "jrpg_evo_vfx")
+    if Evo.Has("Particle") and okVfx and EvoVFX and EvoVFX.PlayTransitionPetalVortex and Actors.BattleCamera and Actors.BattleCamera:IsValid() then
+        local delay = (EvoVFX.PetalVortexDelay ~= nil) and EvoVFX.PetalVortexDelay or (SHATTER_CRACK_TIME * 0.8)
+        if StartCoroutine and delay > 0 then
+            StartCoroutine(function()
+                local t = 0.0
+                while t < delay do
+                    local dt = GetDeltaTime()
+                    if type(dt) ~= "number" or dt <= 0 then dt = 0.016 end
+                    t = t + math.min(dt, 0.05)
+                    wait_frame()
+                end
+                if S.State == "BATTLE" and Actors.BattleCamera and Actors.BattleCamera:IsValid() then
+                    pcall(EvoVFX.PlayTransitionPetalVortex, Actors.BattleCamera)
+                end
+            end)
+        else
+            pcall(EvoVFX.PlayTransitionPetalVortex, Actors.BattleCamera)
+        end
+    end
 end
 local BlackFadePlaying = false
 
@@ -499,8 +520,17 @@ local function FreezeWorld()
     StartHitStop(PAUSE_FREEZE_REFRESH, PAUSE_FREEZE_DILATION)
 end
 
--- 필드·전투 중, 진화 연출·화면 전환·도움말이 아닐 때만 연다
+-- 전투 서브메뉴(기술·대상 선택·아이템·교체)에서는 Esc가 일시정지 대신 메뉴 뒤로 가기로 넘어가야 한다
+local BATTLE_SUBMENU_STATES = {
+    SKILL_MENU = true, SKILL_TARGET = true, ITEM_MENU = true, SWAP_MENU = true, PALADIN_TARGET = true,
+}
+
+-- 필드·전투 중, 진화 연출·화면 전환·도움말·전투 서브메뉴가 아닐 때만 연다
 local function CanPause()
+    if S.State == "BATTLE" and Battle.GetBattleState then
+        local b = Battle.GetBattleState()
+        if b and BATTLE_SUBMENU_STATES[b.subState] then return false end
+    end
     return (S.State == "FIELD" or S.State == "BATTLE")
         and not S.HelpOpen and S.InputLock <= 0
         and not EvoCut.IsPlaying() and not UI.Is2DSpiralPlaying()
@@ -516,6 +546,7 @@ local function OpenPause()
     end
     UI.TogglePause(true)
     UI.RefreshPauseMenu(PauseCursor)
+    if Battle and Battle.OnPauseChanged then Battle.OnPauseChanged(true) end
     SetMouseCursorVisible(true)
     FreezeWorld()
     S.InputLock = 0.15
@@ -528,6 +559,7 @@ local function ClosePause()
     Paused = false
     UI.ToggleSettings(false)
     UI.TogglePause(false)
+    if Battle and Battle.OnPauseChanged then Battle.OnPauseChanged(false) end
     StartHitStop(0.0, 1.0)
     SetMouseCursorVisible(not Evo.Has("3D"))
     S.InputLock = 0.15
