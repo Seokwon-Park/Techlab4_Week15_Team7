@@ -1,4 +1,4 @@
--- 필드 탐험 (소유: C): 이동 중 HUD, NPC와 오브젝트 상호작용, 적 조우, 필드 파티 교체
+-- 필드 탐험 (소유: C): 이동 중 HUD, 오브젝트 상호작용, 적 조우, 필드 파티 교체
 
 local S    = require("jrpg_session")
 local Util = require("jrpg_util")
@@ -6,7 +6,6 @@ local UI   = require("jrpg_ui")
 local Text = require("jrpg_text")
 local Evo  = require("jrpg_evolution")
 local Checkpoint = require("jrpg_checkpoint")
-local EvoView = require("jrpg_evo_view")   -- 3D 숄더뷰를 대화 NPC 쪽으로 돌린다 (B, EVO-03)
 local EnemyData = require("jrpg_data_enemy")
 local VFX = require("jrpg_evo_vfx")
 local Gates = require("jrpg_field_gates")  -- 정글 캠퍼스 스테이지 관문·숨은 길 (STAGE-10)
@@ -358,7 +357,7 @@ function M.Enter(showWelcomeToast)
     end
     ApplyFieldLeaderVisual()
     if showWelcomeToast then
-        ShowToast("마을 교관 NPC에게 [E]로 튜토리얼 전투 시작! ([Q] 대기 파티원 교체)", 4.8)
+        ShowToast(Text.FIELD_WELCOME_TOAST, 4.8)
     end
 end
 
@@ -472,27 +471,7 @@ end
 local function ExecuteFieldInteraction(target)
     if not target or S.State ~= "FIELD" then return end
 
-    -- 대화하는 동안 카메라는 그 NPC를 바라본 채 고정된다 (마우스 회전은 jrpg_main이 대화 중 끈다)
-    if target.kind == "INSTRUCTOR" or target.kind == "MEMBER1" or target.kind == "MEMBER2" then
-        EvoView.FaceFieldCameraTo(target.actor)
-    end
-
-    if target.kind == "INSTRUCTOR" then
-        S.State = "NPC_DIALOGUE"
-        local lines = Text.GetInstructorDialogue(Run.tutorialDone)
-        UI.StartDialogue(lines, false, function()
-            StartEncounter("tutorial")
-        end)
-
-    elseif target.kind == "MEMBER1" then
-        S.State = "NPC_DIALOGUE"
-        UI.StartDialogue(Text.NPC_MEMBER1_DIALOGUE, false, function() M.Enter(false) end)
-
-    elseif target.kind == "MEMBER2" then
-        S.State = "NPC_DIALOGUE"
-        UI.StartDialogue(Text.NPC_MEMBER2_DIALOGUE, false, function() M.Enter(false) end)
-
-    elseif target.kind == "CHEST" then
+    if target.kind == "CHEST" then
         if Run.chestOpened then
             ShowToast("이미 열어본 보물 상자입니다.", 2.2)
             return
@@ -574,9 +553,6 @@ function M.Tick(dt, pressed)
     UI.TickToast(dt)
 
     local candidates = {
-        { kind = "INSTRUCTOR", actor = Actors.NPC_Instructor, radius = 3.2, label = "[E] 교관과 대화 (튜토리얼 전투)" },
-        { kind = "MEMBER1",    actor = Actors.NPC_Member1,    radius = 3.0, label = "[E] 리나(대기 암살자)와 대화하기" },
-        { kind = "MEMBER2",    actor = Actors.NPC_Member2,    radius = 3.0, label = "[E] 브람(대기 버서커)과 대화하기" },
         { kind = "CHEST",      actor = Actors.Prop_Chest,     radius = 3.0, label = Run.chestOpened and "[E] 빈 보물 상자" or "[E] 황금 보물 상자 열기" },
         { kind = "HEAL",       actor = Actors.Prop_HealFountain, radius = 3.2, label = "[E] 회복의 샘 마시기 (5인 전원 100%)" },
         { kind = "VENDING",    actor = Actors.Prop_VendingMachine, radius = 2.6, label = "[E] 정글 음료 자판기 (파티 전원 회복)" },

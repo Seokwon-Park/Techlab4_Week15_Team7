@@ -957,10 +957,7 @@ function M.RefreshFieldHUD(pos)
         end
     end
 
-    local objective = Run.objectiveText or "목표: 엔진 속 적을 물리치고 보스에게서 다음 기능을 획득하세요."
-    if not Run.objectiveText and not Run.tutorialDone then
-        objective = "목표: 첫 전투에서 공격 타이밍[SPACE]과 회피[A/D]·쳐내기[E]를 익히세요."
-    end
+    local objective = Run.objectiveText or Text.FIELD_OBJECTIVE_DEFAULT
 
     local liveScore = S.ComputeScoreBreakdown and S.ComputeScoreBreakdown().total or 0
     SetChildText(W.FieldHUD, "ZoneTitle", zoneName)
