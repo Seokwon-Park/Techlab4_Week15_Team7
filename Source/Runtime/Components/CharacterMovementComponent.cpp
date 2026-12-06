@@ -55,6 +55,31 @@ bool UCharacterMovementComponent::IsWalkable(const FHitResult& Hit) const
 	return Hit.ImpactNormal.Z > KINDA_SMALL_NUMBER && Hit.ImpactNormal.Z >= WalkableFloorZ;
 }
 
+bool UCharacterMovementComponent::IsWalkableFloor(const FHitResult& Hit) const
+{
+	if (IsWalkable(Hit))
+		return true;
+	if (!Hit.bBlockingHit || Hit.ImpactNormal.Z <= KINDA_SMALL_NUMBER)
+		return false;
+
+	FPhysicsScene* Physics = CanUseFloor() ? GetWorld()->GetPhysicsScene() : nullptr;
+	if (!Physics)
+		return false;
+
+	// PhysX 캡슐 sweep의 노멀은 접점에서 캡슐 쪽을 향한다. 계단 앞턱 모서리에 닿으면 기울어
+	// 걸을 수 없는 면으로 보이므로, 접점에서 캡슐 반대쪽(턱 너머 디딤면)으로 조금 옮겨 위에서 쏴 본다
+	constexpr float EdgeProbeCm = 2.0f;
+	const float Probe = EdgeProbeCm * CmToWorld;
+	const FVector Center = UpdatedComponent->GetWorldLocation();
+	const FVector Away = FVector(Hit.ImpactPoint.X - Center.X, Hit.ImpactPoint.Y - Center.Y, 0.0f).GetSafeNormal();
+	const FVector Origin = Hit.ImpactPoint + Away * Probe + FVector(0.0f, 0.0f, Probe);
+
+	FHitResult SurfaceHit;
+	if (!Physics->Raycast(FRay(Origin, FVector(0.0f, 0.0f, -1.0f)), 2.0f * Probe, SurfaceHit, GetOwner()))
+		return false;
+	return IsWalkable(SurfaceHit);
+}
+
 bool UCharacterMovementComponent::MoveUpdatedComponent(const FVector& Delta, const FRotator& NewRotation,
 	bool bSweep, FHitResult* OutHit)
 {
@@ -159,7 +184,7 @@ void UCharacterMovementComponent::PhysFalling(float DeltaTime)
 	if (MoveUpdatedComponent(FVector(0.0f, 0.0f, DeltaZ), Rotation, true, &Hit))
 		return;
 
-	if (IsWalkable(Hit))
+	if (IsWalkableFloor(Hit))
 	{
 		ProcessLanded(Hit);
 		return;
@@ -190,7 +215,7 @@ bool UCharacterMovementComponent::FindFloor(float SweepDistance, FFindFloorResul
 	OutFloor.bBlockingHit = true;
 	// 겹친 채 시작했으면 그 깊이만큼 음수
 	OutFloor.FloorDist = Hit.Distance - Hit.PenetrationDepth;
-	OutFloor.bWalkableFloor = IsWalkable(Hit);
+	OutFloor.bWalkableFloor = IsWalkableFloor(Hit);
 	OutFloor.HitResult = Hit;
 	return true;
 }
@@ -476,7 +501,7 @@ bool UCharacterMovementComponent::StepUp(const FVector& Delta)
 
 	FHitResult DownHit(1.0f);
 	MoveUpdatedComponent(FVector(0.0f, 0.0f, -(RaisedZ + MAX_FLOOR_DIST * CmToWorld)), Rotation, true, &DownHit);
-	if (!DownHit.bBlockingHit || !IsWalkable(DownHit))
+	if (!DownHit.bBlockingHit || !IsWalkableFloor(DownHit))
 		return Revert();
 
 	const float FootZ = Start.Z - GetCapsuleHalfHeight();
