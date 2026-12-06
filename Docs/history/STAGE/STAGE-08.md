@@ -29,7 +29,7 @@
   - `BGM_Field`, `BGM_Battle`, `BGM_Boss` and `BGM_Ending` each have one AudioComponent with `bAutoActivate` false, looping, volume 0.22, playing `Content/Sounds/BGM/BGM_*.wav`.
   - `Prop_VendingMachine` is a red placeholder cube next to the player start (`VENDING_LOCATION`). `[E]` restores HP and MP for all five party members (`jrpg_field.lua` `VENDING`, looked up in `jrpg_main.lua`).
 - **Not done here**
-  - Stage groups, mob and boss placement, and game progression moved to [STAGE-09](../../backlog/STAGE-09.md).
+  - Stage groups, mob and boss placement, and game progression moved to [STAGE-09](STAGE-09.md).
   - The prototype village NPCs, enemies and props and the `EvoPath_*` / `EvoReveal_*` reveal actors are not in the campus.
 
 ## Verification
