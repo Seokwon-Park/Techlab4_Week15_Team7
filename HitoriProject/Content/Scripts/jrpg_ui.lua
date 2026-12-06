@@ -274,7 +274,52 @@ local function ResetChildTransform(root, name)
 end
 
 -- 전투 명령 줄: "[키]  설명" 문자열의 키는 키캡 상자에, 설명은 글자 칸에 쓴다 (참고: 붓 메뉴의 키캡)
-local CMD_CAP_X, CMD_CAP_H, CMD_CAP_GAP = 10.0, 38.0, 10.0
+-- 명령 줄 배치 (이 파일은 지역 변수 200개 한도에 닿아 있어 표 하나에 모은다)
+local CmdLayout = {
+    capX = 10.0, capH = 38.0, capGap = 10.0,   -- 키캡 상자
+    -- 위젯 글자 크기. 긴 설명은 줄 너비에 맞게 줄인다 (가장 작게 minFont)
+    font = { Attack = 18.0, Skill = 18.0, Skill2 = 17.5, Item = 17.5, Switch = 17.5 },
+    minFont = 12.0,
+    rowW = 0.88 * (0.59 - 0.315) * DESIGN_W,   -- 줄 너비: 패널(위젯 앵커 0.315~0.59)의 0.88
+    tailPad = 40.0,                            -- 붓 띠 오른쪽 끝은 거칠어서 글자를 두지 않는다
+    order = { "Attack", "Skill", "Skill2", "Item", "Switch" },
+}
+
+-- 글자 폭 어림 (Galmuri11: 한글·기호는 1칸, ASCII는 약 0.58칸)
+function CmdLayout.TextWidth(text, size)
+    local w = 0.0
+    for i = 1, #text do
+        local b = string.byte(text, i)
+        if b < 0x80 then w = w + 0.58 elseif b >= 0xC0 then w = w + 1.0 end
+    end
+    return w * size
+end
+
+function CmdLayout.FitLabel(lbl, sfx, text, left)
+    if not (lbl and lbl.SetFontSize) then return end
+    local base = CmdLayout.font[sfx] or 17.5
+    local avail = CmdLayout.rowW - left - CmdLayout.tailPad
+    local need = CmdLayout.TextWidth(text, base)
+    local size = (need > avail) and math.max(CmdLayout.minFont, base * avail / need) or base
+    pcall(function() lbl:SetFontSize(size) end)
+end
+
+-- 보이는 명령 줄을 위에서부터 고르게 놓는다. 5줄이면 간격을 좁혀 기울인 띠끼리 겹치지 않게 한다
+function CmdLayout.ArrangeRows()
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local shown = {}
+    for _, sfx in ipairs(CmdLayout.order) do
+        local b = W.Battle:Find("Btn" .. sfx)
+        if b and b.Visible then table.insert(shown, b) end
+    end
+    local many = #shown >= 5
+    local y0, dy, dx = many and 0.20 or 0.24, many and 0.18 or 0.20, many and 0.03 or 0.035
+    for i, b in ipairs(shown) do
+        local x = dx * (i - 1)
+        local y = y0 + dy * (i - 1)
+        if b.SetAnchors then b:SetAnchors(x, y, x + 0.88, y) end
+    end
+end
 local CmdCapShown = {}   -- 줄 이름 -> 키캡이 있는지 (붓 등장 연출이 투명도를 정할 때 본다)
 local function SetCommandLabel(sfx, text)
     if not (W.Battle and W.Battle:IsValid()) then return end
@@ -287,19 +332,23 @@ local function SetCommandLabel(sfx, text)
         SetChildOpacity(W.Battle, "KeyCap_" .. sfx, 0.0)
         SetChildOpacity(W.Battle, "KeyCapTxt_" .. sfx, 0.0)
         if lbl then lbl:SetOffsets(58, 0, 16, 0) end
+        CmdLayout.FitLabel(lbl, sfx, tostring(text), 58)
         SetChildText(W.Battle, "Lbl" .. sfx, text)
         return
     end
     key = key:gsub("%s+", "")
-    local capW = math.max(CMD_CAP_H, 16.0 + 11.0 * #key)
-    cap:SetOffsets(CMD_CAP_X, -CMD_CAP_H * 0.5, capW, CMD_CAP_H)
-    capTxt:SetOffsets(CMD_CAP_X, -CMD_CAP_H * 0.5, capW, CMD_CAP_H)
+    local capX, capH = CmdLayout.capX, CmdLayout.capH
+    local capW = math.max(capH, 16.0 + 11.0 * #key)
+    cap:SetOffsets(capX, -capH * 0.5, capW, capH)
+    capTxt:SetOffsets(capX, -capH * 0.5, capW, capH)
     capTxt:SetText(SanitizeGlyphs(key))
     if not CmdCapShown[sfx] then
         CmdCapShown[sfx] = true
         cap.Opacity, capTxt.Opacity = 1.0, 1.0
     end
-    if lbl then lbl:SetOffsets(CMD_CAP_X + capW + CMD_CAP_GAP, 0, 16, 0) end
+    local left = capX + capW + CmdLayout.capGap
+    if lbl then lbl:SetOffsets(left, 0, 16, 0) end
+    CmdLayout.FitLabel(lbl, sfx, rest, left)
     SetChildText(W.Battle, "Lbl" .. sfx, rest)
 end
 
@@ -1296,11 +1345,12 @@ function M.RefreshBattle(Battle, active, turnOrder)
 
         local btnItem = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnItem")
         local btnSw   = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
-        local items   = Run.items or { greentea_latte = 2, sweetpotato_latte = 2, ginger_tea = 2 }
+        local items   = Run.items or { greentea_latte = 2, sweetpotato_latte = 2, ginger_tea = 2, hot_choco = 2 }
         local itemCatalog = {
             { id = "greentea_latte",    label = "시그니처 정글 그린티 라떼  (HP+50% · AP+2)" },
             { id = "sweetpotato_latte", label = "핫 군고구마 라떼  (전원 HP+35%)" },
             { id = "ginger_tea",        label = "핫 생강차  (HP -25%)" },
+            { id = "hot_choco",         label = "핫 초코  (쓰러진 동료 부활 · HP 50%)" },
         }
         local availItems = {}
         local totalItems = 0
@@ -1313,11 +1363,12 @@ function M.RefreshBattle(Battle, active, turnOrder)
         end
 
         if Battle.subState == "ITEM_MENU" then
-            -- 0개인 아이템은 숨기고 보유 중인 아이템만 1, 2, 3번 슬롯으로 당겨서 표시
+            -- 0개인 아이템은 숨기고 보유 중인 아이템만 1~4번 슬롯으로 당겨서 표시
             local slots = {
                 { btn = "BtnAttack", key = "Attack" },
                 { btn = "BtnSkill",  key = "Skill"  },
                 { btn = "BtnSkill2", key = "Skill2" },
+                { btn = "BtnItem",   key = "Item"   },
             }
             for idx, s in ipairs(slots) do
                 local it = availItems[idx]
@@ -1326,14 +1377,18 @@ function M.RefreshBattle(Battle, active, turnOrder)
                     SetCommandLabel(s.key, string.format("[%d]  %s  x%d", idx, it.label, it.count))
                 end
             end
-            SetChildVisible(W.Battle, "BtnItem", false)
-            local swAnchors = (#availItems >= 3) and { 0.105, 0.84, 0.985, 0.84 }
+            if btnItem and btnItem.SetAnchors then
+                btnItem:SetAnchors(0.095, 0.78, 0.975, 0.78)
+            end
+            local swAnchors = (#availItems >= 4) and { 0.115, 0.94, 0.995, 0.94 }
+                or (#availItems == 3) and { 0.105, 0.84, 0.985, 0.84 }
                 or (#availItems == 2) and { 0.070, 0.64, 0.950, 0.64 }
                 or { 0.045, 0.44, 0.925, 0.44 }
             if btnSw and btnSw.SetAnchors then
                 btnSw:SetAnchors(swAnchors[1], swAnchors[2], swAnchors[3], swAnchors[4])
             end
             SetCommandLabel("Switch", "[Q]  뒤로")
+            CmdLayout.ArrangeRows()
             return
         end
 
@@ -1360,6 +1415,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
             local backY = M.SkillCard.LAYOUT[#skills][2] + M.SkillCard.BACK_GAP
             if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.105, backY, 0.985, backY) end
             SetCommandLabel("Switch", "[Q]  뒤로")
+            CmdLayout.ArrangeRows()
             return
         end
 
@@ -1371,6 +1427,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
         if btnSw   and btnSw.SetAnchors   then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
 
         SetCommandLabel("Switch", string.format("[5 / Q]  파티원 교체  (대기 %d인)", #Run.reserve))
+        CmdLayout.ArrangeRows()
     end
 end
 
@@ -2134,7 +2191,7 @@ local CMD_ROW_DELAY  = 0.06   -- 줄마다 늦추는 시간
 local CMD_LABEL_SEC  = 0.18   -- 글자가 떠오르는 시간
 local CMD_SWASH_SEC  = 0.36   -- 뒤의 큰 붓 자국이 번지는 시간
 local CMD_CAP_SEC    = 0.14   -- 키캡이 찍히는 시간
-local CMD_RIBBON_SLANT = 30   -- 기울인 붓 띠가 버튼 아래로 내려가는 높이 (디자인 px, 위젯 RibbonBg_* Offsets.W와 같다)
+local CMD_RIBBON_SLANT = 16   -- 기울인 붓 띠가 버튼 아래로 내려가는 높이 (디자인 px, 위젯 RibbonBg_* Offsets.W와 같다)
 -- 명령을 고르면 그 줄 뒤에서 먹물이 퍼진다 (CmdInkSplash: 루트, 패널 바로 아래 ZOrder 3이라 글자를 가리지 않고 패널이 숨어도 남는다)
 local CMD_INK_BURST_SEC = 0.16   -- 먹물이 퍼지는 시간
 local CMD_INK_FADE_SEC  = 0.34   -- 퍼진 뒤 사라지는 시간
@@ -3544,6 +3601,13 @@ local function ApplyBattleSkin(tier)
     for _, sfx in ipairs({ "Attack", "Skill", "Skill2", "Item", "Switch" }) do
         local rb = root:Find("RibbonBg_" .. sfx)
         if rb then rb:SetOffsets(0, 0, 0, (tier == 0) and 0 or -CMD_RIBBON_SLANT) end
+        -- 마우스를 올리면 버튼 크기의 네모가 칠해지는데, 기울인 띠 위에서는 어긋나 보여서 Tier 1+에서는 끈다
+        local btn = root:Find("Btn" .. sfx)
+        if btn and btn.SetHoveredColor then
+            local a = (tier == 0) and 1.0 or 0.0
+            btn:SetHoveredColor(0.36, 0.92, 0.52, 0.12 * a)
+            btn:SetPressedColor(0.36, 0.92, 0.52, 0.22 * a)
+        end
     end
     -- 초상화: Tier 0은 직업 대표 색 단색 블록, Tier 1+는 원래 그림
     for i = 1, 3 do
