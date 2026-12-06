@@ -1,0 +1,9 @@
+newmtl Finish_000
+Kd 0.2039 0.2196 0.2353
+d 1
+map_Kd ../Finishes/Metal.png
+
+newmtl Finish_001
+Kd 0.2941 0.3098 0.3333
+d 1
+map_Kd ../Finishes/Metal.png

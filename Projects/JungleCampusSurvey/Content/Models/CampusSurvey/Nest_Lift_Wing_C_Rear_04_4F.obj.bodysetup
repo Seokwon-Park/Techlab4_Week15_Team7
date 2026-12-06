@@ -1,0 +1,133 @@
+{
+  "Properties": {},
+  "BoneName": "",
+  "PhysicsType": 0,
+  "bOverrideMass": false,
+  "MassInKgOverride": 0,
+  "Friction": 0.6,
+  "Restitution": 0,
+  "BoxElems": [
+    {
+      "Center": {
+        "X": 0.0,
+        "Y": -1.23,
+        "Z": 0.0
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 2.44,
+      "Y": 0.16,
+      "Z": 3.46
+    },
+    {
+      "Center": {
+        "X": -1.14,
+        "Y": 0.0,
+        "Z": 0.0
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 0.16,
+      "Y": 2.3,
+      "Z": 3.46
+    },
+    {
+      "Center": {
+        "X": 1.14,
+        "Y": 0.0,
+        "Z": 0.0
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 0.16,
+      "Y": 2.3,
+      "Z": 3.46
+    },
+    {
+      "Center": {
+        "X": -0.8975,
+        "Y": 1.23,
+        "Z": 0.0
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 0.645,
+      "Y": 0.16,
+      "Z": 3.46
+    },
+    {
+      "Center": {
+        "X": 0.8975,
+        "Y": 1.23,
+        "Z": 0.0
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 0.645,
+      "Y": 0.16,
+      "Z": 3.46
+    },
+    {
+      "Center": {
+        "X": 0.0,
+        "Y": 1.23,
+        "Z": 1.2
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 1.15,
+      "Y": 0.16,
+      "Z": 1.06
+    },
+    {
+      "Center": {
+        "X": -0.2915,
+        "Y": 1.23,
+        "Z": -0.4125
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 0.567,
+      "Y": 0.16,
+      "Z": 2.165
+    },
+    {
+      "Center": {
+        "X": 0.2915,
+        "Y": 1.23,
+        "Z": -0.4125
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 0.567,
+      "Y": 0.16,
+      "Z": 2.165
+    }
+  ],
+  "SphereElems": [],
+  "SphylElems": []
+}

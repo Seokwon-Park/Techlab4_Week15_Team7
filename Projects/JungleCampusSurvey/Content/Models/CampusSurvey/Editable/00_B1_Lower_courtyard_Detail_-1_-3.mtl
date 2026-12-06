@@ -1,0 +1,9 @@
+newmtl Finish_000
+Kd 0.8 0.8196 0.8314
+d 1
+map_Kd ../../../Materials/light-grey-marble-1k.jpg
+
+newmtl Finish_001
+Kd 0.2549 0.2941 0.3137
+d 1
+map_Kd ../Finishes/Metal.png

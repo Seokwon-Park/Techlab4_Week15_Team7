@@ -126,6 +126,7 @@ protected:
 	bool MoveUpdatedComponent(const FVector& Delta, const FRotator& NewRotation, bool bSweep, FHitResult* OutHit) override;
 	// 바닥 판정. SweepDistance만큼 아래로 쏴서 바닥을 찾는다. OutFloor는 바닥 정보
 	bool FindFloor(float SweepDistance, FFindFloorResult& OutFloor) const;
+	bool FindWalkableEdgeTop(const FVector& CapsuleCenter, const FHitResult& EdgeHit, FHitResult& OutTop) const;
 	// 부딪힌 지점이 발에서 MaxStepHeight 이내인지 검사
 	bool CanStepUp(const FHitResult& Hit) const;
 	// 올라감 -> 전진 -> 내려감 시도, 걸을 수 있는 면에 내려서면 true, 아니면 false

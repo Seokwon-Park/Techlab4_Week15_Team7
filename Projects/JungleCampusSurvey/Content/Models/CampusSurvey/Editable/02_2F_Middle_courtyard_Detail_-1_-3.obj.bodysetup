@@ -1,0 +1,58 @@
+{
+  "Properties": {},
+  "BoneName": "",
+  "PhysicsType": 0,
+  "bOverrideMass": false,
+  "MassInKgOverride": 0,
+  "Friction": 0.5,
+  "Restitution": 0.1,
+  "BoxElems": [
+    {
+      "Center": {
+        "X": 0.008999,
+        "Y": -0.0,
+        "Z": -1.51
+      },
+      "Rotation": {
+        "Pitch": -0.0,
+        "Yaw": -180.0,
+        "Roll": 0.0
+      },
+      "X": 0.27,
+      "Y": 24.799999,
+      "Z": 0.77
+    },
+    {
+      "Center": {
+        "X": -0.008999,
+        "Y": -0.0,
+        "Z": 1.425
+      },
+      "Rotation": {
+        "Pitch": -0.0,
+        "Yaw": -180.0,
+        "Roll": 0.0
+      },
+      "X": 0.27,
+      "Y": 24.799999,
+      "Z": 0.94
+    },
+    {
+      "Center": {
+        "X": -0.011002,
+        "Y": -0.0,
+        "Z": -0.085
+      },
+      "Rotation": {
+        "Pitch": -0.0,
+        "Yaw": -180.0,
+        "Roll": 0.0
+      },
+      "X": 0.034,
+      "Y": 24.799999,
+      "Z": 2.08
+    }
+  ],
+  "SphereElems": [],
+  "SphylElems": []
+}

@@ -1,0 +1,88 @@
+{
+  "Properties": {},
+  "BoneName": "",
+  "PhysicsType": 0,
+  "bOverrideMass": false,
+  "MassInKgOverride": 0,
+  "Friction": 0.5,
+  "Restitution": 0.1,
+  "BoxElems": [
+    {
+      "Center": {
+        "X": -0.0,
+        "Y": 0.6675,
+        "Z": 0.006001
+      },
+      "Rotation": {
+        "Pitch": -0.0,
+        "Yaw": -180.0,
+        "Roll": 0.0
+      },
+      "X": 0.32,
+      "Y": 0.75,
+      "Z": 3.55
+    },
+    {
+      "Center": {
+        "X": -0.0,
+        "Y": 1.9275,
+        "Z": 0.0
+      },
+      "Rotation": {
+        "Pitch": -0.0,
+        "Yaw": -180.0,
+        "Roll": 0.0
+      },
+      "X": 0.034,
+      "Y": 1.77,
+      "Z": 2.902
+    },
+    {
+      "Center": {
+        "X": -0.0,
+        "Y": -0.0525,
+        "Z": 0.006001
+      },
+      "Rotation": {
+        "Pitch": -0.0,
+        "Yaw": -180.0,
+        "Roll": 0.0
+      },
+      "X": 0.32,
+      "Y": 0.69,
+      "Z": 3.55
+    },
+    {
+      "Center": {
+        "X": -0.0,
+        "Y": -2.317501,
+        "Z": 0.006001
+      },
+      "Rotation": {
+        "Pitch": -0.0,
+        "Yaw": -180.0,
+        "Roll": 0.0
+      },
+      "X": 0.32,
+      "Y": 0.78,
+      "Z": 3.55
+    },
+    {
+      "Center": {
+        "X": -0.0,
+        "Y": -1.1625,
+        "Z": 0.0
+      },
+      "Rotation": {
+        "Pitch": -0.0,
+        "Yaw": -180.0,
+        "Roll": 0.0
+      },
+      "X": 0.034,
+      "Y": 1.53,
+      "Z": 2.902
+    }
+  ],
+  "SphereElems": [],
+  "SphylElems": []
+}

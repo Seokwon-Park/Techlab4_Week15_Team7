@@ -1,0 +1,14 @@
+newmtl Finish_000
+Kd 0.7451 0.6431 0.502
+d 1
+map_Kd ../Finishes/Wood.png
+
+newmtl Finish_001
+Kd 0.9373 0.8941 0.7882
+d 1
+map_Kd ../Finishes/Paint.png
+
+newmtl Finish_002
+Kd 0.498 0.4235 0.3373
+d 1
+map_Kd ../Finishes/Paint.png

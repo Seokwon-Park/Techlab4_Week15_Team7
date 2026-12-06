@@ -1,0 +1,24 @@
+newmtl Finish_000
+Kd 0.3333 0.3569 0.3333
+d 1
+map_Kd ../../../Materials/light-grey-marble-1k.jpg
+
+newmtl Finish_001
+Kd 0.2235 0.2392 0.2314
+d 1
+map_Kd ../Finishes/Metal.png
+
+newmtl Finish_002
+Kd 0.7686 0.7608 0.7294
+d 1
+map_Kd ../../../Materials/light-grey-marble-1k.jpg
+
+newmtl Finish_003
+Kd 0.7137 0.7098 0.6784
+d 1
+map_Kd ../../../Materials/light-grey-marble-1k.jpg
+
+newmtl Finish_004
+Kd 0.7529 0.7137 0.6314
+d 1
+map_Kd ../../../Materials/light-grey-marble-1k.jpg

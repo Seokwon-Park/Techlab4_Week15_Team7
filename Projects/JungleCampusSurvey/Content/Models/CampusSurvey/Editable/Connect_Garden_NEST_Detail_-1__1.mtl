@@ -1,0 +1,4 @@
+newmtl Finish_000
+Kd 0.5804 0.5216 0.4392
+d 1
+map_Kd ../Finishes/Soil.png

@@ -1,0 +1,4 @@
+newmtl Finish_000
+Kd 0.4118 0.4824 0.4706
+d 1
+map_Kd ../Finishes/Paint.png

@@ -1,0 +1,53 @@
+newmtl Finish_000
+Kd 0.892 0.9082 0.8701
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
+
+newmtl Finish_001
+Kd 0.8842 0.9019 0.868
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
+
+newmtl Finish_002
+Kd 0.8708 0.8934 0.8652
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
+
+newmtl Finish_003
+Kd 0.9033 0.9118 0.8729
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
+
+newmtl Finish_004
+Kd 0.892 0.9104 0.8793
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
+
+newmtl Finish_005
+Kd 0.892 0.9082 0.8701
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
+
+newmtl Finish_006
+Kd 0.8892 0.8807 0.8701
+d 1
+map_Kd ../../../Materials/oak-bark_1k_color.jpg
+map_bump ../../../Materials/oak-bark_1k_normaldx.jpg
+
+newmtl Finish_007
+Kd 0.8941 0.8856 0.8751
+d 1
+map_Kd ../../../Materials/oak-bark_1k_color.jpg
+map_bump ../../../Materials/oak-bark_1k_normaldx.jpg
+
+newmtl Finish_008
+Kd 0.8941 0.8856 0.8751
+d 1
+map_Kd ../../../Materials/oak-bark_1k_color.jpg
+map_bump ../../../Materials/oak-bark_1k_normaldx.jpg

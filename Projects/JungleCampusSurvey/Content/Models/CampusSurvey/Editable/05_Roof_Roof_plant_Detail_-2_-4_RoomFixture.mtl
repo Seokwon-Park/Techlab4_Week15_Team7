@@ -1,0 +1,9 @@
+newmtl Finish_000
+Kd 0.2863 0.3255 0.3176
+d 1
+map_Kd ../Finishes/CoatedMetal.png
+
+newmtl Finish_001
+Kd 0.4471 0.4745 0.4745
+d 1
+map_Kd ../Finishes/CoatedMetal.png

@@ -4,6 +4,7 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from math import atan2, ceil, cos, degrees, floor, hypot, pi, sin
 from random import Random
+from base import basement_court_right
 from court_stair import approach_grade
 import court_garden
 import arrival_markings
@@ -14,6 +15,10 @@ from hitori_scene import engine_point, scene_component, vec
 
 ORIGIN = (-68.4, -133.1, 0.0)
 COLUMNS, ROWS, CELL = 193, 257, .9
+NATIVE_COLUMNS, NATIVE_ROWS, NATIVE_CELL = 769, 1025, .225
+NATIVE_TERRAIN_NAME = "Terrain_Heightfield_225mm"
+# Align the grade transitions to the 30 cm side walls on both sides.
+NATIVE_ORIGIN = (ORIGIN[0]+.075, ORIGIN[1], ORIGIN[2])
 GROUND = "#7b8663"
 GARDEN_PAVING = "#A3A5AE"
 ROAD_PAVING = "#696C79"
@@ -472,14 +477,22 @@ def nest_east_landing(x, y, level):
     return level + min(0.0, -.48 - level) * width * depth
 
 
-def surrounding_grade(x, y):
+def surrounding_grade(x, y, *, fine_foundation=False):
     if NEST_OPEN <= y <= NEST_BACK and abs(x) <= 33:
         if GARDEN_LEFT <= x <= GARDEN_RIGHT and y <= GARDEN_BACK:
             return nest_grade(x, y)
         return nest_east_landing(x, y, -.38)
     if -56.62 < y < NEST_OPEN and abs(x) < BASE_SIDE_GRADE_EDGE:
-        frontage = smooth((y + 56.62) / .90)
-        sides = 1 - smooth((abs(x) - BASE_SIDE_GRID_EDGE) / (BASE_SIDE_GRADE_EDGE - BASE_SIDE_GRID_EDGE))
+        if fine_foundation:
+            # Put the transition in the foundation wall instead of the
+            # public paving. The buried-to-exterior columns are
+            # [-32.775, -33.0] on the west and [32.7, 32.925] on the east.
+            frontage = smooth((y + 55.925) / NATIVE_CELL)
+            inside = 32.775 if x < 0 else 32.7
+            sides = 1 - smooth((abs(x) - inside) / NATIVE_CELL)
+        else:
+            frontage = smooth((y + 56.62) / .90)
+            sides = 1 - smooth((abs(x) - BASE_SIDE_GRID_EDGE) / (BASE_SIDE_GRADE_EDGE - BASE_SIDE_GRID_EDGE))
         rear = 1 - smooth((y - .10) / 1.80)
         footprint = frontage * sides * rear
         subgrade = FRONT_LEVEL + (-5.48 - FRONT_LEVEL) * footprint
@@ -596,8 +609,15 @@ def cross_surface(x,y):
     return design+(coarse-design)*smooth(top)
 
 
-def grade(x,y):
-    level = surrounding_grade(x,y)
+def grade(x,y, *, fine_foundation=False):
+    level = surrounding_grade(x,y,fine_foundation=fine_foundation)
+    if fine_foundation and 32.7-.00001 <= abs(x) < BASE_SIDE_GRADE_EDGE:
+        # The crossing subbase used to keep the entire exterior strip low
+        # even after the foundation cut had moved into the wall.
+        if BASE_FRONT_EDGE <= y <= 1.90:
+            return level
+        if 1.90 < y <= CROSS_GRADE_NORTH:
+            return cross_surface(x,y)
     if abs(y-CROSS_GRADE_NORTH)<1.e-7 and abs(x)<=CROSS_GRADE_WIDTH+.001:
         return cross_surface(x,CROSS_GRADE_NORTH)
     if not (CROSS_GRADE_SOUTH<y<CROSS_GRADE_NORTH and abs(x)<CROSS_GRADE_WIDTH):
@@ -609,7 +629,15 @@ def grade(x,y):
     edge = interpolate(min(y,0),EAST_COURT_EDGE)
     if y<1.95 and (x < -17.0+2.25 or x > edge-2.50):
         limit = level if y < -.01 else -5.48+(level+5.48)*smooth(y/1.95)
-        return min(subbase,limit)
+        result = min(subbase,limit)
+        if fine_foundation and B1_Y < y < -.225 and 0 < x < 32.7:
+            # Do not carry the courtyard's raised stair bedding into the
+            # cafeteria. Start the cut at the fixed glazing and use the
+            # below-floor value throughout the occupied side of the shell.
+            distance = x-basement_court_right(y)
+            depth = smooth((distance+.225)/.225)*smooth((y-B1_Y)/.45)*smooth((-.225-y)/.45)
+            result -= max(0.,result-(-5.48))*depth
+        return result
     # The exact finish spans the native 0.9 m and alternative 1.8 m grids.
     # Leave just enough bedding for a coarse diagonal at a landing break.
     return subbase
@@ -646,8 +674,8 @@ def terrain(scene, material):
               for j in range(ROWS) for i in range(COLUMNS)]
     elevations = tuple(grade(x, y) for x, y in points)
     folder = "Site/Terrain Versions"
-    scene.terrain("Terrain_Heightfield_90cm", COLUMNS, ROWS, elevations, ORIGIN, CELL,
-                  folder, material=material, visible=True, collision=False)
+    scene.terrain(NATIVE_TERRAIN_NAME, NATIVE_COLUMNS, NATIVE_ROWS, native_elevations(), NATIVE_ORIGIN, NATIVE_CELL,
+                  folder, material=material, visible=True, collision=True)
     indices = tuple(j*COLUMNS+i for j in range(0, ROWS, 2) for i in range(0, COLUMNS, 2))
     vertices = [(*points[k], elevations[k]) for k in indices]
     uvs = [((k // COLUMNS) / (ROWS - 1), (k % COLUMNS) / (COLUMNS - 1)) for k in indices]
@@ -660,21 +688,9 @@ def terrain(scene, material):
                collision=False, texture="Garden_Surface.png", uvs=uvs)
 
 
-def foundation_backfill(scene):
-    # A heightfield cannot turn vertically at the basement wall within a
-    # coarse cell. Continue the same exterior surface up to the wall; the
-    # extra width is restricted to the small area affected by that cell.
-    street = ((-BASE_SIDE_GRADE_EDGE, BASE_FRONT_GRADE_EDGE), (BASE_SIDE_GRADE_EDGE, BASE_FRONT_GRADE_EDGE),
-              (BASE_SIDE_GRADE_EDGE, BASE_FRONT_EDGE), (-BASE_SIDE_GRADE_EDGE, BASE_FRONT_EDGE))
-    strips = [street]
-    for left,right,end in ((-BASE_SIDE_GRADE_EDGE,-BASE_SIDE_EDGE,0.),(BASE_SIDE_EDGE,BASE_SIDE_GRADE_EDGE,1.90)):
-        strips.append(((left,BASE_FRONT_EDGE),(right,BASE_FRONT_EDGE),(right,end),(left,end)))
-    vertices = [(x, y, FRONT_LEVEL + .002) for strip in strips for x, y in strip]
-    faces = [tuple(i + k for k in range(4)) for i in range(0, len(vertices), 4)]
-    span_x, span_y = (COLUMNS - 1) * CELL, (ROWS - 1) * CELL
-    uvs = [((y-ORIGIN[1])/span_y, (x-ORIGIN[0])/span_x) for x, y, _ in vertices]
-    scene.mesh("Foundation_Exterior_Grade_Closure", vertices, faces, "#FFFFFF", "Site/Arrival Plaza",
-               collision=False, texture="Garden_Surface.png", uvs=uvs)
+def native_elevations():
+    return tuple(grade(NATIVE_ORIGIN[0]+i*NATIVE_CELL, NATIVE_ORIGIN[1]+j*NATIVE_CELL, fine_foundation=True)
+                 for j in range(NATIVE_ROWS) for i in range(NATIVE_COLUMNS))
 
 
 def crossing_finish(scene, group):
@@ -1631,7 +1647,6 @@ def public_landscape(scene):
 
 def build(scene, material):
     terrain(scene, material)
-    foundation_backfill(scene)
     residence_garden(scene)
     education_garden(scene)
     cross_garden(scene)

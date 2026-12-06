@@ -1,0 +1,17 @@
+{
+  "MaterialClass": "MaterialInstanceConstant",
+  "Parent": "Content/Materials/CampusStage/Unlit_Groundcover_E8E7E0.mat",
+  "VectorParameterValues": [
+    {
+      "Name": "BaseColor",
+      "Value": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      }
+    }
+  ],
+  "ScalarParameterValues": [],
+  "TextureParameterValues": []
+}

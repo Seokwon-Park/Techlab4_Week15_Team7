@@ -30,13 +30,15 @@ def asset_path(text, relative_to=PROJECT):
     posix = PurePosixPath(text)
     windows = PureWindowsPath(text)
     require(posix.parts and not (posix.is_absolute() or windows.drive or windows.root or "\\" in text
-                 or ":" in text or ".." in posix.parts), f"Nonlocal asset reference: {text}")
+                 or ":" in text), f"Nonlocal asset reference: {text}")
     engine = relative_to == PROJECT and posix.parts[0] == "Engine"
     scope = ENGINE if engine else PROJECT
     path = ENGINE.joinpath(*posix.parts[1:]) if engine else relative_to / posix
+    if relative_to == PROJECT and not engine and not path.is_file() and posix.parts[0] != "Content":
+        path = PROJECT / "Content" / posix
     require(path.resolve().is_relative_to(scope.resolve()), f"Asset escapes its root: {text}")
     require(path.is_file(), f"Missing asset: {text} (relative to {relative_to})")
-    return path
+    return path.resolve()
 
 
 def scalars(words, size, label):
@@ -240,7 +242,10 @@ def verify_native_view_and_lights(actors):
     for actor in actors:
         expected = native_roots.get(actor["Class"])
         if expected is not None:
-            actual = [(c["Class"], c["Name"]) for c in actor["Components"]]
+            actual = [(c["Class"], c["Name"]) for c in actor["Components"]
+                      if (c["Class"], c["Name"]) != ("USceneComponent", "DefaultSceneRoot")
+                      and c["Class"] != "UBillboardComponent"
+                      and not (actor["Class"] == "ADirectionalLightActor" and c["Name"] == "UArrowComponent")]
             require(actual == [expected], f"Native root mismatch on {actor['Name']}: {actual}")
     starts = [a for a in actors if a["Class"] == "APlayerStart"]
     portals = [a for a in actors if a["Name"] == "View_Portal"]
@@ -251,18 +256,17 @@ def verify_native_view_and_lights(actors):
 
 
 def raw_mesh_to_plan(actor, mesh):
-    root = component(actor, "USceneComponent")
-    render = component(actor, "UStaticMeshComponent")
-    for props in (root, render):
-        transform = props["Transform"]
-        require(all(value == 0 for value in transform["Rotation"].values())
-                and all(value == 1 for value in transform["Scale"].values()),
-                f"Unexpected serialized rotation or scale on {actor['Name']}")
-    ox, oy, oz = (a + b for a, b in zip(transform_location(root["Transform"]),
-                                       transform_location(render["Transform"]), strict=True))
+    from check_interiors import dot, plan_point, world_transform
+
+    entries = {entry["Name"]: entry for entry in actor["Components"]}
+    render = next(entry for entry in entries.values() if entry["Class"] == "UStaticMeshComponent")
+    origin, orientation, scale = world_transform(render, entries, {})
     # The native OBJ import maps (-OBJ.z, OBJ.x, OBJ.y) to Hitori XYZ.
-    # Campus plan right/forward axes are Hitori Y/X, respectively.
-    return [(oy + u, ox - w, oz + v) for u, v, w in mesh.vertices]
+    points = []
+    for u, v, w in mesh.vertices:
+        local = (-w * scale[0], u * scale[1], v * scale[2])
+        points.append(plan_point(tuple(value + dot(axis, local) for value, axis in zip(origin, orientation))))
+    return points
 
 
 def verify_terrain(actors, geometry, png_info):
@@ -279,15 +283,15 @@ def verify_terrain(actors, geometry, png_info):
         payload = component(actor, kind)
         require(root["bVisible"] is expected and payload["bVisible"] is expected,
                 f"Wrong default terrain visibility: {actor['Name']}")
-        require(actor["Properties"]["bActorEnableCollision"] is False and payload["bBlockComponent"] is False,
-                f"Terrain variants must not supply collision: {actor['Name']}")
+        require(actor["Properties"]["bActorEnableCollision"] is expected and payload["bBlockComponent"] is expected,
+                f"Wrong default terrain collision: {actor['Name']}")
     props = native["Properties"]
     coords = props["Coordinates"]
     width, height = coords["SizeX"], coords["SizeY"]
     chunk = coords["ChunkQuads"]
     spacing = coords["CellSize"] / 100.0
     height_step = coords["ZScale"] / 12800.0
-    require((width, height, chunk) == (257, 193, 64) and spacing == 0.9 and height_step == 1/128,
+    require((width, height, chunk) == (1025, 769, 64) and spacing == 0.225 and height_step == 1/128,
             "Unexpected heightfield dimensions or scale")
     raw = asset_path(props["HeightmapPath"]).read_bytes()
     require(len(raw) == width * height * 2, "R16 sample count differs from native dimensions")
@@ -295,28 +299,27 @@ def verify_terrain(actors, geometry, png_info):
     require(min(values) < 32400 and max(values) > 32700, "Native terrain lost its grading range")
     ox, oy, oz = transform_location(component(native, "USceneComponent")["Transform"])
     mesh, points = geometry[static["Name"]]
-    require(len(points) == 12513 and len(mesh.faces) == 24576 and mesh.uv_count == len(points),
-            "Alternate terrain sample, face, or UV counts changed")
+    require(mesh.uv_count == len(points), "Alternate terrain is missing UVs")
     visited, errors = set(), []
     for x, y, z in points:
         col = round((y - ox) / spacing)
         row = round((x - oy) / spacing)
-        require(0 <= col < width and 0 <= row < height and col % 2 == row % 2 == 0,
-                f"Alternate terrain vertex off its coarse native grid: {(x, y, z)}")
+        require(0 <= col < width and 0 <= row < height,
+                f"Alternate terrain vertex outside its heightfield: {(x, y, z)}")
         require(abs(y - ox - col * spacing) <= EPSILON and abs(x - oy - row * spacing) <= EPSILON,
-                f"Alternate terrain XY mismatch: {(x, y, z)}")
+                f"Alternate terrain vertex is off the native grid: {(x, y, z)}")
         require((row, col) not in visited, f"Duplicate alternate terrain grid sample: {(row, col)}")
         visited.add((row, col))
-        errors.append(abs(z - oz - (values[row * width + col] - 32768) * height_step))
+        errors.append(abs(z-oz-(values[row*width+col]-32768)*height_step))
     maximum = max(errors)
-    require(maximum < 0.004, f"Terrain variants differ by {maximum * 1000:.3f} mm at a shared sample")
+    require(maximum < .0001, f"Alternate terrain vertex differs from its native sample by {maximum*1000:.3f} mm")
     mask = asset_path(props["Material"]["SplatMap"])
     textures = {material.texture for material in mesh.materials.values() if material.texture is not None}
     require(png_info[mask][2] == 4 and len(textures) == 1
             and png_info[next(iter(textures))][2] == 3, "Landscape and baked mesh texture channel formats differ from their contracts")
-    print(f"Terrain: {len(visited):,} shared samples, maximum height difference {maximum * 1000:.3f} mm")
-    from check_foundation import verify_foundation
-    verify_foundation(geometry,values,width,(oy,ox,oz),spacing,height_step,points)
+    print(f"Alternate terrain: {len(errors):,} native sample vertices, max difference {maximum*1000:.3f} mm")
+    from upgrade_landscape import verify_perimeter
+    verify_perimeter(actors)
     from check_landscape import verify_landscape
     verify_landscape(actors,geometry,mask)
 

@@ -17,6 +17,8 @@ namespace
 	// 바닥 위에 띄워 두는 틈 (cm). 바닥에 붙어 있으면 수평 sweep이 겹친 채 시작해서 막힌다
 	constexpr float MIN_FLOOR_DIST = 1.9f;
 	constexpr float MAX_FLOOR_DIST = 2.4f;
+	constexpr float EdgeTopProbeInset = 1.0f * CmToWorld;
+	constexpr float EdgeTopProbeHeight = 3.0f * CmToWorld;
 }
 
 UCharacterMovementComponent::UCharacterMovementComponent()
@@ -190,9 +192,30 @@ bool UCharacterMovementComponent::FindFloor(float SweepDistance, FFindFloorResul
 	OutFloor.bBlockingHit = true;
 	// 겹친 채 시작했으면 그 깊이만큼 음수
 	OutFloor.FloorDist = Hit.Distance - Hit.PenetrationDepth;
-	OutFloor.bWalkableFloor = IsWalkable(Hit);
+	FHitResult EdgeTop;
+	OutFloor.bWalkableFloor = IsWalkable(Hit) || FindWalkableEdgeTop(Start, Hit, EdgeTop);
 	OutFloor.HitResult = Hit;
 	return true;
+}
+
+bool UCharacterMovementComponent::FindWalkableEdgeTop(const FVector& CapsuleCenter, const FHitResult& EdgeHit,
+	FHitResult& OutTop) const
+{
+	const UCapsuleComponent* Capsule = Cast<UCapsuleComponent>(UpdatedComponent);
+	if (!Capsule || !EdgeHit.HitComponent || EdgeHit.bStartPentrating || EdgeHit.ImpactNormal.Z <= KINDA_SMALL_NUMBER)
+		return false;
+
+	const FVector SideNormal = FVector(EdgeHit.ImpactNormal.X, EdgeHit.ImpactNormal.Y, 0.0f).GetSafeNormal();
+	FVector ProbeStart = EdgeHit.ImpactPoint - SideNormal * EdgeTopProbeInset;
+	const FVector Offset = ProbeStart - CapsuleCenter;
+	const float Radius = Capsule->GetScaledCapsuleRadius();
+	if (Offset.X * Offset.X + Offset.Y * Offset.Y > Radius * Radius)
+		return false;
+
+	ProbeStart.Z += EdgeTopProbeHeight;
+	return GetWorld()->GetPhysicsScene()->Raycast(FRay(ProbeStart, FVector(0.0f, 0.0f, -1.0f)),
+		EdgeTopProbeHeight + EdgeTopProbeInset, OutTop, GetOwner(), true)
+		&& OutTop.HitComponent == EdgeHit.HitComponent && IsWalkable(OutTop);
 }
 
 void UCharacterMovementComponent::MaintainFloor()
@@ -456,8 +479,13 @@ bool UCharacterMovementComponent::CanStepUp(const FHitResult& Hit) const
 
 bool UCharacterMovementComponent::StepUp(const FVector& Delta)
 {
+	if (Delta.SizeSquared() <= SMALL_NUMBER) return false;
+
 	const FRotator Rotation = UpdatedComponent->GetWorldRotation();
 	const FVector Start = UpdatedComponent->GetWorldLocation();
+	const float HalfHeight = GetCapsuleHalfHeight();
+	const float FloorZ = CurrentFloor.bWalkableFloor
+		? Start.Z - HalfHeight - CurrentFloor.FloorDist : Start.Z - HalfHeight;
 	const float StepZ = MaxStepHeight * CmToWorld;
 	const auto Revert = [&]()
 		{
@@ -471,17 +499,30 @@ bool UCharacterMovementComponent::StepUp(const FVector& Delta)
 
 	FHitResult ForwardHit(1.0f);
 	MoveUpdatedComponent(Delta, Rotation, true, &ForwardHit);
-	if (ForwardHit.bBlockingHit && ForwardHit.Time <= KINDA_SMALL_NUMBER)
+	const FVector AboveStep = UpdatedComponent->GetWorldLocation();
+	if (FVector(AboveStep.X - Start.X, AboveStep.Y - Start.Y, 0.0f).Dot(Delta) <= SMALL_NUMBER)
 		return Revert();
 
 	FHitResult DownHit(1.0f);
 	MoveUpdatedComponent(FVector(0.0f, 0.0f, -(RaisedZ + MAX_FLOOR_DIST * CmToWorld)), Rotation, true, &DownHit);
-	if (!DownHit.bBlockingHit || !IsWalkable(DownHit))
+	if (!DownHit.bBlockingHit)
 		return Revert();
 
-	const float FootZ = Start.Z - GetCapsuleHalfHeight();
-	if (DownHit.ImpactPoint.Z - FootZ > StepZ)
+	FHitResult Top = DownHit;
+	const bool bEdgeLanding = !IsWalkable(DownHit);
+	if (bEdgeLanding && !FindWalkableEdgeTop(AboveStep, DownHit, Top))
+		return Revert();
+	if (Top.ImpactPoint.Z - FloorZ > StepZ)
 		return Revert();
 
+	if (bEdgeLanding)
+	{
+		// The capsule hit the corner below the top. Settle over the tread only along the swept path.
+		const float LandingZ = Top.ImpactPoint.Z + HalfHeight + MIN_FLOOR_DIST * CmToWorld;
+		if (LandingZ > AboveStep.Z) return Revert();
+		const FVector Landing(AboveStep.X, AboveStep.Y, LandingZ);
+		if (!MoveUpdatedComponent(Landing - UpdatedComponent->GetWorldLocation(), Rotation, true, nullptr))
+			return Revert();
+	}
 	return true;
 }

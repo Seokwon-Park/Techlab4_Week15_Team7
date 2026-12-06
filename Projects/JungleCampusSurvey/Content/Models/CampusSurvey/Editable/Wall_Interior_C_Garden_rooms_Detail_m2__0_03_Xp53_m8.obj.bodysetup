@@ -1,0 +1,28 @@
+{
+  "Properties": {},
+  "BoneName": "",
+  "PhysicsType": 0,
+  "bOverrideMass": false,
+  "MassInKgOverride": 0,
+  "Friction": 0.5,
+  "Restitution": 0.1,
+  "BoxElems": [
+    {
+      "Center": {
+        "X": 0.29227,
+        "Y": -1.084999,
+        "Z": -1.674999
+      },
+      "Rotation": {
+        "Pitch": 0,
+        "Yaw": 0,
+        "Roll": 0
+      },
+      "X": 1.4300000045776375,
+      "Y": 8.770000435424805,
+      "Z": 0.24
+    }
+  ],
+  "SphereElems": [],
+  "SphylElems": []
+}
