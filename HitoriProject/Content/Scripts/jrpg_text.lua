@@ -223,37 +223,12 @@ local JOIN_NOTICES = {
     },
 }
 
--- 기존 jrpg_field.lua 호환 NPC 대사 (7팀 설정으로 교체)
-local function GetInstructorDialogue(tutorialDone)
-    return {
-        {
-            banner = "정글 라운지  |  훈련 안내",
-            speaker = "황성민 (회피 탱커)",
-            line1 = tutorialDone
-                and "기본 감은 잡았네! 다시 한 번 타이밍 공격과 쳐내기 연습을 해볼까?"
-                or  "전투 중 [5 / Q]로 대기 중인 박석원(마법사)과 교체할 수 있어!",
-            line2 = "공격은 [SPACE], 회피는 [A / D / W / S], 쳐내기는 [E]로 공용 AP를 모아 봐.",
-        },
-    }
-end
+-- 새 게임 오프닝이 끝나고 필드에 처음 들어설 때 띄우는 안내 토스트 (jrpg_field.lua M.Enter)
+-- 조작은 전투 첫 조우 한 줄 안내(TUTORIAL_LINES)와 [F1] 도움말이 가르친다.
+local FIELD_WELCOME_TOAST = "앞쪽 적부터 처치하고 보스에게서 엔진 기능을 되찾자! (조작법 [F1] · 교체 [Q])"
 
-local NPC_MEMBER1_DIALOGUE = {
-    {
-        banner = "정글 라운지  |  파티 팁",
-        speaker = "박석원 (마법사)",
-        line1 = "내 '주문 캐스팅'은 3초 동안 W/A/S/D 10키를 순서대로 입력해 큰 피해를 넣어!",
-        line2 = "필드에서도 [1 / 2 / 3]으로 칸을 고르고 [Q]를 누르면 바로 편성을 바꿀 수 있어.",
-    },
-}
-
-local NPC_MEMBER2_DIALOGUE = {
-    {
-        banner = "정글 라운지  |  보스전 공략",
-        speaker = "고준원 (바바리안)",
-        line1 = "보스마다 자기만의 엔진 기능을 미리 쓰고 있어. 예고 방식을 보고 쳐내기 [E]를 노려 봐!",
-        line2 = "체력이 떨어졌으면 저쪽 정글 시그니처 음료 자판기에서 전원 완전 회복하고 들어가자.",
-    },
-}
+-- 필드 HUD 기본 목표 문구 (jrpg_ui.lua RefreshFieldHUD, Run.objectiveText가 없을 때)
+local FIELD_OBJECTIVE_DEFAULT = "목표: 엔진 속 적을 물리치고 보스에게서 다음 기능을 획득하세요."
 
 -- ============================================================================
 -- 스토리 장면 (여기에 글만 쓰면 게임에 나온다)
@@ -578,7 +553,6 @@ return {
     TUTORIAL_LINES = TUTORIAL_LINES,
     EVOLUTION_NOTICES = EVOLUTION_NOTICES,
     JOIN_NOTICES = JOIN_NOTICES,
-    GetInstructorDialogue = GetInstructorDialogue,
-    NPC_MEMBER1_DIALOGUE = NPC_MEMBER1_DIALOGUE,
-    NPC_MEMBER2_DIALOGUE = NPC_MEMBER2_DIALOGUE,
+    FIELD_WELCOME_TOAST = FIELD_WELCOME_TOAST,
+    FIELD_OBJECTIVE_DEFAULT = FIELD_OBJECTIVE_DEFAULT,
 }
