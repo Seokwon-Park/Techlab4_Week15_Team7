@@ -276,8 +276,21 @@ EnterIntroCutscene = function()
     BattleView.ResetTutorials()
     S.State = "INTRO_CUTSCENE"
     StartCameraFade(0.8, 0.0, 0.5, 0.0, 0.0, 0.0, false)
-    UI.StartDialogue(Text.INTRO_DIALOGUE, true, function()
-        EnterField(true)
+    local function StartEngineIntro()
+        UI.StartDialogue(Text.INTRO_DIALOGUE, true, function()
+            EnterField(true)
+        end)
+    end
+    if not Text.INTRO_COMIC then StartEngineIntro(); return end
+    -- 프롤로그 만화 3컷 -> 나선 암전(엔진 속으로 빨려 들어감) -> 엔진 안 오프닝 대화
+    UI.StartDialogue(Text.INTRO_COMIC, true, function()
+        S.InputLock = 1.2   -- 나선이 덮는 동안 대사 넘김 입력을 막는다
+        -- 나선이 이미 재생 중이면 바로 넘어간다 (위젯이 없을 때는 Play2DSpiralTransition이 직접 콜백을 부른다)
+        if UI.Is2DSpiralPlaying() then
+            StartEngineIntro()
+        else
+            UI.Play2DSpiralTransition(StartEngineIntro, { coverSec = 0.9, holdSec = 0.35, fadeOutSec = 0.45 })
+        end
     end)
 end
 

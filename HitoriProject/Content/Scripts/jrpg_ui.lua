@@ -810,6 +810,9 @@ local function ShowCurrentDialogueBeat()
     SetChildText(W.Dialogue, "SpeakerName", beat.speaker or "7팀")
     SetChildText(W.Dialogue, "DialogueLine1", beat.line1 or "")
     SetChildText(W.Dialogue, "DialogueLine2", beat.line2 or "")
+    -- 프롤로그 만화 컷: 대화창 뒤에 화면 가득 그림을 깐다 (그림이 없는 대사는 숨김)
+    if beat.image then SetChildTexture(W.Dialogue, "IntroComic", beat.image) end
+    SetChildVisible(W.Dialogue, "IntroComic", beat.image ~= nil)
     local more = DialogueIndex < #ActiveDialogue
     SetChildText(W.Dialogue, "NextPrompt",
         more and string.format("(%d/%d) [Space / Enter / 클릭] 다음 ▶", DialogueIndex, #ActiveDialogue)

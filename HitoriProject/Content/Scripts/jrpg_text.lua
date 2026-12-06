@@ -16,6 +16,32 @@ local TEAM_CREDITS = {
     },
 }
 
+-- 프롤로그 만화 3컷: 게임잼 마감 -> 307호 발표 -> 엔진 속으로 빨려 들어감.
+-- image는 대화창 뒤에 화면 가득 까는 컷 그림이다. 끝나면 나선 암전 뒤 INTRO_DIALOGUE로 이어진다.
+local INTRO_COMIC = {
+    {
+        banner = "PROLOGUE  |  1주차 게임잼 마감",
+        speaker = "7팀",
+        line1 = "...됐다! 게임잼 작업이 드디어 끝났어.",
+        line2 = "이제 오늘 발표만 하면 진짜 끝이야. 벌써부터 너무 기대된다!",
+        image = "Content/UI/JRPG/Textures/Intro/T_Intro_Cut1.jpg",
+    },
+    {
+        banner = "PROLOGUE  |  307호 앞",
+        speaker = "7팀",
+        line1 = "후... 막상 307호 앞에 서니까 발표가 너무 무섭다.",
+        line2 = "그래도 이 발표만 끝나면 드디어 잘 수 있어. 생각만 해도 행복해...",
+        image = "Content/UI/JRPG/Textures/Intro/T_Intro_Cut2.jpg",
+    },
+    {
+        banner = "PROLOGUE  |  발표 시작",
+        speaker = "7팀",
+        line1 = "안녕하세요, 7팀 발표 시작하겠습니다. 저희가 만든 게임은...",
+        line2 = "어... 어? 화면이 왜 이러지? 몸이... 빨려 들어간다?!",
+        image = "Content/UI/JRPG/Textures/Intro/T_Intro_Cut3.png",
+    },
+}
+
 -- 1장: 오프닝(갇힘)
 local INTRO_DIALOGUE = {
     {
@@ -545,6 +571,7 @@ local ENDING_GRADUATION_BEATS = {
 return {
     TEAM_CREDITS = TEAM_CREDITS,
     STORY = STORY,
+    INTRO_COMIC = INTRO_COMIC,
     INTRO_DIALOGUE = INTRO_DIALOGUE,
     MID_DIALOGUE = MID_DIALOGUE,
     ENDING_DIALOGUE = ENDING_DIALOGUE,
