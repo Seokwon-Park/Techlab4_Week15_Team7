@@ -31,10 +31,26 @@ physx::PxQueryHitType::Enum FCollisionQueryFilterCallback::preFilter(const physx
 
 	if (bBlockingOnly)
 	{
-		// 스켈레탈 본 바디는 제외한다. 카메라가 캐릭터 래그돌에 걸리지 않게 한다
-		const bool bShapeOrMesh = Cast<UShapeComponent>(Component) || Component->GetMeshData() ||
-			Shape->getGeometryType() == physx::PxGeometryType::eHEIGHTFIELD;
-		if (!Component->bBlockComponent || !bShapeOrMesh)
+		// 스켈레탈 본 바디는 제외한다. 카메라·캐릭터 이동이 래그돌에 걸리지 않게 한다
+		const bool bShape = Cast<UShapeComponent>(Component) != nullptr;
+		const bool bHeightfield = Shape->getGeometryType() == physx::PxGeometryType::eHEIGHTFIELD;
+		const bool bMesh = Component->GetMeshData() != nullptr;
+		if (bHeightfield)
+		{
+			if (!Component->IsShown(true))
+			{
+				return physx::PxQueryHitType::eNONE;
+			}
+		}
+		else if (bShape)
+		{
+			// 도형(Box 등)은 안 보이는 관문 벽으로 쓰므로 숨겨져도 bBlockComponent가 켜져 있으면 막는다
+			if (!Component->bBlockComponent)
+			{
+				return physx::PxQueryHitType::eNONE;
+			}
+		}
+		else if (!bMesh || !Component->bBlockComponent || !Component->IsShown(true))
 		{
 			return physx::PxQueryHitType::eNONE;
 		}
