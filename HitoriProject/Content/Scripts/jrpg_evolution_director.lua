@@ -29,6 +29,7 @@ local Enemy = SafeRequire("jrpg_evo_enemy")
 local Arena = SafeRequire("jrpg_evo_arena")
 local BattleVFX = SafeRequire("jrpg_evo_battlevfx")
 local EvoCut = SafeRequire("jrpg_evo_cutscene")
+local Campus = SafeRequire("jrpg_evo_campus")
 
 -- 한 시스템의 에러가 매 프레임 Tick 전체를 멈추지 않게 따로 감싼다. 같은 에러는 한 번만 알린다
 local Reported = {}
@@ -88,6 +89,7 @@ function BeginPlay()
     Shadow.InitScene()   -- 그림자 토글 (CastShadow 끔 ↔ 원래 값)
     Particle.InitScene() -- 파티클 토글 (파티클 컴포넌트 숨김 ↔ 원래 값)
     Terrain.InitScene()  -- 지형 토글 (_Flat ↔ _Terrain 액터, 보이기 + 충돌)
+    Guard("Campus.InitScene", Campus and Campus.InitScene)  -- 정글 캠퍼스 두 벌 전환 (지형 다음에 둔다, STAGE-08)
     for _, k in ipairs(Keys) do Prev[k] = IsInputKeyDown(k) end
     Guard("Hero.InitScene", Hero and Hero.InitScene)     -- 아군 겉모습 (직업 도형 ↔ 직업 색 마네킹, EVO-04)
     Guard("Enemy.InitScene", Enemy and Enemy.InitScene)  -- 적 겉모습 (몹 X자 · 보스 가시 도형 ↔ 메시, EVO-04)
