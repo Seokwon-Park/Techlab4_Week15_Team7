@@ -27,6 +27,10 @@ Usage (repo root):
     python Tools/Stage/build_jungle_campus.py [--ref <git-ref>] [--dry-run]
 
 Requires the survey commit locally: `git fetch origin codex/jungle-campus-survey`.
+
+STAGE-13: the game scene now carries the STAGE-11 lookdev (lights, PBR materials, `CampusDetail_Prop_*`
+props, `Models/CampusLookdevMerged/` meshes) that this script does not produce. The script refuses to
+overwrite a scene with that lookdev unless `--overwrite-lookdev` is given. Edit the scene in the editor instead.
 """
 
 import argparse
@@ -489,7 +493,16 @@ def main():
     ap.add_argument("--ref", default=SURVEY_REF)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-merge", action="store_true", help="keep every survey component as-is")
+    ap.add_argument("--overwrite-lookdev", action="store_true",
+                    help="rebuild even though the current scene has the STAGE-11 lookdev (it is lost)")
     args = ap.parse_args()
+
+    current = os.path.join(DST_ROOT, *SCENE_OUT.split("/"))
+    if not args.dry_run and not args.overwrite_lookdev and os.path.exists(current):
+        with open(current, encoding="utf-8") as f:
+            if "CampusDetail_Prop_" in f.read():
+                sys.exit(f"{SCENE_OUT} has the STAGE-11 lookdev, which this script would discard. "
+                         "Edit the scene in the editor, or pass --overwrite-lookdev.")
 
     tree = GitTree(args.ref)
     scene, swaps = build_scene(tree)
