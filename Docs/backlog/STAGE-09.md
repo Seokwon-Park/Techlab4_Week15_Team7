@@ -13,7 +13,7 @@ created: 2026-12-06
 
 ## Scope & Completion Criteria
 
-Split out of [STAGE-08](STAGE-08.md) deliverable 3. STAGE-08 delivers the single-world `JRPG_JungleCampus.scene`:
+Split out of [STAGE-08](../history/STAGE/STAGE-08.md) deliverable 3. STAGE-08 delivers the single-world `JRPG_JungleCampus.scene`:
 - Primitive and Detailed campus sets, switched at Evo stage 4.
 - The landscape heightmap swap at stage 9.
 - `JRPG_GameDirector`, the game `Player`, the battle rig, `BGM_*` actors, `Prop_VendingMachine`.
