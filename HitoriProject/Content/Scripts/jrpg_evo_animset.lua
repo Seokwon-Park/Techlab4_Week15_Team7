@@ -75,7 +75,18 @@ AnimSet.FieldMove = {
     JumpHoldSec = 0.40,  -- 뛰어오름을 이만큼만 보고 공중 루프로 넘어간다
     -- 착지 클립 앞부분(아직 공중에 떠 있는 자세)을 건너뛰어 발이 닿는 순간에 바로 무릎을 굽힌다
     LandStartAt = 0.12, LandPlayRate = 1.3,
+    -- 필드 좌클릭 파동 공격: 공격 클립이 도는 동안 이동을 잠근다 (발이 미끄러지지 않게)
+    AttackLockSpeed = 1.0,     -- 잠금 중 최대 속도 (cm/s). 0이면 엔진이 질주 설정을 꺼 버리므로 아주 작은 값
+    AttackLockFallbackSec = 0.90, -- 공격 클립 길이를 모를 때 잠금 시간 (초)
+    AttackLockMaxSec = 2.50,      -- 아주 긴 클립이라도 이 시간 뒤에는 푼다
+    AttackLockEarlySec = 0.0,     -- 클립 끝보다 이만큼 일찍 풀어 마무리 동작과 걷기를 겹친다 (0 = 끝까지 잠금)
+    AttackBlendIn = 0.08,      -- 이동 → 공격 크로스페이드 (초)
+    AttackBlendOut = 0.18,     -- 공격 → 이동 크로스페이드 (초)
 }
+-- 필드 플레이어 공격 클립 길이 (액터 이름 → 초). 이동 잠금 시간에 쓴다.
+-- 상태 머신 참조는 액터 스크립트가 그래프를 다시 만들면 낡으므로 상태 이름 대신 클립 길이로 잠근다
+local FieldAttackLength = {}
+local FieldAttackLockToken = {}
 
 -- 파티원(heroId)별로 세트 칸을 바꾼다. 믹사모 세트에만 적용 (UAL 마네킹은 공용)
 AnimSet.HeroOverrides = {
@@ -335,15 +346,17 @@ function AnimSet.BuildField(actor, heroId)
 
     local machine = graph:StateMachine()
     local sLoco = machine:AddState("Locomotion", graph:BlendSpacePlayer(locomotion, "GroundSpeed"))
-    local sAttack = machine:AddState("Attack", graph:SequencePlayer(Load(graph, A.FieldAttack), { Loop = false }),
+    local attackSeq = Load(graph, A.FieldAttack)
+    FieldAttackLength[actor.Name] = attackSeq.Length
+    local sAttack = machine:AddState("Attack", graph:SequencePlayer(attackSeq, { Loop = false }),
         { OnExit = { Bool = "IsAttacking", Value = false } })
     local sInteract = machine:AddState("Interact", graph:SequencePlayer(Load(graph, A.FieldInteract), { Loop = false }),
         { OnExit = { Bool = "IsInteracting", Value = false } })
     local sHit = machine:AddState("Hit", graph:SequencePlayer(Load(graph, A.FieldHit), { Loop = false }),
         { OnExit = { Bool = "IsHit", Value = false } })
 
-    machine:AddTransition(sLoco, sAttack, { Bool = "IsAttacking" })
-    machine:AddTransition(sAttack, sLoco, { Finished = true })
+    machine:AddTransition(sLoco, sAttack, { Bool = "IsAttacking" }, { Crossfade = move.AttackBlendIn })
+    machine:AddTransition(sAttack, sLoco, { Finished = true }, { Crossfade = move.AttackBlendOut })
     machine:AddTransition(sLoco, sInteract, { Bool = "IsInteracting" })
     machine:AddTransition(sInteract, sLoco, { Finished = true })
     machine:AddTransition(nil, sHit, { Bool = "IsHit" }, { Priority = -1, Crossfade = 0.1 })
@@ -382,6 +395,37 @@ function AnimSet.BuildField(actor, heroId)
     graph:SetRoot(machine)
     Mark(graph, set, heroId)
     return graph, set
+end
+
+local function SetFieldSpeeds(actor, walk, sprint)
+    if actor and actor:IsValid() and actor.SetFieldMoveSpeeds then
+        pcall(actor.SetFieldMoveSpeeds, actor, walk, sprint)
+    end
+end
+
+-- 필드 공격 동안 이동을 잠근다. 공격 클립 길이(+들어가는 보간)만큼 기다린 뒤 원래 속도로 되돌린다.
+-- 연타하면 앞선 잠금은 새 잠금에 넘기고 조용히 끝난다.
+function AnimSet.LockFieldMoveDuringAttack(actor)
+    if not (actor and actor:IsValid() and actor.SetFieldMoveSpeeds) then return end
+    local move = AnimSet.FieldMove
+    local key = actor.Name
+    local clip = FieldAttackLength[key]
+    local lockSec = (clip and clip > 0) and (clip + move.AttackBlendIn - move.AttackLockEarlySec)
+        or move.AttackLockFallbackSec
+    lockSec = math.min(math.max(lockSec, 0.1), move.AttackLockMaxSec)
+    local token = {}
+    FieldAttackLockToken[key] = token
+    SetFieldSpeeds(actor, move.AttackLockSpeed, move.AttackLockSpeed)
+    StartCoroutine(function()
+        local t = 0.0
+        while t < lockSec do
+            wait_frame()
+            if FieldAttackLockToken[key] ~= token or not actor:IsValid() then return end
+            t = t + GetDeltaTime()
+        end
+        FieldAttackLockToken[key] = nil
+        SetFieldSpeeds(actor, move.Walk, move.Sprint)
+    end)
 end
 
 return AnimSet

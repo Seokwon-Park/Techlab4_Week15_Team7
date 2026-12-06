@@ -8,6 +8,7 @@ local Evo  = require("jrpg_evolution")
 local Checkpoint = require("jrpg_checkpoint")
 local EnemyData = require("jrpg_data_enemy")
 local VFX = require("jrpg_evo_vfx")
+local AnimSet = require("jrpg_evo_animset")  -- 좌클릭 파동 공격 중 이동 잠금
 local Gates = require("jrpg_field_gates")  -- 정글 캠퍼스 스테이지 관문·숨은 길 (STAGE-10)
 
 local M = {}
@@ -249,6 +250,7 @@ local function TriggerFieldStrikeWave(player)
     local g = player.GetAnimGraph and player:GetAnimGraph()
     if g then
         g:SetBool("IsAttacking", true)
+        AnimSet.LockFieldMoveDuringAttack(player)
         StartCoroutine(function()
             local t = 0
             while t < 0.35 do t = t + GetDeltaTime(); wait_frame() end
