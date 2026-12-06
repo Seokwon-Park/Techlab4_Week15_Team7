@@ -1,15 +1,17 @@
 -- 직업 데이터 (소유: A). jrpg_battle.lua / jrpg_session.lua가 require로 불러온다.
 -- 기획서 5.4 / 5.5 / 6.0 ~ 6.6 수치는 코드에 박지 않고 이 데이터 파일에 둔다.
 
--- 파티 공용 AP 설정 (기획서 5.4: 시작 1, 최대 5, 전투마다 초기화)
+-- 캐릭터별 AP 설정 (COMBAT-09 확정: 시작 2, 선제 +1, 최대 9, 기본 공격 +1, 쳐내기 +1)
 local AP_CONFIG = {
-    start       = 1,
-    max         = 5,
-    perfectGain = 1,
-    parryGain   = 1,
+    start           = 2,
+    max             = 9,
+    basicAttackGain = 1,
+    perfectGain     = 0,
+    parryGain       = 1,
+    preemptiveBonus = 1,
 }
 
--- 판정 창 기준값 (ms, 기획서 5.5 + COMBAT-08 확정 수치)
+-- 판정 창 기준값 (ms, 기획서 5.5 + COMBAT-08/09 확정 수치)
 -- 히트스톱/타임스톱 길이는 jrpg_fx.lua(D)와 정확히 동기화한다.
 local JUDGE_CONFIG = {
     attackPerfectMs            = 65.0,
@@ -17,11 +19,12 @@ local JUDGE_CONFIG = {
     dodgeHalfMs                = 175.0,
     parryHalfMs                = 105.0,
     inputLockMs                = 260.0,
-    -- jrpg_fx.lua 동기화: DODGE 0.14s, PARRY 0.22s, PERFECT 0.12s, GOOD 0.06s
-    dodgeTimestopMs            = 140.0,
-    parryTimestopMs            = 220.0,
-    perfectHitstopMs           = 120.0,
-    goodHitstopMs              = 60.0,
+    -- jrpg_fx.lua 동기화: DODGE 0.12s, PARRY 0.18s, PERFECT 0.13s, GOOD 0.085s, MISS 0.055s
+    dodgeTimestopMs            = 120.0,
+    parryTimestopMs            = 180.0,
+    perfectHitstopMs           = 130.0,
+    goodHitstopMs              = 85.0,
+    missHitstopMs              = 55.0,
     softSkillMult              = 1.3,
     blindMult                  = 1.2,
     -- COMBAT-08 확정 규칙 (AGENTS.md 5장 8항목 확정)
@@ -83,14 +86,14 @@ local SKILL_CONFIG = {
     },
     -- 마법사 2번 마법: 낙뢰 (타이밍바 3회 연속 광역 번개)
     lightningStrike = {
-        apCost         = 3,
+        apCost         = 4,
         maxHits        = 3,       -- 타이밍바 3회 시도
         perHitMult     = 0.70,    -- 적중 1회당 기본 배율 (PERFECT x1.5 / GOOD x1.2, MISS 불발)
         isAoe          = true,    -- 살아있는 적 전원 타격
     },
     -- 마법사 3번 마법: 얼음 (다른 공격과 같은 마름모 타이밍 1회, 맞히면 얼음 창 3발 + 파편 폭발)
     iceSpear = {
-        apCost         = 2,
+        apCost         = 3,
         mult           = 1.8,     -- ATK 배율 (PERFECT x1.5 / GOOD x1.2를 곱한다, MISS 불발)
         isAoe          = false,   -- 고른 적 1명
     },
@@ -128,9 +131,9 @@ local ROSTER_TEMPLATE = {
         evadeBonus = 0.0,
         dodgeMult = 1.0,
         skillName = "광폭 연타",
-        skillDesc = "첫 타 후 0.4초 박자마다 최대 5회 추가 타격 (x0.6)",
+        skillDesc = "첫 타 후 0.58초 박자마다 최대 5회 추가 타격 (ATK x0.6)",
         skillCost = 14,
-        apCost = 2,
+        apCost = 3,
         skillType = "BERSERK_COMBO",
         melee = true,   -- 기본 공격 때 적 앞으로 다가간다 (근접 기사). 없으면 제자리에서 공격 (궁수·마법사·사제)
         skillMult = 1.0,
@@ -172,9 +175,9 @@ local ROSTER_TEMPLATE = {
         evadeBonus = 0.02,
         dodgeMult = 1.0,
         skillName = "정밀사격",
-        skillDesc = "Space 홀드 차징(최대 x5.0) → 좁아진 구간에 조준 사격!",
+        skillDesc = "Space 홀드 차징(최대 x5.0) 후 좁아진 구간에 조준 사격",
         skillCost = 15,
-        apCost = 2,
+        apCost = 3,
         skillType = "SNIPE_CHARGE",
         skillMult = 2.0,
     },
@@ -194,20 +197,20 @@ local ROSTER_TEMPLATE = {
         dodgeMult = 1.0,
         skillMenu = true,         -- [2] 스킬을 누르면 폭발 / 낙뢰 / 얼음 중에서 고른다
         skillName = "폭발",
-        skillDesc = "3초 내 W/A/S/D 10개 순서 입력 (키당 ATK x0.4)",
+        skillDesc = "3초 내 W/A/S/D 10개 순서 입력 (키당 화염 ATK x0.4)",
         skillCost = 18,
-        apCost = 2,
+        apCost = 3,
         skillType = "MAGE_QTE",
         skillMult = 0.40,
         skill2Name = "낙뢰",
-        skill2Desc = "타이밍에 맞춰 3회 연속 광역 번개 낙하 (타당 ATK x0.7)",
+        skill2Desc = "타이밍에 맞춰 3회 연속 광역 번개 낙하 (타당 전기 ATK x0.7)",
         skill2Cost = 20,
-        skill2ApCost = 3,
+        skill2ApCost = 4,
         skill2Type = "LIGHTNING_STRIKE",
         skill2Mult = 0.70,
         skill3Name = "얼음",
-        skill3Desc = "타이밍에 맞춰 얼음 창 3발을 꽂아 터뜨린다 (ATK x1.8)",
-        skill3ApCost = 2,
+        skill3Desc = "타이밍에 맞춰 얼음 창 3발을 꽂아 터뜨린다 (얼음 ATK x1.8)",
+        skill3ApCost = 3,
         skill3Type = "ICE_SPEAR",
         skill3Mult = 1.8,
         melee = true,   -- 기본 공격 때 적 앞으로 다가가 지팡이로 근접 공격 (마법 스킬은 제자리 원거리 시전)
@@ -236,7 +239,7 @@ local ROSTER_TEMPLATE = {
         skill2Name = "상점 제출하세요",
         skill2Desc = "살아 있는 파티 전원 최대 HP 40% 회복",
         skill2Cost = 16,
-        skill2ApCost = 3,
+        skill2ApCost = 4,
         skill2Type = "HEAL_ALL",
         skill2Mult = 0.40,
     },

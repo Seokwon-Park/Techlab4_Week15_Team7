@@ -71,7 +71,7 @@ Concise English scope, prerequisites, and open decisions (relative links use `..
 
 Keep the main flow (`Title -> Field -> Battle -> Evolution -> Return -> Next Stage`) working at all times. Whoever breaks the main loop fixes it first.
 
-- **Shared Scenes**: Only Role C (`고준원`) edits shared stage scenes (`JRPG_Prototype.scene`, Stage 1-9, Final). Other roles use isolated scenes (`Test_A_*.scene`, `Test_D_UI.scene`, `evotest.scene`).
+- **Shared Scenes**: Only Role C (`고준원`) edits shared stage scenes (`JRPG_Prototype.scene`, Stage 1-9, Final). Other roles use isolated scenes (`Test_A_*.scene`, `Test_D_UI.scene`, `Test_B_*.scene`).
 - **Widgets**: Only Role D (`황성민`) edits `HitoriProject/Content/UI/JRPG/*.widget`.
 - **Engine C++**: Role B (`김종곤`) owns `Source/`. Coordinate with B before editing C++ files.
 - **Assets**: Follow B's folder/naming conventions; route new external assets through B.

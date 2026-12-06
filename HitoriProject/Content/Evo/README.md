@@ -103,8 +103,7 @@ Evo.SetAlwaysOn("Boss_06", "Light")      -- 액터 이름, 기능 Id
 ```
 
 ## 시연 씬
-- `Scenes/evotest.scene` — JRPG_Prototype 복사본에 진화를 붙인 시연 씬. 단계 키 PageUp/PageDown/Home/End, G 다음 기능 획득 연출, K 마지막 기능의 새 길 다시 보기.
-- `Scenes/evotest_unit.scene` — 기능별 단위 테스트 씬(예전 evotest).
+- `Scenes/Test_B_BattleSandbox.scene` — 예전 evotest·Test_B_EnemyDB·Test_B_BattleArena를 합친 B 통합 테스트 씬. 단계 키 PageUp/PageDown/Home/End, G 다음 기능 획득 연출, K 마지막 기능의 새 길 다시 보기, N/M 조우 고르기, B/V 전투 시작. 월드에 배치된 BattleArenaAnchor 포함.
 - 씬에 인스턴스로 적은 머티리얼은 색 텍스처 칸이 비면 검게 나온다. `jrpg_evo_look`이 시작 때 WhiteTexture로 채운다.
 
 ## 아군 캐릭터 겉모습 (`jrpg_evo_hero.lua`, EVO-04)
