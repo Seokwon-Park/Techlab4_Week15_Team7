@@ -116,7 +116,7 @@ Atmo.VoidRift = {
 Atmo.VoidDustPos = { -14.0, 82.0, 1.5 }
 -- 비: 카메라 머리 위에 따라붙는 파티클 + 비 올 때 캠퍼스 노면/건물 젖음 머티리얼
 Atmo.RainHeight = 0.0
--- 실내(플레이어 머리 위에 지붕)에서는 비 파티클과 빗소리를 멈춘다. 젖은 바닥은 그대로 둔다
+-- 실내(플레이어 머리 위에 지붕)에서는 비 파티클·빗소리를 멈추고 젖은 머티리얼도 원래대로 되돌린다
 Atmo.Indoor = {
     interval = 0.25,   -- 검사 간격 (초)
     headUp   = 2.0,    -- 플레이어 위치에서 이만큼 위에서 쏜다 (캡슐 밖, m)
@@ -815,7 +815,7 @@ local function SetRain(on)
     end
     Extras.RainOn = on
     SetRainPlaying(on and not Extras.Indoor)
-    SetWetness(Extras.RainOn)
+    SetWetness(on and not Extras.Indoor)
 end
 
 local function SetParticleExtra(comp, isOn, flagKey, ensureFn)
@@ -1111,7 +1111,7 @@ function Atmo.Tick(dt)
         local cam = GetCameraLocation()
         if cam then Extras.Rain.Location = FVector(cam.x, cam.y, cam.z + Atmo.RainHeight) end
     end
-    -- 건물 안에 들어가면 비를 멈추고, 나오면 다시 내린다
+    -- 건물 안에 들어가면 비와 젖음을 멈추고, 나오면 다시 내린다
     if Extras.RainOn then
         Extras.IndoorCheck = (Extras.IndoorCheck or 0) - dt
         if Extras.IndoorCheck <= 0 then
@@ -1120,6 +1120,7 @@ function Atmo.Tick(dt)
             if indoor ~= Extras.Indoor then
                 Extras.Indoor = indoor
                 SetRainPlaying(not indoor)
+                SetWetness(not indoor)
             end
         end
     end
