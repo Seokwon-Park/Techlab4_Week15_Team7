@@ -1,0 +1,9 @@
+newmtl Finish_000
+Kd 1.0 1.0 1.0
+d 1.0
+map_Kd ../B1_Coursed_Stone.png
+
+newmtl Finish_001
+Kd 1.0 1.0 1.0
+d 1.0
+map_Kd ../B1_Square_Paving.png

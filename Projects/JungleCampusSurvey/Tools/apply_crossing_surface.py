@@ -227,7 +227,7 @@ def main():
     for actor in actors:
         name=actor["Name"]
         if name in {"Cross_Garden_Exterior_Grade","West_Gate_Paved_Approach","East_Gate_Paved_Approach",
-                    "Terrain_StaticMesh_180cm","Foundation_Exterior_Grade_Closure"}:
+                    "Terrain_StaticMesh_180cm"}:
             record=next(c for c in actor["Components"] if c["Class"]=="UStaticMeshComponent")
             source=PROJECT/relative_asset(record["Properties"]["StaticMesh"])
             label = "Garden_Surface"
@@ -247,7 +247,8 @@ def main():
                 record["OverrideMaterials"] = []
                 if not rewrite_mesh(source, record, actor, terrain, cache, Counter()):
                     raise ValueError(f"Could not retile {name}")
-    if len(counts)!=5:
+    expected = 3 if any(a["Name"]=="Terrain_StaticMesh_Alternate" for a in actors) else 4
+    if len(counts)!=expected:
         raise ValueError(f"Missing ground surface actors: {counts}")
     def stage(label,color,normal):
         for suffix, data in (("",color),("_Normal",normal)):

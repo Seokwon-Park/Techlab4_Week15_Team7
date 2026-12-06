@@ -202,8 +202,24 @@ class CollisionIndex:
                     self.add(BlockingBox(plan_point(origin), directions, extents,
                                          f"{name}/{entry['Name']}", folder))
                 elif kind == "UStaticMeshComponent" and name in geometry:
-                    # Plain generated OBJ meshes have no explicit BodySetup.
-                    # Mesh.cpp constructs one blocking box from the whole AABB.
+                    from pathlib import Path
+                    from verify_scene import asset_path, read_json
+
+                    sidecar = Path(str(asset_path(props["StaticMesh"])) + ".bodysetup")
+                    if sidecar.is_file():
+                        setup = read_json(sidecar)
+                        origin, orientation, scale = world_transform(entry, entries, cache)
+                        for i, shape in enumerate(setup["BoxElems"]):
+                            position = tuple(shape["Center"][axis]*s for axis,s in zip("XYZ",scale))
+                            centre = tuple(p+dot(row,position) for p,row in zip(origin,orientation))
+                            rotation = local_rotation(*(radians(shape["Rotation"][axis]) for axis in ("Pitch","Yaw","Roll")))
+                            directions = tuple(plan_point(tuple(dot(row, col) for row in orientation))
+                                               for col in zip(*rotation))
+                            extents = tuple(shape[axis]*abs(s)/2 for axis,s in zip("XYZ",scale))
+                            self.add(BlockingBox(plan_point(centre), directions, extents,
+                                                 f"{name}/BodySetup {i+1}", folder))
+                        continue
+                    # Mesh.cpp constructs a box from the whole AABB without a sidecar.
                     bounds = [(min(values), max(values)) for values in zip(*geometry[name][1])]
                     centre = tuple((lo+hi)*.5 for lo,hi in bounds)
                     extents = tuple(max(.005, (hi-lo)*.5) for lo,hi in bounds)

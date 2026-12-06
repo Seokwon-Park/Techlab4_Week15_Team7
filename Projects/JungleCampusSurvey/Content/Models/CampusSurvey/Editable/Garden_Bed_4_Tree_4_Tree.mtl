@@ -1,0 +1,11 @@
+newmtl Finish_000
+Kd 0.8821 0.8744 0.8638
+d 1
+map_Kd ../../../Materials/oak-bark_1k_color.jpg
+map_bump ../../../Materials/oak-bark_1k_normaldx.jpg
+
+newmtl Finish_001
+Kd 0.8751 0.8878 0.8694
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg

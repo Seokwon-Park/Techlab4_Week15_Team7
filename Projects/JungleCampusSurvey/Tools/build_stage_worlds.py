@@ -20,6 +20,7 @@ FOLDER = "Campus Stage Preview"
 SOUND = "Content/Sounds/SFX/SFX_HiddenPath.wav"
 WIND = "Content/Evo/Effects/FieldGimmick/PS_FieldWind.particle"
 MAGE = "Content/FBX/Hero_MageMale/Hero_MageMale.fbx.bin"
+MAGE_SCALE = (0.01, 0.01, 0.01)  # Centimetre-based Mixamo mesh, as in jrpg_evo_hero.lua.
 ANIMATION = "Content/FBX/Anim_StandingIdle03Examine/Anim_StandingIdle03Examine.anim.bin"
 # The same site, camera and test position in every world. The suffixes
 # retain the filenames used by the original preview project.
@@ -140,8 +141,8 @@ def terrain_variants(landscape):
     weights=Image.open(PROJECT/relative_asset(props["Material"]["SplatMap"])).convert("RGBA")
     rgba=np.array(weights)
     rows,cols=rgba.shape[:2]
-    mask_y,mask_x=np.meshgrid(origin["X"]+(np.arange(cols)+.5)*(width-1)*step/cols,
-                              origin["Y"]+(np.arange(rows)+.5)*(height-1)*step/rows)
+    mask_y=origin["X"]+(np.arange(cols)+.5)*(width-1)*step/cols
+    mask_x=origin["Y"]+(np.arange(rows)[:,None]+.5)*(height-1)*step/rows
     centerline=-14+2.1*np.sin((mask_x-40)/8)
     path=(mask_x>=39)&(mask_x<=94)&(abs(mask_y-centerline)<1.32)
     rgba[path]=(0,255,0,0)
@@ -160,12 +161,9 @@ def make_stage(source, index, terrain, cache):
     for entry in actors:
         if entry["Class"]=="ALandscape":
             entry["Properties"]["HeightmapPath"]=terrain[0 if index<9 else 1]
+            enable_walk_surface(entry)
             if index==9:
                 entry["Properties"]["Material"]["SplatMap"]=terrain[2]
-                entry["Properties"]["bActorEnableCollision"]=True
-                for comp in entry["Components"]:
-                    if comp["Class"]=="ULandscapeCollisionComponent":
-                        comp["Properties"]["bBlockComponent"]=True
         for comp in entry["Components"]:
             props=comp["Properties"]
             if index<7:
@@ -196,28 +194,40 @@ def make_stage(source, index, terrain, cache):
                 overrides[i]={"Asset":bare_material(tuple(map(float,fields["Kd"].split())),texture,cache)}
     demo=Campus()
     demo.camera("CampusStage_View",eye,aim,63)
-    spawn=demo.actors[-1]["Components"][0]["Properties"]["Transform"]
-    start=deepcopy(spawn)
-    # In 3D, Tab returns to the ordinary editor pawn at the same viewpoint.
     actors[:]=[a for a in actors if a["Class"]!="APlayerStart"]
-    capsule=scene_component("UCapsuleComponent","CapsuleComponent")
-    capsule["Properties"]["Transform"]=start
     actors += demo.actors
-    actors.append(actor("APlayerStart","CampusStage_Start",FOLDER,[capsule]))
+    add_preview_player(actors)
     origin=engine_point(center)
     folder=FOLDER+"/"+label
     driver=scene_component("USceneComponent","DefaultSceneRoot",origin)
     actors.append(actor("AActor","CampusStage_Test",folder,[driver],
                         ScriptPath=f"Content/Scripts/CampusStages/{suffix}.lua"))
-    if index>=5:
-        pos=engine_point((center[0],center[1],center[2]+.88))
-        actors.append(actor("ACharacter","CampusStage_SkeletalDemo",folder,[
-            scene_component("UCapsuleComponent","CapsuleComponent",pos,bBlockComponent=False),
-            scene_component("USkeletalMeshComponent","SkeletalMeshComponent",
-                            location=(0,0,-.88),parent="CapsuleComponent",bCastShadow=False,
-                            SkeletalMesh=MAGE,bBlockComponent=False)]))
     path=STAGES/f"Test_C_Campus_{suffix}.scene"
     write_json(path,document)
+
+
+def enable_walk_surface(landscape):
+    landscape["Properties"]["bActorEnableCollision"]=True
+    for comp in landscape["Components"]:
+        if comp["Class"]=="ULandscapeCollisionComponent":
+            comp["Properties"]["bBlockComponent"]=True
+
+
+def add_preview_player(actors):
+    from build_primitive_stages import player
+
+    actors[:]=[entry for entry in actors if entry["Name"] not in
+               ("CampusStage_Start","CampusStage_Player","CampusStage_SkeletalDemo")]
+    pawn=player()
+    pawn["Name"]="CampusStage_Player"
+    pawn["Components"][0]["Properties"]["Transform"]["Location"]=vec(
+        engine_point((ANCHOR[0][0],ANCHOR[0][1]-5.0,ANCHOR[0][2]+1.4)))
+    pawn["Components"][1:]=[scene_component(
+        "USkeletalMeshComponent","SkeletalMeshComponent",location=(0,0,-1),
+        scale=MAGE_SCALE,parent="CapsuleComponent",SkeletalMesh=MAGE,bBlockComponent=False,
+        bCastShadow=False,bGenerateOverlapEvents=False)]
+    # UWorld::BeginPlay possesses the first pawn. Keep the sample NPC after it.
+    actors.insert(0,pawn)
 
 
 def script_profiles():

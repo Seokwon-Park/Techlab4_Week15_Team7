@@ -1,0 +1,22 @@
+newmtl Finish_000
+Kd 0.4039 0.3569 0.2706
+d 1
+map_Kd ../Finishes/Soil.png
+
+newmtl Finish_001
+Kd 0.8588 0.8779 0.8638
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
+
+newmtl Finish_002
+Kd 0.8694 0.8849 0.8652
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
+
+newmtl Finish_003
+Kd 0.8772 0.8927 0.8701
+d 1
+map_Kd ../../../Materials/green-tree-leaves_1k_color.jpg
+map_bump ../../../Materials/green-tree-leaves_1k_normaldx.jpg
