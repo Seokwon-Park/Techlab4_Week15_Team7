@@ -37,6 +37,86 @@ local Encounters = {
     { id = "boss", actorName = "Enemy_Boss", radius = 5.2 },
 }
 
+-- ── 스테이지 조우 (정글 캠퍼스 단일 월드, STAGE-09) ──
+-- 에디터에서 빈 액터를 놓고 이름을 "Enc_<조우 id>"로 짓는다 (예: Enc_s1_mob_1, Enc_s3_boss, Enc_final_boss).
+--   조우 id와 스테이지는 jrpg_data_enemy.lua ENCOUNTER_DB에 있다. 모습은 jrpg_evo_enemy.lua가 입힌다.
+--   지금 스테이지(진화 단계 + 1)의 잡몹과 보스만 제자리에 나오고, 다른 스테이지와 쓰러뜨린 조우는 땅 밑으로 치운다.
+--   그래서 다른 스테이지 적은 보이지도, 막지도, 전투를 걸지도 않는다.
+local STAGE_ENC_PREFIX = "Enc_"
+local STAGE_MOB_RADIUS = 2.8
+local STAGE_BOSS_RADIUS = 5.2
+local HIDDEN_POS = FVector(0, 0, -50)
+local StageEncountersBuilt = false
+
+-- 스켈레탈 메시가 없는 액터(에디터에 놓은 빈 Enc_ 액터 등)에서는 GetAnimGraph가 에러를 낸다 → nil
+local function AnimGraphOf(actor)
+    local ok, graph = pcall(actor.GetAnimGraph, actor)
+    return ok and graph or nil
+end
+
+local function CurrentStage()
+    return Evo.GetStage() + 1   -- 진화 0단계 = 1스테이지, 9단계 = 최종 보스(10)
+end
+
+-- 씬에 놓인 Enc_ 액터를 조우 목록에 더한다. 처음 한 번 (액터는 BeginPlay 뒤에 다 있다)
+local function BuildStageEncounters()
+    if StageEncountersBuilt then return end
+    StageEncountersBuilt = true
+    local ok, EnemyData = pcall(require, "jrpg_data_enemy")
+    if not ok or type(EnemyData) ~= "table" then return end
+    local count = 0
+    for id, enc in pairs(EnemyData.ENCOUNTER_DB or {}) do
+        local name = enc.actorName   -- 이름 규칙은 jrpg_data_enemy.lua 끝에서 정한다 ("Enc_<id>")
+        local actor = name and name:sub(1, #STAGE_ENC_PREFIX) == STAGE_ENC_PREFIX and GetActorByName(name)
+        if actor and actor:IsValid() then
+            Actors[name] = actor   -- 전투 모듈이 쓰러뜨린 적을 치울 때 같은 표를 본다
+            table.insert(Encounters, {
+                id = id, actorName = name, stage = enc.stage, isBoss = enc.isBoss,
+                radius = enc.isBoss and STAGE_BOSS_RADIUS or STAGE_MOB_RADIUS,
+                homePos = actor.Location, homeRot = actor.Rotation,
+            })
+            count = count + 1
+        end
+    end
+    if count > 0 then print(string.format("[Field] stage encounters placed: %d", count)) end
+end
+
+-- 스테이지 조우인데 지금 스테이지가 아니면 false (예전 고정 조우는 늘 true)
+local function IsEncounterActive(enc)
+    return enc.stage == nil or enc.stage == CurrentStage()
+end
+
+-- 지금 스테이지의 살아 있는 조우만 제자리, 나머지는 땅 밑
+local function SyncStageEncounters()
+    for _, enc in ipairs(Encounters) do
+        if enc.homePos then
+            local actor = Actors[enc.actorName]
+            if actor and actor:IsValid() then
+                local show = IsEncounterActive(enc) and not Run.defeated[enc.id]
+                if show ~= enc.shown then
+                    enc.shown = show
+                    actor.Location = show and enc.homePos or HIDDEN_POS
+                    if show then
+                        actor.Rotation = enc.homeRot
+                        local anim = AnimGraphOf(actor)
+                        if anim then anim:SetBool("IsDefeated", false) end
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- 지금 스테이지 보스 조우 (없으면 nil)
+local function CurrentStageBoss()
+    for _, enc in ipairs(Encounters) do
+        if enc.homePos and enc.isBoss and IsEncounterActive(enc) and not Run.defeated[enc.id] then
+            return enc
+        end
+    end
+    return nil
+end
+
 function M.SetCheckpointLevel(levelName, capsuleHalfHeight)
     checkpointLevel = levelName
     checkpointCapsuleHalfHeight = capsuleHalfHeight
@@ -94,10 +174,11 @@ function M.RestoreContinueCheckpoint()
     for _, encounter in ipairs(Encounters) do
         local actor = Actors[encounter.actorName]
         if Run.defeated[encounter.id] and actor and actor:IsValid() then
-            local anim = actor:GetAnimGraph()
+            local anim = AnimGraphOf(actor)
             if anim then anim:SetBool("IsDefeated", true) end
             actor.Location = FVector(0, 0, -50)
         end
+        encounter.shown = nil   -- 스테이지 조우는 다음 Tick에 다시 맞춘다
     end
     Run.encounterCooldown = 1.5
     return true
@@ -110,6 +191,9 @@ end
 
 function M.Enter(showWelcomeToast)
     S.State = "FIELD"
+    BuildStageEncounters()
+    for _, enc in ipairs(Encounters) do enc.shown = nil end   -- 전투·이어하기 뒤 위치를 다시 맞춘다
+    SyncStageEncounters()
     S.InputLock = 0.20
     ShowOnlyScreen(W.FieldHUD, 10)
     -- 3D 해금 이후 필드 이동에서는 마우스를 숨기고 잠가 숄더뷰 회전에 집중한다 (2D는 커서 표시)
@@ -195,6 +279,19 @@ function M.WarpToBoss()
     Run.checkpointPos = S.BossGateCheckpointPos
 
     Actors.Player:StopPathFollowing()
+    -- 정글 캠퍼스: 지금 스테이지 보스 앞(조우 반경 바로 밖)으로 보낸다
+    local stageBoss = CurrentStageBoss()
+    if stageBoss then
+        local b = stageBoss.homePos
+        local warp = FVector(b.x - (stageBoss.radius + 1.5), b.y, b.z + 1.2)
+        Actors.Player.Location = warp
+        S.LockedPlayerPos = warp
+        SafePlaySound(SOUNDS.chime, 0.6, 1.3)
+        SafePlayVFX(Actors.FieldVFX, FVector(warp.x, warp.y, warp.z + 0.3), 1.6)
+        StartCameraFade(0.7, 0.0, 0.4, 0.4, 0.1, 0.6, false)
+        ShowToast(string.format("[시연 워프] %d스테이지 보스 앞으로 이동!", CurrentStage()), 3.5)
+        return
+    end
     Actors.Player.Location = FVector(16.2, 0.0, 1.2)
     S.LockedPlayerPos = Actors.Player.Location
     SafePlaySound(SOUNDS.chime, 0.6, 1.3)
@@ -332,10 +429,11 @@ function M.Tick(dt, pressed)
         SetChildVisible(W.FieldHUD, "BtnInteract", false)
     end
 
+    SyncStageEncounters()   -- 진화 단계가 바뀌면(보스 처치·디버그 키) 그 스테이지 적으로 바꾼다
     if Run.encounterCooldown <= 0 then
         for _, enc in ipairs(Encounters) do
             local actor = Actors[enc.actorName]
-            if not Run.defeated[enc.id] and actor and actor:IsValid() then
+            if not Run.defeated[enc.id] and IsEncounterActive(enc) and actor and actor:IsValid() then
                 local enemyPos = actor.Location
                 local distance = Dist2D(pos, enemyPos)
                 if distance <= enc.radius then

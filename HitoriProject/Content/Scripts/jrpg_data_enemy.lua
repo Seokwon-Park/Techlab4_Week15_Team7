@@ -1118,6 +1118,12 @@ local ENCOUNTER_DB = {
     },
 }
 
+-- 필드 액터 이름이 없는 조우는 "Enc_<조우 id>" (정글 캠퍼스에 에디터로 배치, STAGE-09).
+-- 씬에 그 이름의 액터가 없으면 아무 일도 없다 (전투·필드·적 겉모습 모듈 모두 없는 액터를 건너뛴다)
+for id, enc in pairs(ENCOUNTER_DB) do
+    if enc.actorName == nil then enc.actorName = "Enc_" .. id end
+end
+
 return {
     ENEMY_DB     = ENEMY_DB,
     ENCOUNTER_DB = ENCOUNTER_DB,
