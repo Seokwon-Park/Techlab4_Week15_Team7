@@ -18,17 +18,19 @@
 
 Decided in `Q-01` (2026-12-05). The themes are KRAFTON Jungle campus locations, used for `ZoneTitle` labels and stage props (Role C). They may be revised later.
 
-| Stage | Theme |
-|---|---|
-| 1 | `정글 앞마당` (Jungle front yard) |
-| 2 | `주차장` (Parking lot) |
-| 3 | `1층 식당` (1F cafeteria) |
-| 4 | `1층 강당` (1F auditorium) |
-| 5 | `2층 엘리베이터 앞` (2F elevator lobby) |
-| 6 | `2층 206호` (Room 206) |
-| 7 | `3층 엘리베이터 앞` (3F elevator lobby) |
-| 8 | `3층 306호` (Room 306) |
-| 9 | `3층 307호` (Room 307, final boss `수료 심사`) |
+| Stage | Theme | Scene location (story text) |
+|---|---|---|
+| 1 | `정글 앞마당` (Jungle front yard) | `정문 로터리` (main gate roundabout) |
+| 2 | `주차장` (Parking lot) | `본관 옆길` (road along the main building) |
+| 3 | `1층 식당` (1F cafeteria) | `기숙사 정원` (dorm garden) |
+| 4 | `1층 강당` (1F auditorium) | `본관 1층 로비` (main building 1F lobby pilotis) |
+| 5 | `2층 엘리베이터 앞` (2F elevator lobby) | `지하 중정` (sunken courtyard, about -3.5 m) |
+| 6 | `2층 206호` (Room 206) | `B1 공용 식당` (B1 public cafeteria, about -5.2 m) |
+| 7 | `3층 엘리베이터 앞` (3F elevator lobby) | `본관 뒤 주차구역` (parking area behind the main building) |
+| 8 | `3층 306호` (Room 306) | `정문 위 상층` (upper level above the main gate, about +7.1 m) |
+| 9 | `3층 307호` (Room 307, final boss `수료 심사`) | `농구장` (basketball court) |
+
+Story text follows where the `Enc_s<N>_*` markers actually stand in `JRPG_JungleCampus.scene` (decided in `STORY-05`, 2026-12-07), not the Q-01 theme column. The Q-01 themes describe rooms the campus scene does not contain. Stage 1 runs at evolution 0, so a stage's story describes the features still missing there. The final boss has no field marker yet (`Enc_final_boss` is not placed).
 
 ## 2. State Persistence & Snapshot Checkpoints
 
