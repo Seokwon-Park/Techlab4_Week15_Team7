@@ -72,6 +72,10 @@ FX.SFX = {
     enemy_death     = { SFX_DIR .. "SFX_EnemyDeath.wav",       0.70, 1.00 },  -- 적 쓰러짐
     hero_death_m    = { SFX_DIR .. "SFX_HeroDeath_Male.wav",   0.75, 1.00 },  -- 남성 아군 쓰러짐
     hero_death_f    = { SFX_DIR .. "SFX_HeroDeath_Female.wav", 0.75, 1.00 },  -- 여성 아군(사제·궁수) 쓰러짐
+    -- COMBAT-09 추가 합성 SFX (예고 섬광음 / 전투 전환 유리+꽃잎 / 승리 팡파레)
+    enemy_telegraph   = { SFX_DIR .. "SFX_EnemyTelegraph.wav",   0.72, 1.00 },
+    battle_transition = { SFX_DIR .. "SFX_BattleTransition.wav", 0.78, 1.00 },
+    battle_victory    = { SFX_DIR .. "SFX_BattleVictory.wav",    0.76, 1.00 },
 
     -- 보스 3(공명의 수호자) 전용 예외 사운드: 일반 SFX와 파일 경로를 완전 분리하여
     -- 스테이지 1~3 무음 구간에서 SetSoundAllowed 경로 누수를 원천 차단한다 (Docs/design/Audio.md).
@@ -279,6 +283,12 @@ end
 
 -- focus: 바라볼 월드 좌표, amount: 카메라→focus 거리 중 다가갈 비율, inT/holdT/outT: 실시간 초
 local function PunchZoom(focus, amount, inT, holdT, outT)
+    -- 3D 전투 카메라가 활성 중이면 BattleCam 내부 펀치 레이어에 위임해 MoveTo/ImpactShot과 충돌을 막는다
+    local okCam, BattleCam = pcall(require, "jrpg_battle_camera")
+    if okCam and BattleCam and BattleCam.GetFrame and BattleCam.GetFrame() and BattleCam.Punch then
+        BattleCam.Punch(amount, inT, holdT, outT)
+        return
+    end
     local cam = Actors.BattleCamera
     if not (cam and cam:IsValid() and focus) then return end
     ZoomToken = ZoomToken + 1
@@ -435,48 +445,134 @@ function FX.OnAttackJudge(grade, attacker, target, evoStage)
     local g = string.upper(grade or "")
     local forceVfx = (evoStage ~= nil and evoStage >= 8) or false
     if g == "PERFECT" then
-        HitStop(HitStopSec("perfectHitstopMs", 0.12), 0.05)
-        StartCameraShake(0.45)
-        PunchZoom(ActorFocus(target), 0.22, 0.06, 0.12, 0.25)
+        HitStop(HitStopSec("perfectHitstopMs", 0.13), 0.06)
+        StartCameraShake(0.55)
+        PunchZoom(ActorFocus(target), 0.22, 0.05, 0.11, 0.24)
         FX.PlaySfx("hit_heavy")
         FX.PlaySfx("judge_perfect")
         FX.PlayVfx("perfect", target, { sourceActor = attacker, force = forceVfx })
     elseif g == "GOOD" then
-        HitStop(HitStopSec("goodHitstopMs", 0.06), 0.15)
-        StartCameraShake(0.25)
-        PunchZoom(ActorFocus(target), 0.10, 0.05, 0.06, 0.18)
+        HitStop(HitStopSec("goodHitstopMs", 0.085), 0.15)
+        StartCameraShake(0.32)
+        PunchZoom(ActorFocus(target), 0.12, 0.04, 0.06, 0.18)
         FX.PlaySfx("hit")
         FX.PlaySfx("judge_good")
         FX.PlayVfx("good", target, { sourceActor = attacker, force = forceVfx })
     else
+        -- COMBAT-09: MISS 일반 타격에도 짧은 타격 슬로모션과 셰이크를 넣어 타격감을 유지
+        HitStop(HitStopSec("missHitstopMs", 0.055), 0.22)
+        StartCameraShake(0.18)
+        PunchZoom(ActorFocus(target), 0.06, 0.04, 0.04, 0.14)
         FX.PlaySfx("judge_miss")
     end
 end
 
--- kind: "DODGE" | "PARRY" (성공 시에만 호출)
-function FX.OnDefenseJudge(kind, defender, attacker, evoStage)
+-- P0 #2: 쳐내기 연타 계단식 고조 상수
+FX.PARRY_ESCALATION = {
+    pitchStep       = 0.08,   -- 연타 쳐내기 1회마다 피치 상승폭
+    maxPitchBonus   = 0.40,
+    finalHitPitch   = 0.70,   -- 마지막 타격 쳐내기(카운터 확정) 중첩 저음 피치
+    finalHitStopSec = 0.24,   -- 마지막 타격 쳐내기 히트스톱 (평소보다 길게)
+    finalHitScale   = 0.05,
+    finalPunchAmt   = 0.28,
+}
+
+-- kind: "DODGE" | "PARRY" (성공 시에만 호출), opts: { parryCount, isFinalParry }
+function FX.OnDefenseJudge(kind, defender, attacker, evoStage, opts)
     local k = string.upper(kind or "")
     local forceVfx = (evoStage ~= nil and evoStage >= 8) or false
     local df, af = ActorFocus(defender), ActorFocus(attacker)
     if k == "PARRY" then
-        HitStop(HitStopSec("parryTimestopMs", 0.22), 0.02)
-        StartCameraShake(0.35)
-        -- 방어자와 공격자 사이를 바라보며 확대
+        local esc = FX.PARRY_ESCALATION
+        local n = math.max(1, (opts and opts.parryCount) or 1)
+        local isFinal = (opts and opts.isFinalParry == true) or false
+        local pitch = 1.0 + math.min(esc.maxPitchBonus, (n - 1) * esc.pitchStep)
+        local hsDur = isFinal and esc.finalHitStopSec or HitStopSec("parryTimestopMs", 0.18)
+        local hsScale = isFinal and esc.finalHitScale or 0.04
+        HitStop(hsDur, hsScale)
+        StartCameraShake(isFinal and 0.58 or (0.42 + math.min(0.14, (n - 1) * 0.04)))
         local focus = df
         if df and af then focus = FVector((df.x + af.x) * 0.5, (df.y + af.y) * 0.5, (df.z + af.z) * 0.5) end
-        PunchZoom(focus, 0.25, 0.05, 0.20, 0.30)
-        FX.PlaySfx("parry")
+        PunchZoom(focus, isFinal and esc.finalPunchAmt or 0.22, 0.04, isFinal and 0.18 or 0.14, 0.26)
+        FX.PlaySfx("parry", { pitch = pitch })
+        if isFinal then
+            FX.PlaySfx("hit", { pitch = esc.finalHitPitch, volume = 1.05 })
+        end
         FX.PlayVfx("parry", defender, { sourceActor = attacker, force = forceVfx })
     elseif k == "DODGE" then
-        HitStop(HitStopSec("dodgeTimestopMs", 0.14), 0.05)
-        PunchZoom(df, 0.15, 0.05, 0.12, 0.25)
+        HitStop(HitStopSec("dodgeTimestopMs", 0.12), 0.08)
+        PunchZoom(df, 0.14, 0.05, 0.10, 0.22)
         FX.PlaySfx("dodge")
         FX.PlayVfx("dodge", defender, { sourceActor = attacker, force = forceVfx })
     end
 end
 
+-- B6: 히트스탑/대형 타격 시 BGM 덕킹 (Audio 해금 이후에만, SetAudioGate 대신 GetUserVolume/SetUserVolume 사용)
+FX.BGM_DUCK = {
+    ratio      = 0.40,
+    holdSec    = 0.25,
+    recoverSec = 0.20,
+}
+
+local BgmDuck = { active = false, savedVol = nil, token = 0 }
+
+function FX.RestoreBgmDuck()
+    BgmDuck.token = BgmDuck.token + 1
+    if BgmDuck.savedVol ~= nil and type(SetUserVolume) == "function" then
+        pcall(SetUserVolume, "Music", BgmDuck.savedVol)
+    end
+    BgmDuck.savedVol = nil
+    BgmDuck.active = false
+end
+
+function FX.DuckBgm()
+    local okEvo, Evo = pcall(require, "jrpg_evolution")
+    if not (okEvo and Evo and Evo.Has and Evo.Has("Audio")) then return end
+    if type(GetUserVolume) ~= "function" or type(SetUserVolume) ~= "function" then return end
+    if BgmDuck.savedVol == nil then
+        local ok, cur = pcall(GetUserVolume, "Music")
+        if not ok or type(cur) ~= "number" then return end
+        BgmDuck.savedVol = cur
+    end
+    local baseVol = BgmDuck.savedVol
+    local cfg = FX.BGM_DUCK
+    local duckVol = baseVol * cfg.ratio
+    pcall(SetUserVolume, "Music", duckVol)
+    BgmDuck.active = true
+    BgmDuck.token = BgmDuck.token + 1
+    local my = BgmDuck.token
+    if type(StartCoroutine) ~= "function" then return end
+    StartCoroutine(function()
+        local t = 0.0
+        while t < cfg.holdSec do
+            if BgmDuck.token ~= my then return end
+            local dt = (type(GetDeltaTime) == "function") and GetDeltaTime() or 0.016
+            if type(dt) ~= "number" or dt <= 0 then dt = 0.016 end
+            t = t + math.min(dt, 0.05)
+            wait_frame()
+        end
+        local r = 0.0
+        local rec = math.max(0.01, cfg.recoverSec)
+        while r < rec do
+            if BgmDuck.token ~= my then return end
+            local dt = (type(GetDeltaTime) == "function") and GetDeltaTime() or 0.016
+            if type(dt) ~= "number" or dt <= 0 then dt = 0.016 end
+            r = r + math.min(dt, 0.05)
+            local u = math.min(1.0, r / rec)
+            pcall(SetUserVolume, "Music", duckVol + (baseVol - duckVol) * u)
+            wait_frame()
+        end
+        if BgmDuck.token == my then
+            pcall(SetUserVolume, "Music", baseVol)
+            BgmDuck.savedVol = nil
+            BgmDuck.active = false
+        end
+    end)
+end
+
 -- 전투 종료·씬 전환 시: 슬로모 해제, 진행 중인 확대 중단 (카메라는 A가 다시 배치)
 function FX.Reset()
+    FX.RestoreBgmDuck()
     SlowMoActive = false
     ZoomToken = ZoomToken + 1
     ZoomState = nil

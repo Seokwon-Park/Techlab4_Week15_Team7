@@ -383,6 +383,7 @@ local function BuildGraph(actor, name)
     local deathClip = C and (C.Death or C.Hit) or nil
     graph:SetBool("AnimSet_HasAttack", C ~= nil and C.Attack ~= nil)
     graph:SetBool("AnimSet_HasDeath", deathClip ~= nil)
+    graph:SetBool("AnimSet_HasHit", C ~= nil and C.Hit ~= nil)   -- 없으면 jrpg_action이 깜빡임·흔들림·넉백 트윈으로 대신한다
     graph:SetFloat("AnimSet_DissolveFx", model.DissolveFx or 0)
     if not (C and C.Idle) then return end
     local function Player(path, loop, rate)

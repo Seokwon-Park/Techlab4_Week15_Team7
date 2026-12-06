@@ -8,6 +8,11 @@ M.SOUNDS = {
     heavy = "Content/Sounds/SFX/SFX_HitImpact.wav",   -- AUDIO-04: 호출부가 피치를 낮춰 무겁게 튼다 (구 SFX_HitHeavy.wav)
     step  = "Content/Sounds/SFX/SFX_UI_Focus.wav",
     chime = "Content/Sounds/SFX/SFX_UI_Click.wav",
+    -- COMBAT-09: 전투 명령 선택음
+    cmdSwish = "Content/Sounds/SFX/SFX_Dodge.wav",        -- [1] 공격 결정: 결정 클릭 + 낮은 볼륨 휘두름
+    skillCue = "Content/Sounds/SFX/SFX_Evolve.wav",       -- 기술 카드에서 기술 발동: 짧은 상승 차임 (구 진화음, 지금은 미사용)
+    uiBack   = "Content/Sounds/SFX/SFX_UI_Back.wav",      -- 기술 메뉴 닫기 / 뒤로
+    denied   = "Content/Sounds/SFX/SFX_InputLocked.wav",  -- AP 부족 등 실행 불가
 }
 
 function M.SafePlaySound(path, vol, pitch)
