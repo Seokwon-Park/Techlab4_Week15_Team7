@@ -39,7 +39,16 @@ physx::PxQueryHitType::Enum FCollisionQueryFilterCallback::preFilter(const physx
 			return physx::PxQueryHitType::eNONE;
 		}
 	}
-	else if (!Component->IsShown(true) || Cast<UShapeComponent>(Component))
+	else if (Cast<UShapeComponent>(Component))
+	{
+		// 도형(Box·Sphere·Capsule)은 보통 트리거라 건너뛴다. bBlockComponent를 켠 도형은 숨겨져 있어도 막는다
+		// [STAGE-12] 게임에서 안 보이는 관문 벽 (Box Component, 에디터에서는 와이어프레임)
+		if (!Component->bBlockComponent)
+		{
+			return physx::PxQueryHitType::eNONE;
+		}
+	}
+	else if (!Component->IsShown(true))
 	{
 		return physx::PxQueryHitType::eNONE;
 	}

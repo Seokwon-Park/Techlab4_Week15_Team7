@@ -27,3 +27,9 @@ Place the per-stage actors in the single-world `HitoriProject/Content/Scenes/JRP
 
 - `고준원` (Role C): the shared scene and `jrpg_field.lua`.
 - [STAGE-11](STAGE-11.md) (`김종곤`) edits the same campus look. Rebuild the scene with the script only after syncing with that branch.
+
+## Progress
+
+- Placed 27 `Enc_` markers (stages 1-9), `Stage00_Wall_0`-`3` (always blocking Box walls), and Box gates `Stage01_Gate_1`-`4`, `Stage02_Gate_1`-`5`, `Stage03_Gate_1`. Further gates are not planned because they restrict free movement. The gate feature stays in place.
+- Engine: a shape component with `bBlockComponent` on now blocks character movement even when hidden (`CollisionQueryFilterCallback.cpp`), so a Box Component works as an invisible wall.
+- Open: `Enc_final_boss` is not placed yet. Its path is meant to open with the stage-9 terrain rise.
