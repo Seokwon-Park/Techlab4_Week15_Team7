@@ -9,6 +9,7 @@ local Checkpoint = require("jrpg_checkpoint")
 local EvoView = require("jrpg_evo_view")   -- 3D 숄더뷰를 대화 NPC 쪽으로 돌린다 (B, EVO-03)
 local EnemyData = require("jrpg_data_enemy")
 local VFX = require("jrpg_evo_vfx")
+local Gates = require("jrpg_field_gates")  -- 정글 캠퍼스 스테이지 관문·숨은 길 (STAGE-10)
 
 local M = {}
 
@@ -182,6 +183,7 @@ function M.RestoreContinueCheckpoint()
         end
         encounter.shown = nil   -- 스테이지 조우는 다음 Tick에 다시 맞춘다
     end
+    Gates.Invalidate()
     Run.encounterCooldown = 1.5
     return true
 end
@@ -332,6 +334,8 @@ function M.Enter(showWelcomeToast)
     BuildStageEncounters()
     for _, enc in ipairs(Encounters) do enc.shown = nil end   -- 전투·이어하기 뒤 위치를 다시 맞춘다
     SyncStageEncounters()
+    Gates.Invalidate()
+    Gates.Sync()
     S.InputLock = 0.20
     ShowOnlyScreen(W.FieldHUD, 10)
     -- 3D 해금 이후 필드 이동에서는 마우스를 숨기고 잠가 숄더뷰 회전에 집중한다 (2D는 커서 표시)
@@ -576,6 +580,7 @@ function M.Tick(dt, pressed)
     end
 
     SyncStageEncounters()   -- 진화 단계가 바뀌면(보스 처치·디버그 키) 그 스테이지 적으로 바꾼다
+    Gates.Sync()            -- 같은 때 관문·숨은 길도 맞춘다
     if Run.encounterCooldown <= 0 then
         for _, enc in ipairs(Encounters) do
             local actor = Actors[enc.actorName]
