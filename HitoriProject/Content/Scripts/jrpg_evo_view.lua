@@ -21,7 +21,7 @@ local Evo = require("jrpg_evolution")
 local View = {}
 
 View.TransitionTime = 2.0
-View.DefaultWidth = 16.0
+View.DefaultWidth = 20.0   -- 2D 필드 화면 가로 폭 (m). 16에서 1.25배로 넓혔다 (STAGE-10, 정글 캠퍼스에서 플레이어가 너무 가까웠다)
 -- 3D 해금 이후 필드 숄더뷰 스프링암 설정 (마우스 좌우 회전 + WASD 카메라 방향 이동, 33원정대 스타일)
 View.ShoulderArm = {
     Length        = 3.2,
@@ -123,7 +123,7 @@ end
 function View.InitScene()
     -- 진화 테스트 씬도 게임처럼: 우클릭 지점 이동 끔
     if type(SetClickMoveEnabled) == "function" then pcall(SetClickMoveEnabled, false) end
-    SetTopDownView({ Mix = View.TargetMix() })
+    SetTopDownView({ Mix = View.TargetMix(), Width = View.DefaultWidth })   -- 엔진 기본 폭(16)이 아니라 DefaultWidth로 시작
     pcall(ApplyFog)
     pcall(ApplyFieldShoulderView)
     Evo.AddApplier(function()
