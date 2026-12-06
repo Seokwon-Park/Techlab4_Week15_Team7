@@ -39,6 +39,7 @@
 #include "Collision/Ray.h"
 #include "Physics/PhysicsScene.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Landscape/Landscape.h"
 #include "Camera/CameraComponent.h"
 #include "LevelSequence/LevelSequenceActor.h"
 #include "LevelSequence/LevelSequencePlayer.h"
@@ -323,6 +324,13 @@ namespace LuaBindingsDetail
 					LightComp->SetLightColor(FColor(ToByte(*R), ToByte(*G), ToByte(*B), 255));
 				}
 				return FLuaComponentRef::Make(LightComp);
+			},
+			// [STAGE-08] 지형 액터의 높이맵·SplatMap을 같은 크기의 다른 파일로 바꾼다 (진화 9단계 지형 솟기).
+			// 지형이 아니거나, 렌더 자원이 없거나(레벨의 두 번째 지형), 크기가 다르면 false
+			"SwapLandscapeHeightmap", [](const FLuaActorRef& Ref, const FString& HeightmapPath, const FString& SplatMap)
+			{
+				ALandscape* Landscape = Cast<ALandscape>(Ref.Get());
+				return Landscape && Landscape->SwapHeightmapForPlay(HeightmapPath, SplatMap);
 			},
 			// 컴포넌트 이름 목록 (씬에 적힌 이름)
 			"GetComponentNames", [](const FLuaActorRef& Ref, sol::this_state State)
