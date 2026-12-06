@@ -550,7 +550,16 @@ function M.Tick(dt, pressed)
         if pressed["1"] then M.SelectSlot(1)
         elseif pressed["2"] then M.SelectSlot(2)
         elseif pressed["3"] then M.SelectSlot(3)
+        elseif pressed["PadPrevSlot"] and #Run.party > 0 then
+            local cur = Run.leaderIndex or 1
+            M.SelectSlot(((cur - 2) % #Run.party) + 1)
+        elseif pressed["PadNextSlot"] and #Run.party > 0 then
+            local cur = Run.leaderIndex or 1
+            M.SelectSlot((cur % #Run.party) + 1)
         elseif pressed["Q"] then SwapFieldSlotWithReserve()
+        elseif pressed["PadFieldStrike"] then
+            TriggerFieldStrikeWave(player)
+            if FieldWavePending then return end
         elseif pressed["MouseClick"] then
             local nx, ny = Util.GetNormalizedMouse()
             local slot = Util.HitTestNormRects(UI.FIELD_PARTY_RECTS, nx, ny)
@@ -570,10 +579,10 @@ function M.Tick(dt, pressed)
     UI.TickToast(dt)
 
     local candidates = {
-        { kind = "CHEST",      actor = Actors.Prop_Chest,     radius = 3.0, label = Run.chestOpened and "[E] 빈 보물 상자" or "[E] 황금 보물 상자 열기" },
-        { kind = "HEAL",       actor = Actors.Prop_HealFountain, radius = 3.2, label = "[E] 회복의 샘 마시기 (5인 전원 100%)" },
-        { kind = "VENDING",    actor = Actors.Prop_VendingMachine, radius = 2.6, label = "[E] 정글 음료 자판기 (파티 전원 회복)" },
-        { kind = "SAVE",       actor = Actors.Prop_SaveCrystal,  radius = 3.2, label = "[E] 세이브 크리스탈 기록 (보스전 대비)" },
+        { kind = "CHEST",      actor = Actors.Prop_Chest,     radius = 3.0, label = Run.chestOpened and "[E / X] 빈 보물 상자" or "[E / X] 황금 보물 상자 열기" },
+        { kind = "HEAL",       actor = Actors.Prop_HealFountain, radius = 3.2, label = "[E / X] 회복의 샘 마시기 (5인 전원 100%)" },
+        { kind = "VENDING",    actor = Actors.Prop_VendingMachine, radius = 2.6, label = "[E / X] 정글 음료 자판기 (파티 전원 회복)" },
+        { kind = "SAVE",       actor = Actors.Prop_SaveCrystal,  radius = 3.2, label = "[E / X] 세이브 크리스탈 기록 (보스전 대비)" },
     }
 
     local bestTarget, bestDist = nil, 999

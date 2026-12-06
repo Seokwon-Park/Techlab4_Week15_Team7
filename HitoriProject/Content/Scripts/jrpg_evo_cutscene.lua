@@ -152,9 +152,9 @@ function EvoCut.ShowResultSummary(info, done)
         HoldInput()
         wait_frame()
         elapsed = elapsed + GetDeltaTime()
-        local dSpace = IsInputKeyDown("Space")
+        local dSpace = IsInputKeyDown("Space") or (type(IsGamepadButtonDown) == "function" and IsGamepadButtonDown("A"))
         local dEnter = IsInputKeyDown("Enter")
-        local dTab   = IsInputKeyDown(EvoCut.SkipKey)
+        local dTab   = IsInputKeyDown(EvoCut.SkipKey) or (type(IsGamepadButtonDown) == "function" and IsGamepadButtonDown("Y"))
         local dClick = (type(IsLeftMouseButtonPressed) == "function") and IsLeftMouseButtonPressed() or false
         local confirm = elapsed >= EvoCut.ResultMinWait and (
             (dSpace and not prevSpace) or
@@ -238,7 +238,7 @@ function EvoCut.Play(opts)
     local prevKey = true            -- 시작 프레임에 이미 눌려 있던 Tab은 무시
     local function CheckSkip()
         HoldInput()
-        local down = IsInputKeyDown(EvoCut.SkipKey)
+        local down = IsInputKeyDown(EvoCut.SkipKey) or (type(IsGamepadButtonDown) == "function" and IsGamepadButtonDown("Y"))
         if down and not prevKey then skipped = true end
         prevKey = down
         return skipped

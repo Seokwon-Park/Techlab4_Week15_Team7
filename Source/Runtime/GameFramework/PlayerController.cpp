@@ -102,7 +102,7 @@ void APlayerController::UnPossess()
 
 void APlayerController::InputKey(int32 Key, bool bDown)
 {
-	if (Key < 0 || Key >= 256) return;
+	if (Key < 0 || Key >= FKey::AxisKeyBegin) return;
 	bKeyDown[Key] = bDown;
 	EnhancedInputSubsystem.InputKey(FKey(Key), bDown);
 }
@@ -111,9 +111,15 @@ void APlayerController::InputAxis(EGameInputAxis Axis, float Delta)
 {
 	switch (Axis)
 	{
-	case EGameInputAxis::MouseX:     EnhancedInputSubsystem.InputAxis(EKeys::MouseX, Delta); break;
-	case EGameInputAxis::MouseY:     EnhancedInputSubsystem.InputAxis(EKeys::MouseY, Delta); break;
-	case EGameInputAxis::MouseWheel: EnhancedInputSubsystem.InputAxis(EKeys::MouseWheel, Delta); break;
+	case EGameInputAxis::MouseX:              EnhancedInputSubsystem.InputAxis(EKeys::MouseX, Delta); break;
+	case EGameInputAxis::MouseY:              EnhancedInputSubsystem.InputAxis(EKeys::MouseY, Delta); break;
+	case EGameInputAxis::MouseWheel:          EnhancedInputSubsystem.InputAxis(EKeys::MouseWheel, Delta); break;
+	case EGameInputAxis::GamepadLeftX:        EnhancedInputSubsystem.InputAxis(EKeys::Gamepad_LeftX, Delta); break;
+	case EGameInputAxis::GamepadLeftY:        EnhancedInputSubsystem.InputAxis(EKeys::Gamepad_LeftY, Delta); break;
+	case EGameInputAxis::GamepadRightX:       EnhancedInputSubsystem.InputAxis(EKeys::Gamepad_RightX, Delta); break;
+	case EGameInputAxis::GamepadRightY:       EnhancedInputSubsystem.InputAxis(EKeys::Gamepad_RightY, Delta); break;
+	case EGameInputAxis::GamepadLeftTrigger:  EnhancedInputSubsystem.InputAxis(EKeys::Gamepad_LeftTriggerAxis, Delta); break;
+	case EGameInputAxis::GamepadRightTrigger: EnhancedInputSubsystem.InputAxis(EKeys::Gamepad_RightTriggerAxis, Delta); break;
 	}
 }
 

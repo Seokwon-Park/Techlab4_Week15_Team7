@@ -624,8 +624,9 @@ local function UpdateStandee(entry)
     -- bTwoSided 단일 쿼드이므로 음수 스케일 대신 회전(+180도)으로 완벽하게 좌우 반전한다
     local flip = 1
     if entry.Actor.Name == Hero.FieldActor and type(IsInputKeyDown) == "function" then
-        local left  = IsInputKeyDown("A") or IsInputKeyDown("Left")
-        local right = IsInputKeyDown("D") or IsInputKeyDown("Right")
+        local padLX = (type(GetGamepadAxis) == "function") and GetGamepadAxis("LeftX") or 0.0
+        local left  = IsInputKeyDown("A") or IsInputKeyDown("Left") or IsInputKeyDown("Gamepad_DPad_Left") or padLX < -0.25
+        local right = IsInputKeyDown("D") or IsInputKeyDown("Right") or IsInputKeyDown("Gamepad_DPad_Right") or padLX > 0.25
         if left and not right then
             entry.StandeeFlip = -1
         elseif right and not left then

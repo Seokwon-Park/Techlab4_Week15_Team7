@@ -266,6 +266,29 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 	}
 	GameViewport.InputAxis(nullptr, 0, EGameInputAxis::MouseX, MouseX, DeltaTime);
 	GameViewport.InputAxis(nullptr, 0, EGameInputAxis::MouseY, MouseY, DeltaTime);
+
+	// XInput 게임패드 버튼 및 축 전달
+	constexpr int32 PadCount = static_cast<int32>(EGamepadButton::Count);
+	for (int32 i = 0; i < PadCount; ++i)
+	{
+		const EGamepadButton Btn = static_cast<EGamepadButton>(i);
+		const int32 Code = FInputSystem::GamepadButtonToKeyCode(Btn);
+		if (FInputSystem::IsGamepadButtonPressed(Btn))
+			GameViewport.InputKey(nullptr, Code, true);
+		if (FInputSystem::IsGamepadButtonReleased(Btn))
+			GameViewport.InputKey(nullptr, Code, false);
+	}
+	constexpr EGameInputAxis PadAxes[] = {
+		EGameInputAxis::GamepadLeftX, EGameInputAxis::GamepadLeftY,
+		EGameInputAxis::GamepadRightX, EGameInputAxis::GamepadRightY,
+		EGameInputAxis::GamepadLeftTrigger, EGameInputAxis::GamepadRightTrigger
+	};
+	for (EGameInputAxis Axis : PadAxes)
+	{
+		const float Val = FInputSystem::GetGamepadAxis(Axis);
+		if (Val != 0.0f)
+			GameViewport.InputAxis(nullptr, 0, Axis, Val, DeltaTime);
+	}
 }
 
 bool UEditorEngine::GetPIECaptureScreenRect(int32& OutLeft, int32& OutTop, int32& OutRight, int32& OutBottom) const

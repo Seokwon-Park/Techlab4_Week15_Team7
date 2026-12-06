@@ -51,7 +51,9 @@ void ATopDownPlayerController::OnCameraRotate(const FInputActionValue& Value)
 	if (!bCameraLookEnabled)
 		return;
 	const bool bFreeLook = !bClickMoveEnabled && !bShowMouseCursor;
-	if (bFreeLook || IsKeyDown(static_cast<int32>(EKeyCode::MButton)))
+	const bool bGamepadRight = FInputSystem::GetGamepadAxis(EGameInputAxis::GamepadRightX) != 0.0f
+		|| FInputSystem::GetGamepadAxis(EGameInputAxis::GamepadRightY) != 0.0f;
+	if (bFreeLook || bGamepadRight || IsKeyDown(static_cast<int32>(EKeyCode::MButton)))
 		AddYawInput(Value.Get<FVector2>().X * CameraLookSensitivity);
 }
 

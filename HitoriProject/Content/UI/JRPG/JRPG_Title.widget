@@ -705,7 +705,7 @@
                     "FontPath": "Engine/Fonts/Pretendard.json",
                     "FontSize": 21.0,
                     "Justification": 1,
-                    "Text": "마우스 클릭  |  W/S-방향키 + Enter  |  F1 도움말"
+                    "Text": "마우스 클릭  |  W/S-방향키 + Enter  |  패드: 좌스틱/십자키 + A  |  F1/Back 도움말"
                 }
             },
             {

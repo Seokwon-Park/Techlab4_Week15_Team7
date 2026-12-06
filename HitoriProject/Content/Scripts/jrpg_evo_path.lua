@@ -99,7 +99,7 @@ function Path.Show(featureId, done)
                 local prevKey = true
                 local function Frame()
                     HoldInput()
-                    local down = IsInputKeyDown(Path.SkipKey)
+                    local down = IsInputKeyDown(Path.SkipKey) or (type(IsGamepadButtonDown) == "function" and IsGamepadButtonDown("Y"))
                     if down and not prevKey then skipped = true end
                     prevKey = down
                     wait_frame()
@@ -197,7 +197,7 @@ function Path.Show(featureId, done)
         local prevKey = true
         local function Frame()
             HoldInput()
-            local down = IsInputKeyDown(Path.SkipKey)
+            local down = IsInputKeyDown(Path.SkipKey) or (type(IsGamepadButtonDown) == "function" and IsGamepadButtonDown("Y"))
             if down and not prevKey then skipped = true end
             prevKey = down
             wait_frame()
@@ -537,7 +537,7 @@ function Path.PlayEndingTeaser(onDone)
         local prevTab = true
         local function Frame()
             HoldInput()
-            local down = IsInputKeyDown(Path.SkipKey)
+            local down = IsInputKeyDown(Path.SkipKey) or (type(IsGamepadButtonDown) == "function" and IsGamepadButtonDown("Y"))
             if down and not prevTab then skipped = true end
             prevTab = down
             wait_frame()

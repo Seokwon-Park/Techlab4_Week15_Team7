@@ -248,7 +248,7 @@
                             "RenderOpacity": 1.0, "Visibility": 3, "WidgetName": "SettingsHint", "ZOrder": 2, "bAutoSize": false,
                             "ColorAndOpacity": { "R": 0.62, "G": 0.66, "B": 0.72, "A": 1.0 },
                             "FontPath": "Engine/Fonts/Pretendard.json", "FontSize": 18.0, "Justification": 1,
-                            "Text": "W/S 항목 선택  |  A/D 값 조절  |  마우스 드래그  |  ESC 닫기"
+                            "Text": "W/S·좌스틱 선택  |  A/D·좌스틱 조절  |  마우스 드래그  |  ESC/B 닫기"
                         }
                     }
                 ],

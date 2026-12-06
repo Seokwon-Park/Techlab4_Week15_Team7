@@ -82,6 +82,34 @@ local EvoRevealOpts = {}
 local PendingEvoNoticeStage = nil
 local PendingEvoStoryKeys = {}
 local LastBuffIds = {}
+local RumbleTimer = 0.0
+local RumbleLeft = 0.0
+local RumbleRight = 0.0
+
+-- 게임패드 진동 (실시간 초 단위, 히트스톱/슬로모에 영향받지 않음)
+function P.PulseRumble(left, right, duration)
+    if type(SetGamepadVibration) ~= "function" then return end
+    if type(IsGamepadConnected) == "function" and not IsGamepadConnected() then return end
+    local l = math.max(0.0, math.min(1.0, tonumber(left) or 0.0))
+    local r = math.max(0.0, math.min(1.0, tonumber(right) or 0.0))
+    local dur = math.max(0.02, tonumber(duration) or 0.12)
+    if RumbleTimer > 0.0 then
+        l = math.max(l, RumbleLeft)
+        r = math.max(r, RumbleRight)
+        dur = math.max(dur, RumbleTimer)
+    end
+    RumbleLeft, RumbleRight, RumbleTimer = l, r, dur
+    SetGamepadVibration(l, r)
+end
+
+function P.StopRumble()
+    if RumbleTimer > 0.0 or RumbleLeft > 0.0 or RumbleRight > 0.0 then
+        RumbleTimer, RumbleLeft, RumbleRight = 0.0, 0.0, 0.0
+        if type(SetGamepadVibration) == "function" then
+            SetGamepadVibration(0.0, 0.0)
+        end
+    end
+end
 
 -- ---------------------------------------------------------------- 내부 도우미
 local function NormalizeGrade(grade)
@@ -188,6 +216,13 @@ function P.Tick(dt)
     UI.TickBattleOverlays(realDt)
     UI.TickNotice(realDt)
     FX.Tick(realDt)
+
+    if RumbleTimer > 0.0 then
+        RumbleTimer = RumbleTimer - realDt
+        if RumbleTimer <= 0.0 then
+            P.StopRumble()
+        end
+    end
 
     if RhythmActive and RhythmFlash > 0 then
         RhythmFlash = math.max(0.0, RhythmFlash - realDt * 4.0)
@@ -306,6 +341,7 @@ function P.OnBattleStart(info)
 end
 
 function P.OnBattleEnd(victory)
+    P.StopRumble()
     FX.SetAttackTimingSlowMo(false)
     FX.Reset()
     UI.ResetBattleOverlays()
@@ -340,6 +376,11 @@ function P.OnAttackJudge(grade, opts)
     FX.SetAttackTimingSlowMo(false)
     UI.ShowJudgePopup(g)
     FX.OnAttackJudge(g, opts.attacker, opts.target)
+    if g == "PERFECT" then
+        P.PulseRumble(0.85, 0.95, 0.22)
+    elseif g == "GOOD" then
+        P.PulseRumble(0.45, 0.55, 0.14)
+    end
     if opts.damage and g ~= "MISS" then
         UI.ShowDamageNumber("enemy", opts.enemySlot or 1, opts.damage)
     end
@@ -374,10 +415,16 @@ function P.OnDefenseJudge(result, opts)
             parryCount = opts.parryCount,
             isFinalParry = opts.isFinalParry,
         })
+        if r == "PARRY" then
+            P.PulseRumble(0.60, 0.90, 0.18)
+        else
+            P.PulseRumble(0.15, 0.30, 0.08)
+        end
     else
         FX.PlaySfx("hit")
         FX.PlayVfx("hit", opts.defender, { sourceActor = opts.attacker })
         StartCameraShake(0.3)
+        P.PulseRumble(0.95, 0.70, 0.28)
         if opts.damage then
             UI.ShowDamageNumber("ally", opts.allySlot or 1, opts.damage)
         end
@@ -468,6 +515,12 @@ function P.OnDamage(side, slot, value, isHeal, element, opts)
         FX.PlaySfx("heal")
         local actor = (side == "ally") and S.Actors["BattleHero_" .. tostring(slot or 1)] or nil
         FX.PlayVfx("heal", actor)
+    elseif tonumber(value) and tonumber(value) > 0 then
+        if side == "ally" then
+            P.PulseRumble(0.75, 0.55, 0.20)
+        elseif side == "enemy" then
+            P.PulseRumble(0.45, 0.55, 0.13)
+        end
     end
 end
 
@@ -478,6 +531,7 @@ function P.OnRhythmBeat(count, maxCount)
     RhythmFlash = 1.0
     UI.RefreshBarbarianRhythm(true, RhythmCount, RhythmMax, RhythmFlash)
     FX.PlaySfx("rhythm_beat", { pitch = 1.2 + 0.08 * RhythmCount })
+    P.PulseRumble(0.35, 0.45, 0.07)
 end
 
 function P.OnRhythmEnd()

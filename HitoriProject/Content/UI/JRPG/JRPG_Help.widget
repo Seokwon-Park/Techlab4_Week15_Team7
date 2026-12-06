@@ -102,9 +102,9 @@
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/CookieRun.json",
-                            "FontSize": 44.0,
+                            "FontSize": 42.0,
                             "Justification": 1,
-                            "Text": "HOW TO PLAY  -  조작 안내"
+                            "Text": "HOW TO PLAY  -  조작 안내 (키보드 / 게임패드)"
                         }
                     },
                     {
@@ -170,9 +170,9 @@
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
-                            "FontSize": 23.0,
+                            "FontSize": 20.0,
                             "Justification": 0,
-                            "Text": "   이동: W / A / S / D  |  카메라(3D 이후): 마우스 이동  |  상호작용: F"
+                            "Text": "   이동: WASD / 좌스틱·십자키  |  카메라(3D): 마우스 / 우스틱  |  점프: Space / A  |  상호작용: E / X  |  선제공격: 클릭 / RT"
                         }
                     },
                     {
@@ -204,9 +204,9 @@
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
-                            "FontSize": 23.0,
+                            "FontSize": 21.0,
                             "Justification": 0,
-                            "Text": "   파티 편성: [1 / 2 / 3] 슬롯 선택 후 [Q]로 대기 멤버와 교체 (전투에 그대로 반영)"
+                            "Text": "   파티 편성: [1 / 2 / 3] 또는 [LB / RB] 슬롯 선택 후 [Q] 또는 [Y]로 대기 멤버와 교체 (전투에 그대로 반영)"
                         }
                     },
                     {
@@ -272,9 +272,9 @@
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
-                            "FontSize": 23.0,
+                            "FontSize": 20.0,
                             "Justification": 0,
-                            "Text": "   내 턴: [1] 공격  [2] 고유 기술  [3] 사제 두 번째 기술  [5 / Q] 교체  |  공격 타이밍: SPACE"
+                            "Text": "   내 턴: [1/A] 공격  [2/X] 고유기술  [3/Y] 두번째기술  [4/RT] 아이템  [5·Q/LB] 교체  [B] 뒤로  |  타이밍: Space / A"
                         }
                     },
                     {
@@ -306,9 +306,9 @@
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
-                            "FontSize": 23.0,
+                            "FontSize": 20.0,
                             "Justification": 0,
-                            "Text": "   적 턴: [A / D] 좌우 회피  [W / S] 점프-숙이기(3D 이후)  [E] 쳐내기 (반격 + AP +1)"
+                            "Text": "   적 턴: [A/D] 좌우 회피  [W/S] 점프-숙이기(3D 이후)  (패드: 좌스틱·십자키)  |  쳐내기: [E / RB] (반격 + AP +1)"
                         }
                     },
                     {
@@ -408,9 +408,9 @@
                                 "A": 1.0
                             },
                             "FontPath": "Engine/Fonts/Pretendard.json",
-                            "FontSize": 23.0,
+                            "FontSize": 21.0,
                             "Justification": 0,
-                            "Text": "   단축키:  [ESC] 일시정지   |   [Tab] 대화-연출 넘기기   |   [F1 / H] 도움말   |   [F9] 디버그 워프"
+                            "Text": "   단축키:  [ESC/Start] 일시정지   |   [Tab/Y] 대화-연출 넘기기   |   [F1·H/Back] 도움말   |   [F9] 디버그 워프"
                         }
                     },
                     {
@@ -447,7 +447,7 @@
                                     "FontPath": "Engine/Fonts/Pretendard.json",
                                     "FontSize": 26.0,
                                     "Justification": 1,
-                                    "Text": "닫기  [F1 / Enter / 클릭]"
+                                    "Text": "닫기  [F1 / Enter / B / 클릭]"
                                 }
                             }
                         ],
