@@ -298,6 +298,13 @@ function Tweens.Revive(s, opts)
     return TweenField(s, "Tilt", "Tilt", 0, Action.RecenterTime, EaseInOut, opts.OnDone)
 end
 
+-- B5: 적 사망 가라앉기 트윈 (Slide 채널 Z 오프셋으로 처리해 Apply()와 위치 충돌 방지)
+function Tweens.Sink(s, opts)
+    local depth = (opts and opts.Depth) or 0.30
+    local dur = (opts and opts.Duration) or 0.50
+    return TweenField(s, "Slide", "Slide", FVector(0, 0, -depth), dur, EaseInOut, opts and opts.OnDone)
+end
+
 Tweens.Parry = Tweens.Attack
 
 -- ── 애니메이션 모드 ─────────────────────────────────────────────────────
@@ -344,6 +351,9 @@ end
 
 local function PlayAnim(s, graph, action, opts)
     local on = opts.On ~= false
+    if action == "Sink" then
+        return Tweens.Sink(s, opts)
+    end
     if action == "Recenter" then
         graph:SetBool("IsJumping", false)
         graph:SetBool("IsCrouching", false)
@@ -450,7 +460,7 @@ end
 
 -- ── 공개 함수 ───────────────────────────────────────────────────────────
 
-local Known = { Recenter = true, Revive = true }
+local Known = { Recenter = true, Revive = true, Sink = true }
 for name in pairs(AnimBool) do Known[name] = true end
 
 function Action.UsesAnimation(actor)

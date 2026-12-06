@@ -213,12 +213,30 @@ Handlers["Battle.Started"] = function(p)
     if p.tutorialId then ShowEncounterTutorial(p.tutorialId) end
 end
 
-Handlers["Battle.TurnStarted"] = function(_, Battle)
+Handlers["Battle.TurnStarted"] = function(p, Battle)
     Present.OnTurnOrderChanged(TurnEntries(Battle))
+    -- P2 #12: 내 턴 시작 시 아군 파티 카드 선버스트
+    if p and p.side == "ALLY" and p.slotIdx and UI.PlayPartySunburst then
+        UI.PlayPartySunburst(p.slotIdx)
+    end
+end
+
+-- P0 #3: AP 획득(+1 다이아 플로팅) / 소모(파티 카드 칸 흰색 점멸)
+Handlers["Battle.ApChanged"] = function(p)
+    if not (p and p.delta and p.delta ~= 0 and UI.PlayApFloat) then return end
+    local slotIdx = p.slotIdx
+    if not slotIdx and p.heroId then
+        for i = 1, 3 do
+            if Run.party[i] and Run.party[i].id == p.heroId then slotIdx = i; break end
+        end
+    end
+    if slotIdx then
+        UI.PlayApFloat(slotIdx, p.delta, p.prevAp or ((p.ap or 0) - p.delta), p.ap)
+    end
 end
 
 -- 적중 연출은 실제로 맞는 순간에 M.AttackImpact가 튼다. 여기서는 판정만 알려 준다.
-Handlers["Battle.AttackJudge"] = function(p)
+Handlers["Battle.AttackJudge"] = function(p, Battle)
     Present.OnAttackTimingEnd()
     -- 타이밍을 맞춘 판정이면 판정 자리에서 고리가 퍼진다 (다이아몬드가 닫히기 전에 위치를 읽는다)
     if p.offsetMs ~= nil then UI.PlayAttackBurst(p.grade, p.action == "SNIPE") end
@@ -227,6 +245,11 @@ Handlers["Battle.AttackJudge"] = function(p)
     else
         UI.HideDiamondTiming()
     end
+    -- B2: PERFECT 연속 카운터 누적 / MISS 초기화
+    if UI.RecordStreak then
+        if p.grade == "PERFECT" then UI.RecordStreak(true, Battle and Battle.stats)
+        elseif p.grade == "MISS" then UI.RecordStreak(false, Battle and Battle.stats) end
+    end
     if p.grade == "MISS" then
         Present.OnAttackJudge("MISS")
     else
@@ -234,18 +257,75 @@ Handlers["Battle.AttackJudge"] = function(p)
     end
 end
 
+-- B4: 적 공격 예고 시 타깃 아군 파티 카드 테두리 맥동 시작
+Handlers["Battle.DodgeWarn"] = function(p)
+    if p and p.targetSlots and UI.SetEnemyTargetSlots then
+        UI.SetEnemyTargetSlots(p.targetSlots)
+    end
+end
+
 -- 피해 숫자는 DamageApplied에서 띄우므로 damage를 넘기지 않는다
 Handlers["Battle.DefenseJudge"] = function(p, Battle)
+    -- B4: 판정이 끝나면 즉시 타깃 아군 표시 해제
+    if UI.SetEnemyTargetSlots then UI.SetEnemyTargetSlots(nil) end
+    -- B2: PARRY 연속 카운터 누적 / HIT(피격·회피 실패) 초기화
+    if UI.RecordStreak then
+        if p.result == "PARRY" then UI.RecordStreak(true, Battle and Battle.stats)
+        elseif p.result == "HIT" then UI.RecordStreak(false, Battle and Battle.stats) end
+    end
+    -- B3: 아군 피격 시 화면 가장자리 빨간 플래시 (막기/쳐내기 성공 시 미표시)
+    if p.result == "HIT" and UI.PlayEdgeHitFlash then
+        UI.PlayEdgeHitFlash()
+    end
+    local totalHits = p.hitTotal or (Battle.rtSeq and Battle.rtSeq.hits and #Battle.rtSeq.hits) or 1
+    local parryCount = (Battle.rtParryCount or 0) + ((p.result == "PARRY") and 1 or 0)
+    local isFinalParry = (p.result == "PARRY") and (totalHits > 0) and ((p.hitIdx or 1) >= totalHits) and (parryCount >= totalHits)
     Present.OnDefenseJudge(p.result, {
-        defender = HeroActor(p.targetSlots[1]),
-        attacker = EnemyActor(Battle, Battle.activeEnemyIdx),
+        defender     = HeroActor(p.targetSlots[1]),
+        attacker     = EnemyActor(Battle, Battle.activeEnemyIdx),
+        parryCount   = parryCount,
+        isFinalParry = isFinalParry,
     })
     RestoreDodgeGrid(Battle)
 end
 
-Handlers["Battle.DamageApplied"] = function(p)
+Handlers["Battle.Ended"] = function()
+    if UI.SetEnemyTargetSlots then UI.SetEnemyTargetSlots(nil) end
+    if UI.Combat09 then UI.Combat09.edgeFlashT = 0.0 end
+    local okFx, FX = pcall(require, "jrpg_fx")
+    if okFx and FX and FX.RestoreBgmDuck then FX.RestoreBgmDuck() end
+end
+
+local ELEM_TAG_LABELS = { ice = "얼음", electric = "전기", fire = "화염", holy = "신성" }
+local ELEM_HAS_ICON   = { ice = true, electric = true, fire = true, holy = true }
+
+Handlers["Battle.DamageApplied"] = function(p, Battle)
     if p.amount > 0 then
-        Present.OnDamage(p.side == "ALLY" and "ally" or "enemy", p.slotIdx, p.amount, p.isHeal, p.element)
+        local dmgOpts = nil
+        if p.side == "ENEMY" and not p.isHeal then
+            local src = p.source or ""
+            local isPerf = (p.grade == "PERFECT")
+            local allDead = false
+            if p.isDead and Battle and Battle.enemies then
+                allDead = true
+                for _, en in ipairs(Battle.enemies) do
+                    if (en.hp or 0) > 0 then allDead = false; break end
+                end
+            end
+            local isHuge = p.isCounter or allDead
+            -- B6: 큰 타격(카운터, 피니셔, huge 티어) 시 BGM 덕킹
+            if isHuge then
+                local okFx, FX = pcall(require, "jrpg_fx")
+                if okFx and FX and FX.DuckBgm then FX.DuckBgm() end
+            end
+            local isBig = (not isHuge) and (isPerf or (src == "SKILL") or (src == "ICE_SPEAR") or (src == "LIGHTNING_STRIKE") or (src == "BERSERK_FIRST"))
+            local tier = isHuge and "huge" or (isBig and "big" or "normal")
+            local tag = p.isCounter and "카운터!" or (isPerf and "PERFECT") or (isBig and "강타!") or nil
+            -- 속성 아이콘이 이미 숫자 옆에 표시되면 중복 텍스트 태그는 생략한다
+            local status = (p.element and not ELEM_HAS_ICON[p.element]) and ELEM_TAG_LABELS[p.element] or nil
+            dmgOpts = { tier = tier, tag = tag, status = status }
+        end
+        Present.OnDamage(p.side == "ALLY" and "ally" or "enemy", p.slotIdx, p.amount, p.isHeal, p.element, dmgOpts)
     end
 end
 

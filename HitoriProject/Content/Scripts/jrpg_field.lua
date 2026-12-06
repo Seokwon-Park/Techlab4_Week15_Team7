@@ -191,24 +191,56 @@ local function TriggerFieldStrikeWave(player)
 
     if bestMob then
         FieldWavePending = true
-        S.InputLock = 0.45
-        pcall(VFX.PlayCounterBurst, bestMob.actor, { scale = 1.15, force = true })
+        S.InputLock = 0.55
+        -- P2 #9 (영상 00:00~00:04): 파동 적중 순간 붉은/청록 충격파 + 꽃잎 소용돌이 + 0.25s 적 방향 돌진 펀치 + 히트스톱
+        pcall(VFX.PlayFieldStrikeWave, bestMob.actor, { forward = 0.0, height = 1.10, scale = 1.35, force = true })
+        pcall(VFX.PlayCounterBurst, bestMob.actor, { scale = 1.25, force = true })
         SafePlaySound(SOUNDS.chime, 0.85, 1.25)
-        StartCameraShake(0.45)
-        local retPos = GetEncounterReturnPosition(pPos, bestMob.actor.Location, bestMob.radius, Dist2D(pPos, bestMob.actor.Location))
+        StartCameraShake(0.52)
+        if type(StartHitStop) == "function" then pcall(StartHitStop, 0.20, 0.12) end
+        local mobActor = bestMob.actor
+        local mobOrig = mobActor.Location
+        local kbDx, kbDy = mobOrig.x - pPos.x, mobOrig.y - pPos.y
+        local kbLen = math.sqrt(kbDx * kbDx + kbDy * kbDy)
+        local retPos = GetEncounterReturnPosition(pPos, mobOrig, bestMob.radius, Dist2D(pPos, mobOrig))
         local hitId = bestMob.id
-        if type(StartCameraFade) == "function" then
-            pcall(StartCameraFade, 0.0, 1.0, 0.22, 0.0, 0.0, 0.0, true)
+        -- 3D에서는 StartScreenShatter가 얼어붙은 파동·꽃잎 프레임을 그대로 깨뜨리도록 검은 페이드를 생략한다
+        local is2D = not Evo.Has("3D")
+        if is2D and type(StartCameraFade) == "function" then
+            pcall(StartCameraFade, 0.0, 1.0, 0.25, 0.0, 0.0, 0.0, true)
         end
+        -- #9: 0.12s 이즈아웃 몹 넉백(0.45m) + 0.25s 적 쪽 짧은 돌진 펀치를 같은 코루틴에서 부드럽게 보간
         StartCoroutine(function()
             local t = 0
-            while t < 0.22 do t = t + GetDeltaTime(); wait_frame() end
+            local dur = 0.25
+            local kbDur = 0.12
+            while t < dur do
+                t = t + GetDeltaTime()
+                if kbLen > 0.01 then
+                    local nx, ny = kbDx / kbLen, kbDy / kbLen
+                    if mobActor and mobActor:IsValid() then
+                        local ku = math.min(1.0, t / kbDur)
+                        local kEase = 1.0 - (1.0 - ku) * (1.0 - ku)
+                        mobActor.Location = FVector(mobOrig.x + nx * 0.45 * kEase, mobOrig.y + ny * 0.45 * kEase, mobOrig.z)
+                    end
+                    if player and player:IsValid() then
+                        local u = math.min(1.0, t / dur)
+                        local step = 0.30 * math.sin(u * math.pi * 0.5)
+                        player.Location = FVector(pPos.x + nx * step, pPos.y + ny * step, pPos.z)
+                    end
+                end
+                wait_frame()
+            end
             FieldWavePending = false
             if S.State == "FIELD" then
                 StartEncounter(hitId, retPos, { preemptive = true })
-            elseif type(StartCameraFade) == "function" then
-                -- 그사이 대화·컷신 등으로 상태가 바뀌었으면 화면을 덮은 페이드를 되돌린다
-                pcall(StartCameraFade, 1.0, 0.0, 0.2, 0.0, 0.0, 0.0, false)
+            else
+                -- P2 #9 버그 수정: 그사이 상태가 바뀌어 전투가 안 열렸으면 밀어 둔 몹과 플레이어 위치를 복원한다
+                if mobActor and mobActor:IsValid() then mobActor.Location = mobOrig end
+                if player and player:IsValid() then player.Location = pPos end
+                if is2D and type(StartCameraFade) == "function" then
+                    pcall(StartCameraFade, 1.0, 0.0, 0.2, 0.0, 0.0, 0.0, false)
+                end
             end
         end)
     end

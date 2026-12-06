@@ -181,6 +181,23 @@ local function EnemyBasePos(enemies, idx)
     return p[1], p[2]
 end
 
+-- #15 / 5차 B7: 2D 아군 턴 표시(화살표·전진 배치) 공용 상태 표 (UI.Combat09.PLAYER_TURN_STATES와 공유)
+local okUiShared, UiShared = pcall(require, "jrpg_ui")
+local PLAYER_TURN_STATES = (okUiShared and UiShared and UiShared.Combat09 and UiShared.Combat09.PLAYER_TURN_STATES) or {
+    PLAYER_CHOICE       = true,
+    PLAYER_APPROACH     = true,
+    TIMING_INPUT        = true,
+    BERSERK_RHYTHM      = true,
+    SNIPE_CHARGE        = true,
+    SNIPE_AIM           = true,
+    MAGE_QTE            = true,
+    SKILL_MENU          = true,
+    SKILL_TARGET        = true,
+    PALADIN_TARGET      = true,
+    PALADIN_BUFF_TARGET = true,
+    PLAYER_ACTION       = true,
+}
+
 local function SyncUnits(root, Battle)
     local hasTex = S.HasEvoFeature("texture")
     if LastTextureUnlocked ~= hasTex then
@@ -190,11 +207,7 @@ local function SyncUnits(root, Battle)
 
     local party = S.Run and S.Run.party or {}
     local activeSlot = Battle and Battle.activeSlot or 1
-    local isPlayerTurn = Battle and (Battle.subState == "PLAYER_CHOICE" or Battle.subState == "TIMING_INPUT"
-        or Battle.subState == "BERSERK_RHYTHM" or Battle.subState == "SNIPE_CHARGE"
-        or Battle.subState == "SNIPE_AIM" or Battle.subState == "MAGE_QTE"
-        or Battle.subState == "SKILL_MENU"
-        or Battle.subState == "PALADIN_BUFF_TARGET" or Battle.subState == "PLAYER_ACTION")
+    local isPlayerTurn = Battle and PLAYER_TURN_STATES[Battle.subState] or false
 
     for i = 1, 3 do
         local hero = party[i]
@@ -538,11 +551,7 @@ function M.Tick(dt, Battle)
 
     local party = S.Run and S.Run.party or {}
     local activeSlot = Battle and Battle.activeSlot or 1
-    local isPlayerTurn = Battle and (Battle.subState == "PLAYER_CHOICE" or Battle.subState == "TIMING_INPUT"
-        or Battle.subState == "BERSERK_RHYTHM" or Battle.subState == "SNIPE_CHARGE"
-        or Battle.subState == "SNIPE_AIM" or Battle.subState == "MAGE_QTE"
-        or Battle.subState == "SKILL_MENU"
-        or Battle.subState == "PALADIN_BUFF_TARGET")
+    local isPlayerTurn = Battle and PLAYER_TURN_STATES[Battle.subState] or false
 
     -- 아군 2D 위치/애니메이션 갱신
     for i = 1, 3 do

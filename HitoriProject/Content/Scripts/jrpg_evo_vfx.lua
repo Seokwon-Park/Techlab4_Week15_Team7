@@ -23,6 +23,10 @@ local Evo = require("jrpg_evolution")
 
 local VFX = {}
 
+-- COMBAT-09 #8 / #21: 필드 → 전투 전환 꽃잎 소용돌이 거리(m) 및 파편 깨짐 지연(SHATTER_CRACK_TIME 0.35s × 0.8)
+VFX.PetalVortexForward = 2.0
+VFX.PetalVortexDelay   = 0.28
+
 -- Content 기준 .particle 에셋 경로 표
 VFX.Templates = {
     FireMagic       = "Evo/Effects/FireMagic/PS_FireMagic.particle",
@@ -75,10 +79,15 @@ VFX.Templates = {
     ElectricOrb       = "Evo/Effects/Electric/PS_ElectricOrb.particle",
     ElectricRingBurst = "Evo/Effects/Electric/PS_ElectricRingBurst.particle",
     ElectricStrike    = "Evo/Effects/Electric/PS_ElectricStrike.particle",
-    -- COMBAT-09: 마법사 방사형 폭발, 쳐내기/카운터 대형 파장, 필드 선제 파동
-    MageRadialBurst   = "Evo/Effects/Combat09/PS_MageRadialBurst.particle",
-    CounterBurst      = "Evo/Effects/Combat09/PS_CounterBurst.particle",
-    FieldStrikeWave   = "Evo/Effects/Combat09/PS_FieldStrikeWave.particle",
+    -- COMBAT-09: 마법사 방사형 폭발, 쳐내기/카운터 대형 파장, 필드 선제 파동, 예고·꽃잎 전환
+    MageRadialBurst       = "Evo/Effects/Combat09/PS_MageRadialBurst.particle",
+    CounterBurst          = "Evo/Effects/Combat09/PS_CounterBurst.particle",
+    FieldStrikeWave       = "Evo/Effects/Combat09/PS_FieldStrikeWave.particle",
+    EnemyTelegraphRed     = "Evo/Effects/Combat09/PS_EnemyTelegraphRed.particle",
+    EnemyTelegraphGold    = "Evo/Effects/Combat09/PS_EnemyTelegraphGold.particle",
+    Ribbon_EnemyRed       = "Evo/Effects/Combat09/PS_Ribbon_EnemyRed.particle",
+    Ribbon_EnemyGold      = "Evo/Effects/Combat09/PS_Ribbon_EnemyGold.particle",
+    TransitionPetalVortex = "Evo/Effects/Combat09/PS_TransitionPetalVortex.particle",
 }
 
 -- 진화 8단계(Particle) 여부 검사. opts.force = true면 테스트 씬 등에서 단계 무관하게 재생
@@ -191,6 +200,76 @@ function VFX.PlayFieldStrikeWave(playerActor, opts)
         height   = (opts and opts.height) or 1.05,
         scale    = (opts and opts.scale) or 1.15,
         force    = (opts and opts.force ~= nil) and opts.force or true,
+    })
+end
+
+-- COMBAT-09 #16: 적 공격 예고 연속 리본 띠 (붉은 일반 / 금색 마지막·강타, 0.25s 호 스윙)
+function VFX.PlayEnemyTelegraphRibbon(enemyActor, isHeavy, opts)
+    if not (enemyActor and enemyActor.IsValid and enemyActor:IsValid()) then return nil end
+    if not IsAllowed(enemyActor, opts) then return nil end
+    local key = isHeavy and "EnemyGold" or "EnemyRed"
+    return VFX.PlayWeaponSlash(enemyActor, key, {
+        compName = "EvoVFX_EnemyTeleRibbon",
+        forceArc = true,
+        duration = (opts and opts.duration) or 0.25,
+        radius   = (opts and opts.radius)   or 1.35,
+        height   = (opts and opts.height)   or 1.35,
+        startDeg = (opts and opts.startDeg) or -110,
+        endDeg   = (opts and opts.endDeg)   or 110,
+        tilt     = (opts and opts.tilt)     or 0.35,
+        force    = opts and opts.force,
+    })
+end
+
+-- COMBAT-09 P0 #1 / #16: 적 공격 예고 끝점 섬광 (붉은색 일반, 노란색 강타/막타)
+function VFX.PlayEnemyTelegraphAt(enemyActor, worldPos, isHeavy, idx, opts)
+    local key = isHeavy and "EnemyTelegraphGold" or "EnemyTelegraphRed"
+    return VFX.PlayAtWorldPos(key, enemyActor, worldPos, {
+        compName = "EvoVFX_EnemyTele_" .. tostring(idx or 1),
+        scale    = (opts and opts.scale) or (isHeavy and 1.15 or 0.90),
+        force    = opts and opts.force,
+    })
+end
+
+-- COMBAT-09 #8: 필드 → 전투 전환 꽃잎 소용돌이 (현재 카메라 앞 forwardDist m 정중앙, 로컬 공간 정렬)
+function VFX.PlayTransitionPetalVortex(camActor, opts)
+    if not (camActor and camActor.IsValid and camActor:IsValid()) then return nil end
+    return VFX.Play("TransitionPetalVortex", camActor, {
+        compName = "EvoVFX_PetalVortex",
+        forward  = (opts and opts.forward) or VFX.PetalVortexForward,
+        right    = 0.0,
+        height   = 0.0,
+        scale    = (opts and opts.scale) or 1.0,
+    })
+end
+
+-- COMBAT-09 P2 #11: 시전 손 위치 (소켓 hand_r 우선, 없으면 전방 0.5m · 높이 1.3m)
+function VFX.GetHandWorldPos(actor)
+    if not (actor and actor.IsValid and actor:IsValid()) then return nil end
+    if actor.GetBoneWorldLocation then
+        local ok, pos = pcall(actor.GetBoneWorldLocation, actor, "hand_r")
+        if ok and pos then return pos end
+    end
+    local p = actor.Location
+    local yaw = math.rad((actor.Rotation and actor.Rotation.yaw) or 0)
+    return FVector(p.x + math.cos(yaw) * 0.5, p.y + math.sin(yaw) * 0.5, p.z + 1.3)
+end
+
+-- #11: 속성별 시전 손 버스트 템플릿 표 (얼음은 IceMagic 파편을 0.4 스케일로 재생)
+VFX.HandCastTemplates = {
+    fire     = { key = "MageRadialBurst",   scale = 0.55 },
+    electric = { key = "ElectricRingBurst", scale = 0.55 },
+    ice      = { key = "IceMagic",          scale = 0.40 },
+}
+
+function VFX.PlayHandCastBurst(actor, element, opts)
+    local pos = VFX.GetHandWorldPos(actor)
+    if not pos then return nil end
+    local entry = VFX.HandCastTemplates[element] or VFX.HandCastTemplates.fire
+    return VFX.PlayAtWorldPos(entry.key, actor, pos, {
+        compName = "EvoVFX_HandCastBurst",
+        scale    = (opts and opts.scale) or entry.scale,
+        force    = opts and opts.force,
     })
 end
 
