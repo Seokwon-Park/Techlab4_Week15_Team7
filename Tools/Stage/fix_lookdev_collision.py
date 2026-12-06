@@ -2,13 +2,12 @@
 
 The engine uses `<mesh>.obj.bodysetup` as a static mesh's collision and falls back to ONE box around the
 whole mesh when the file is missing (`UStaticMesh::GetBodySetup`). STAGE-11 shipped
-`Models/CampusLookdevMerged/*.obj` (the render-merged campus cells with the low-poly trees and bushes
-stripped) and `Models/CampusProps/*.obj` without bodysetup files, so every 32 m cell became one solid box:
+`Models/CampusLookdevMerged/*.obj` (the render-merged campus cells with lookdev materials) and `Models/CampusProps/*.obj` without bodysetup files, so every 32 m cell became one solid box:
 the player floated on top of it and the spring-arm camera hit it.
 
-  * CampusLookdevMerged: take the boxes of the matching `Models/CampusMerged/<name>.obj.bodysetup`
-    (made by merge_campus_render.py) and keep only the ones that still contain geometry of the lookdev
-    mesh, so the stripped trees leave no invisible blockers.
+  * CampusLookdevMerged: copy the matching `Models/CampusMerged/<name>.obj.bodysetup`
+    (made by merge_campus_render.py). The lookdev meshes have the same vertices as the originals
+    (only materials differ), so the boxes fit as they are. Stairs, floors and walls keep every box.
   * CampusProps: trees and street lamps block with a trunk/pole box, bushes do not block,
     other props keep the default whole-mesh box (no file).
 
@@ -45,30 +44,8 @@ def write(path, body):
         json.dump(body, f, indent=2)
 
 
-def contains_geometry(elem, grid, cell):
-    c = elem["Center"]
-    if "X" in elem:
-        hx, hy, hz = elem["X"] / 2, elem["Y"] / 2, elem["Z"] / 2
-        r = elem.get("Rotation", {})
-        if any(abs(r.get(k, 0.0)) > 1e-3 for k in ("Pitch", "Yaw", "Roll")):
-            hx = hy = hz = max(hx, hy, hz) * 1.7321   # rotated: test the enclosing cube
-    else:
-        rad = elem.get("Radius", 0.5)
-        hx = hy = rad
-        hz = rad + elem.get("Length", 0.0) / 2
-    pad = 0.02
-    lo = (c["X"] - hx - pad, c["Y"] - hy - pad, c["Z"] - hz - pad)
-    hi = (c["X"] + hx + pad, c["Y"] + hy + pad, c["Z"] + hz + pad)
-    for gx in range(int(lo[0] // cell), int(hi[0] // cell) + 1):
-        for gy in range(int(lo[1] // cell), int(hi[1] // cell) + 1):
-            for (x, y, z) in grid.get((gx, gy), ()):
-                if lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] and lo[2] <= z <= hi[2]:
-                    return True
-    return False
-
-
 def fix_merged():
-    kept = dropped = 0
+    count = 0
     for name in sorted(os.listdir(LOOKDEV)):
         if not name.endswith(".obj"):
             continue
@@ -77,19 +54,9 @@ def fix_merged():
             print(f"  no original collision for {name}, skipped")
             continue
         with open(src, encoding="utf-8") as f:
-            body = json.load(f)
-        cell = 1.0
-        grid = {}
-        for v in vertices(os.path.join(LOOKDEV, name)):
-            grid.setdefault((int(v[0] // cell), int(v[1] // cell)), []).append(v)
-        for key in ("BoxElems", "SphereElems", "SphylElems"):
-            elems = body.get(key, [])
-            keep = [e for e in elems if contains_geometry(e, grid, cell)]
-            kept += len(keep)
-            dropped += len(elems) - len(keep)
-            body[key] = keep
-        write(os.path.join(LOOKDEV, name + ".bodysetup"), body)
-    print(f"CampusLookdevMerged: kept {kept} collision shapes, dropped {dropped} (stripped geometry)")
+            write(os.path.join(LOOKDEV, name + ".bodysetup"), json.load(f))
+        count += 1
+    print(f"CampusLookdevMerged: copied {count} collision files from CampusMerged")
 
 
 def fix_props():
