@@ -39,7 +39,7 @@
 | `jrpg_npc_anim.lua` | B | Field NPC animation controller |
 | `jrpg_player_anim.lua` | B | Field player animation controller |
 | `jrpg_field.lua` | C | Field movement, interactions, encounters, checkpoints |
-| `jrpg_field_gates.lua` | C (STAGE-10) | Jungle Campus stage gates and hidden paths placed in the editor: `StageNN_Gate_*` blocks until `Evo` stage >= NN, `StageNN_Path_*` appears from then. The actor is moved below ground while absent. Synced from `jrpg_field.lua`. |
+| `jrpg_field_gates.lua` | C (STAGE-10) | Jungle Campus stage gates and hidden paths placed in the editor: `StageNN_Gate_*` blocks until `Evo` stage >= NN (an invisible wall is a Box Component with `bBlockComponent` on; a visible one is a static mesh with collision), `StageNN_Path_*` appears from then. The actor is moved below ground while absent. Synced from `jrpg_field.lua`. |
 | `jrpg_checkpoint.lua` | C | Numeric GameInstance storage for pre-battle retry snapshots and stage travel |
 | `jrpg_data_enemy.lua` | C | 19 canonical enemies (`ENEMY_DB`: 9 mobs, 9 feature bosses with `unlockFeature`/`bossException`, 3-phase final boss `수료 심사`) and stage encounters (`ENCOUNTER_DB`) |
 | `jrpg_ui.lua` | D | Widget lifecycle, HUD/battle/overlay refresh, tiered UI evolution (`Tier 0/1/2`), class colors, settings menu model (`UI.SETTINGS`, `GetSettingValue` / `SetSettingValue`, `TickSettings`; UI-13), overhead HP plates / damage-number tracking / character-side command follow (`TickOverheads`, `TickCommandFollow`, `UI.OVERHEAD`, `UI.COMMAND_FOLLOW`, `UI.HUD_SAFE`; UI-12) |
