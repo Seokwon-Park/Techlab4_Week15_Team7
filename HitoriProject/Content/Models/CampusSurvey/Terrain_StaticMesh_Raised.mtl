@@ -1,5 +1,0 @@
-newmtl Ground
-Kd 1 1 1
-d 1
-map_Kd Terrain_StaticSurface_Final.png
-map_bump Terrain_StaticSurface_Final_Normal.png
