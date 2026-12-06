@@ -3143,8 +3143,9 @@ local function FinishBattleVictory()
         Run.enemiesDefeated = Run.enemiesDefeated + 1
         Run.defeated[encounterId] = true
         if tmpl and tmpl.actorName and Actors[tmpl.actorName] and Actors[tmpl.actorName]:IsValid() then
-            local g = Actors[tmpl.actorName]:GetAnimGraph()
-            if g then g:SetBool("IsDefeated", true) end
+            -- 빈 액터(정글 캠퍼스 Enc_ 조우, STAGE-09)는 스켈레탈이 없어 GetAnimGraph가 에러를 낸다
+            local okGraph, g = pcall(Actors[tmpl.actorName].GetAnimGraph, Actors[tmpl.actorName])
+            if okGraph and g then g:SetBool("IsDefeated", true) end
             Actors[tmpl.actorName].Location = FVector(0, 0, -50.0)
         end
     end

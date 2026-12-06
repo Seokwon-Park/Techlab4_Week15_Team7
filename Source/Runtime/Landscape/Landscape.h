@@ -115,6 +115,11 @@ public:
 	// 레벨 로드(FLandscapeSubsystem::OnLevelLoad)가 하던 일(읽기 → 청크 → 충돌)을 바로 한다. 레벨에 지형이 없었으면 서브시스템에 등록한다.
 	bool InitializeLandscape(const FString& InHeightmapPath, const FLandscapeCoordinates& InCoordinates, const FString& InSplatMap);
 
+	// [STAGE-08] 게임 중 높이맵·SplatMap을 같은 크기의 다른 파일로 바꾼다 (진화 9단계 지형 솟기).
+	// 레벨당 지형이 하나라 지형을 두 벌 둘 수 없다 → 한 지형의 데이터를 바꾼다.
+	// 청크 컴포넌트는 그대로 두고 정점 버퍼·바운드·충돌만 다시 만든다. 크기가 다르거나 읽기에 실패하면 원래대로 두고 false
+	bool SwapHeightmapForPlay(const FString& InHeightmapPath, const FString& InSplatMap);
+
 	// FLandscapeSubsystem::OnLevelUnload에서 부른다. 청크 VB/IB/SRV 해제.
 	// TODO(A): 구현 필요
 	void Release();
