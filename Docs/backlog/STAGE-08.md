@@ -29,7 +29,7 @@ Integrate the surveyed Jungle Campus scenes from `origin/codex/jungle-campus-sur
    - Align Primitive and Detailed Campus components to the `_Shape` / `_Tex` / `_Mesh` versioned-component contract so `Evo.SetStage()` transitions visuals in-place.
    - Bind the exterior approach road (`_Flat` flat mesh vs `_Terrain` landscape heightfield) to `jrpg_evo_terrain.lua`.
    - Ensure Stages 6-8 lighting/unlit material swaps, shadows, and wind/elemental particles respond cleanly to `Evo.SetStage()` without baked per-stage scene copies.
-3. **Stage-Scoped Entity Groups (Visibility + Collision + Triggers Together)**:
+3. **Stage-Scoped Entity Groups (Visibility + Collision + Triggers Together)**: moved to [STAGE-09](STAGE-09.md) (mob/boss placement and game progression). Kept below for reference.
    - Organize stage-specific mobs (2-3 encounters per stage), bosses, hidden-path blockers/unlocks, ally join events (Stage 3 `백승현 코치님`, Stage 5 `임정환 코치님`), and zone progression gates into stage groups (`Stage01`..`Stage10`).
    - Toggle visibility, collision (`bBlockComponent`), and encounter/interaction triggers simultaneously when switching active stages so inactive stages never cause invisible walls or phantom encounters.
    - Verify bidirectional transitions (`F7`/`F8`/`F9` debug stage jumps) and pre-battle checkpoint restoration (`Checkpoint.*`).
