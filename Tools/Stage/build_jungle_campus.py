@@ -14,7 +14,10 @@ handoff commit `SURVEY_REF`) and writes into `HitoriProject/Content/`:
         The engine renders and collides only one ALandscape per level, so the raised
         heightmap/SplatMap are swapped in at Evo stage 9 by `jrpg_evo_campus.lua`
         (`Campus.LandscapeSwaps`, printed below). Only HeightmapPath and Material.SplatMap may differ.
-      - Shared actors (sun, sky, player start, player) and an `EvoDirector`.
+      - Shared actors (sun, sky, player start), an `EvoDirector` and a far `BattleArenaAnchor`.
+      - Game loop rig from `Test_B_BattleArena.scene`: `JRPG_GameDirector`, game `Player`,
+        title/cutscene/battle cameras, battle slot actors, `FieldVFX`; plus `BGM_*` actors and
+        `Prop_VendingMachine`.
     `jrpg_evo_campus.lua` toggles the two sets on the StaticMesh feature (Evo stage 4).
   * Every asset the scene references, traced transitively (scene -> .mat/.obj -> .mtl -> textures),
     copied byte-for-byte at the same relative path. Unreferenced survey files, backups,
@@ -212,6 +215,101 @@ def arena_anchor():
     }
 
 
+# Game loop rig copied from the project's own playable arena scene (not the survey):
+# jrpg_main.lua looks these actors up by name (title/cutscene/battle cameras, battle slots, VFX)
+# and `Player` is the game hero (jrpg_player_anim.lua). Field content (NPC_*, Enemy_*, Prop_* of
+# the prototype village) is level design and is not copied.
+RIG_SCENE = os.path.join(DST_ROOT, "Content", "Scenes", "Test_B_BattleArena.scene")
+RIG_ACTORS = ("JRPG_GameDirector", "Player", "TitleCamera", "CutsceneCamera", "BattleCamera", "FieldVFX")
+# Battle slot actors sit at the arena; jrpg_battle.lua re-centres them on BattleArenaAnchor at battle start,
+# they are moved there up front so the editor layout matches.
+RIG_BATTLE_ACTORS = ("BattleHero_1", "BattleHero_2", "BattleHero_3", "BattleEnemy", "BattleEnemy_2",
+                     "BattleEnemy_3", "BattleSummon", "BattleTurnMarker", "BattleTurnLight",
+                     "Light_BattleHero", "Light_BattleEnemy")
+RIG_ARENA_ORIGIN = (-0.5, -35.8, 0.0)              # jrpg_evo_arena.lua Arena.DEFAULT_ORIGIN
+
+# BGM actors read by jrpg_fx.lua (FX.BGM). One AudioComponent each, not auto-played, looping.
+BGM_ACTORS = {"BGM_Field": "BGM_Field.wav", "BGM_Battle": "BGM_Battle.wav",
+              "BGM_Boss": "BGM_Boss.wav", "BGM_Ending": "BGM_Ending.wav"}
+BGM_VOLUME = 0.22                                    # JRPG_Prototype director BGM volume
+
+# Jungle signature drink vending machine: [E] heals the whole party (jrpg_field.lua VENDING).
+# Placeholder spot next to the campus player start; move it here and rebuild.
+VENDING_LOCATION = (-58.5, 11.5, 0.49)               # ground Z under Campus_PlayerStart
+
+
+def root_components(actor):
+    return [c for c in actor.get("Components", [])
+            if not c.get("Parent") and not c.get("ParentActor")
+            and "Location" in c.get("Properties", {}).get("Transform", {})]
+
+
+def move_actor(actor, to=None, delta=None):
+    for c in root_components(actor):
+        loc = c["Properties"]["Transform"]["Location"]
+        if to is not None:
+            loc["X"], loc["Y"], loc["Z"] = to
+        else:
+            loc["X"] += delta[0]; loc["Y"] += delta[1]; loc["Z"] += delta[2]
+
+
+def scene_root():
+    return {
+        "Class": "USceneComponent", "Name": "DefaultSceneRoot", "Parent": "", "ParentActor": "",
+        "Properties": {
+            "Transform": {"Location": {"X": 0.0, "Y": 0.0, "Z": 0.0},
+                          "Rotation": {"Pitch": 0.0, "Roll": 0.0, "Yaw": 0.0},
+                          "Scale": {"X": 1.0, "Y": 1.0, "Z": 1.0}},
+            "bAutoActivate": True, "bHiddenInGame": False, "bVisible": True,
+        },
+    }
+
+
+def game_rig(player_start):
+    with open(RIG_SCENE, encoding="utf-8") as f:
+        src = {a["Name"]: a for a in json.load(f)["World"]["PersistentLevel"]["Actors"]}
+    out = []
+    delta = tuple(a - b for a, b in zip(ARENA_ANCHOR, RIG_ARENA_ORIGIN))
+    for name in RIG_ACTORS + RIG_BATTLE_ACTORS:
+        if name not in src:
+            sys.exit(f"rig actor {name} missing from {RIG_SCENE}")
+        a = copy.deepcopy(src[name])
+        if name == "Player":
+            move_actor(a, to=player_start)
+        elif name == "FieldVFX":
+            x, y, z = VENDING_LOCATION
+            move_actor(a, to=(x, y, z + 1.6))
+        elif name in RIG_BATTLE_ACTORS:
+            move_actor(a, delta=delta)
+        out.append(a)
+
+    audio_template = next(c for c in src["JRPG_GameDirector"]["Components"] if c["Class"] == "UAudioComponent")
+    for name, wav in BGM_ACTORS.items():
+        audio = copy.deepcopy(audio_template)
+        audio["Name"] = "AudioComponent"
+        audio["Properties"].update({"SoundPath": "Content/Sounds/BGM/" + wav, "VolumeMultiplier": BGM_VOLUME,
+                                    "bAutoActivate": False, "bLooping": True})
+        out.append({"Class": "AActor", "Name": name, "Components": [scene_root(), audio],
+                    "Properties": {"FolderPath": "Audio", "ScriptPath": "", "bActorEnableCollision": True}})
+
+    vending = copy.deepcopy(src["Prop_HealFountain"])
+    vending["Name"] = "Prop_VendingMachine"
+    vending["Properties"]["FolderPath"] = "World/Interactive"
+    x, y, z = VENDING_LOCATION
+    for c in vending["Components"]:
+        t = c["Properties"].get("Transform", {})
+        if c["Class"] == "USceneComponent":
+            t["Location"] = {"X": x, "Y": y, "Z": z + 0.95}
+            t["Scale"] = {"X": 0.8, "Y": 1.1, "Z": 1.9}
+        elif c["Class"] == "UStaticMeshComponent":
+            c["Properties"]["StaticMesh"] = "Cube"
+            for v in c["OverrideMaterials"][0]["Overrides"]["VectorParameterValues"]:
+                if v["Name"] == "BaseColor":
+                    v["Value"] = {"W": 1.0, "X": 0.86, "Y": 0.16, "Z": 0.18}   # red drink machine
+    out.append(vending)
+    return out
+
+
 def evo_director():
     return {
         "Class": "AActor",
@@ -232,14 +330,13 @@ def evo_director():
 
 def build_scene(tree):
     prim = load_scene(tree, "Test_C_Campus_Primitive")
-    prim_player = load_scene(tree, "Test_C_Campus_Stage04")
     detail = load_scene(tree, "Test_C_Campus_Stage09")
     final = load_scene(tree, "Test_C_Campus_Final")
 
     out_actors = []          # (actor, origin)
-    renames = {"prim": {}, "detail": {}}
+    renames = {"prim": {}, "detail": {}, "rig": {}}
 
-    # Primitive campus (+ its player from Stage04)
+    # Primitive campus
     for a in actors(prim):
         if a["Class"] in DROP_PRIM_CLASSES:
             continue
@@ -252,13 +349,6 @@ def build_scene(tree):
             rename(a, PRIM_PREFIX + a["Name"], renames["prim"])
             set_folder(a, "Campus/Primitive" + ("/" + folder if folder else ""))
         out_actors.append((a, "prim"))
-    for a in actors(prim_player):
-        if a["Class"] == "AMyCharacter":
-            a = copy.deepcopy(a)
-            rename(a, "Player", renames["prim"])
-            a["Properties"]["ScriptPath"] = ""          # drop the survey preview driver
-            set_folder(a, "Characters")
-            out_actors.append((a, "prim"))
 
     # Detailed campus (Stage09 = lit materials, shadows on, wind, unraised approach).
     # Actors that Final changes (raised approach) become _Flat (Stage09) / _Terrain (Final) pairs.
@@ -309,6 +399,11 @@ def build_scene(tree):
         print(f"landscape swap (copy into Campus.LandscapeSwaps): {json.dumps(sw)}")
     out_actors.append((evo_director(), "detail"))
     out_actors.append((arena_anchor(), "detail"))
+    start = next(a for a, _ in out_actors if a["Name"] == "Campus_PlayerStart")
+    start_loc = next(c["Properties"]["Transform"]["Location"] for c in start["Components"]
+                     if c["Class"] == "UCapsuleComponent")
+    for a in game_rig((start_loc["X"], start_loc["Y"], start_loc["Z"])):
+        out_actors.append((a, "rig"))
     fix_parent_refs(out_actors, renames)
 
     names = [a["Name"] for a, _ in out_actors]
@@ -330,10 +425,12 @@ GENERATED_DIRS = ("Content/Models/CampusSurvey", merge_campus_render.MERGED_DIR)
 def reset_generated_dirs():
     """Empty the folders this script owns, so a rebuild never leaves stale meshes behind."""
     for rel in GENERATED_DIRS:
-        tracked = subprocess.run(["git", "-C", REPO, "ls-files", "--", f"HitoriProject/{rel}"],
-                                 capture_output=True, check=True).stdout.strip()
-        if tracked:
-            sys.exit(f"refusing to clear tracked folder HitoriProject/{rel}; delete it by hand if intended")
+        # Committed output is fine to regenerate (git shows only real differences afterwards);
+        # uncommitted edits by hand would be lost, so stop on those. Ignored *.obj.bin caches are rebuilt by the engine.
+        dirty = subprocess.run(["git", "-C", REPO, "status", "--porcelain", "--", f"HitoriProject/{rel}"],
+                               capture_output=True, check=True).stdout.strip()
+        if dirty:
+            sys.exit(f"HitoriProject/{rel} has uncommitted changes; commit or revert them before rebuilding")
         path = os.path.join(DST_ROOT, *rel.split("/"))
         if os.path.isdir(path):
             shutil.rmtree(path)
