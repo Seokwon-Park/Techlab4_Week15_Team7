@@ -941,6 +941,102 @@ function M.RefreshFieldHUD(pos)
 end
 
 -- ============================================================================
+-- COMBAT-09 (참고 14): [2] 기술 서브메뉴의 스킬 카드
+--   명령 줄 버튼(BtnAttack/BtnSkill/BtnSkill2)을 카드 높이로 키우고, 붓 띠·글자 칸 대신
+--   카드(붓 배경 · 이름 · 2~3줄 설명 · 우상단 AP 다이아)를 보인다. 키캡은 명령 줄 것을 그대로 쓴다.
+--   카드 부품은 클릭을 버튼에 넘기도록 Visibility 3(클릭 통과)이고 투명도로만 켜고 끈다.
+-- ============================================================================
+M.PARTY_AP_CELLS = 9   -- 파티 카드 AP 칸 수 (위젯 PartyApPipOn1_1 ~ PartyApPipOn9_3)
+
+M.SkillCard = {   -- 이 파일은 지역 변수 200개 한도에 닿아 있어 M에 둔다
+    ROWS  = { "Attack", "Skill", "Skill2" },
+    PARTS = { "CardBg_", "CardName_", "CardDesc_", "CardGem_", "CardGemTxt_" },
+    -- 카드 모드 버튼 { 왼쪽 앵커 X, 중심 앵커 Y } (CommandPanel 기준). 아래 카드일수록 오른쪽으로 비껴 쌓는다
+    LAYOUT = { { 0.000, 0.13 }, { 0.035, 0.43 }, { 0.070, 0.73 } },
+    CARD_W = 1.0,      -- 카드 폭 (패널 폭 배율)
+    CARD_H = 100,      -- 카드 높이 (디자인 px)
+    ROW_H  = 52,       -- 일반 명령 줄 높이 (위젯 원본 Offsets)
+    BACK_GAP = 0.25,   -- 마지막 카드 중심에서 [Q] 뒤로 줄까지 (패널 높이 배율)
+    WRAP_UNITS = 31,   -- 설명 한 줄 폭 (한글 1칸, 영문·숫자·기호 0.55칸)
+    -- 일반 명령 화면의 버튼 앵커 (위젯 원본과 같다)
+    DEFAULT = {
+        Attack = { 0.000, 0.24, 0.880, 0.24 },
+        Skill  = { 0.035, 0.44, 0.915, 0.44 },
+        Skill2 = { 0.070, 0.64, 0.950, 0.64 },
+    },
+    active = false,
+}
+
+-- 띄어쓰기 단위로 줄을 바꾼다 (UTextBlock은 자동 줄바꿈이 없다)
+function M.SkillCard.Wrap(s, maxUnits)
+    local lines, cur, curU = {}, "", 0.0
+    for word in tostring(s or ""):gmatch("%S+") do
+        local wu = 0.0
+        for ch in word:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+            wu = wu + ((#ch == 1) and 0.55 or 1.0)
+        end
+        local joined = (cur == "") and wu or (curU + 0.35 + wu)
+        if cur ~= "" and joined > maxUnits then
+            table.insert(lines, cur)
+            cur, curU = word, wu
+        else
+            cur = (cur == "") and word or (cur .. " " .. word)
+            curU = joined
+        end
+    end
+    if cur ~= "" then table.insert(lines, cur) end
+    return table.concat(lines, "\n")
+end
+
+-- on: 카드 모드 여부, count: 보일 카드 수 (1~3)
+function M.SkillCard.SetMode(on, count)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    for idx, sfx in ipairs(M.SkillCard.ROWS) do
+        local btn = W.Battle:Find("Btn" .. sfx)
+        if btn and btn.SetAnchors then
+            if on then
+                local L = M.SkillCard.LAYOUT[idx]
+                btn:SetAnchors(L[1], L[2], L[1] + M.SkillCard.CARD_W, L[2])
+                btn:SetOffsets(0, -M.SkillCard.CARD_H * 0.5, 0, M.SkillCard.CARD_H)
+            else
+                local d = M.SkillCard.DEFAULT[sfx]
+                btn:SetAnchors(d[1], d[2], d[3], d[4])
+                btn:SetOffsets(0, -M.SkillCard.ROW_H * 0.5, 0, M.SkillCard.ROW_H)
+            end
+        end
+        local show = on and idx <= (count or 0)
+        for _, part in ipairs(M.SkillCard.PARTS) do
+            SetChildOpacity(W.Battle, part .. sfx, show and 1.0 or 0.0)
+        end
+        SetChildVisible(W.Battle, "RibbonBg_" .. sfx, not on)
+        SetChildVisible(W.Battle, "Lbl" .. sfx, not on)
+    end
+    M.SkillCard.active = on and true or false
+end
+
+-- 카드 한 장 채우기. AP가 모자라면 카드를 어둡게, 다이아 숫자를 붉게 둔다
+function M.SkillCard.Fill(idx, name, desc, apCost, curAp, setLabel)
+    local sfx = M.SkillCard.ROWS[idx]
+    setLabel(sfx, string.format("[%d]  %s", idx, name))   -- 키캡 갱신 (글자 칸은 카드 모드에서 숨어 있다)
+    local ok = (curAp or 0) >= (apCost or 0)
+    SetChildText(W.Battle, "CardName_" .. sfx, name)
+    SetChildText(W.Battle, "CardDesc_" .. sfx, M.SkillCard.Wrap(desc, M.SkillCard.WRAP_UNITS))
+    SetChildText(W.Battle, "CardGemTxt_" .. sfx, tostring(apCost or 0))
+    SetChildOpacity(W.Battle, "CardBg_" .. sfx, ok and 1.0 or 0.78)
+    if ok then
+        SetChildColor(W.Battle, "CardName_" .. sfx, 0.98, 0.95, 0.90, 1.0)
+        SetChildColor(W.Battle, "CardDesc_" .. sfx, 0.82, 0.84, 0.88, 0.96)
+        SetChildColor(W.Battle, "CardGem_" .. sfx, 0.25, 0.54, 0.96, 0.98)
+        SetChildColor(W.Battle, "CardGemTxt_" .. sfx, 1.0, 1.0, 1.0, 1.0)
+    else
+        SetChildColor(W.Battle, "CardName_" .. sfx, 0.60, 0.60, 0.62, 1.0)
+        SetChildColor(W.Battle, "CardDesc_" .. sfx, 0.50, 0.51, 0.54, 0.90)
+        SetChildColor(W.Battle, "CardGem_" .. sfx, 0.30, 0.32, 0.38, 0.95)
+        SetChildColor(W.Battle, "CardGemTxt_" .. sfx, 1.0, 0.52, 0.48, 1.0)
+    end
+end
+
+-- ============================================================================
 -- 전투 HUD
 -- ============================================================================
 function M.SetTimingZoneVisual(useWide)
@@ -951,13 +1047,19 @@ function M.SetTimingZoneVisual(useWide)
 end
 
 function M.RefreshSharedAP(ap, maxAp)
-    local cap = maxAp or 5
+    local cap = maxAp or 9
     local cur = math.max(0, math.min(cap, math.floor(ap or 0)))
     SetChildText(W.Battle, "SharedApNum", tostring(cur))
     SetChildText(W.Battle, "SharedApMaxText", string.format("/ %d", cap))
     for p = 1, 5 do
         SetChildVisible(W.Battle, string.format("SharedApPip%d_Off", p), p <= cap)
         SetChildVisible(W.Battle, string.format("SharedApPip%d_On", p), p <= cur)
+    end
+    -- COMBAT-09 (참고 15): 커맨드 패널 상단 개인 AP 다이아 + 9칸 분할 바 갱신
+    SetChildText(W.Battle, "CmdApNum", tostring(cur))
+    for p = 1, 9 do
+        SetChildVisible(W.Battle, string.format("CmdApPip%d_Off", p), p <= cap)
+        SetChildVisible(W.Battle, string.format("CmdApPip%d_On", p), p <= cur)
     end
 end
 
@@ -1004,7 +1106,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
         or Battle.subState == "ENEMY_EVADE_INPUT" or Battle.subState == "BOSS_PHASE2")
 
     local showCombatHud = not isIntro
-    local hasCardApBar = W.Battle and W.Battle:IsValid() and (W.Battle:Find("PartyApBar1") ~= nil)
+    local hasCardApBar = W.Battle and W.Battle:IsValid() and (W.Battle:Find("PartyApGem1") ~= nil)
     SetChildVisible(W.Battle, "TurnOrderPanel", showCombatHud)
     SetChildVisible(W.Battle, "BattleLogPanel", false)
     SetChildVisible(W.Battle, "SharedApPanel", showCombatHud and (not hasCardApBar))
@@ -1097,8 +1199,8 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildOpacity(W.Battle, "PartyStatus" .. i, cardAlpha)
         SetChildOpacity(W.Battle, "PartyHpText" .. i, cardAlpha)
         SetChildOpacity(W.Battle, "PartyHpBar" .. i, cardAlpha)
-        SetChildOpacity(W.Battle, "PartyApText" .. i, cardAlpha)
-        SetChildOpacity(W.Battle, "PartyApBar" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyApGem" .. i, cardAlpha)
+        SetChildOpacity(W.Battle, "PartyApNum" .. i, cardAlpha)
 
         SetChildText(W.Battle, "PartyName" .. i, m.name)
         local hc = M.GetHeroColor(m.id)
@@ -1135,14 +1237,17 @@ function M.RefreshBattle(Battle, active, turnOrder)
         local heroAp = m.ap or 0
         local heroMaxAp = math.max(1, m.maxAp or 5)
         if hasCardApBar then
+            -- COMBAT-09 (참고 15): 왼쪽 파란 마름모에 현재 AP 숫자, 오른쪽 9칸이 AP 1당 한 칸씩 찬다 (칸 수 = 최대치라 최대값은 쓰지 않는다)
             SetChildText(W.Battle, "PartyStatus" .. i, statusStr)
-            SetChildText(W.Battle, "PartyApText" .. i, string.format("AP %d/%d", heroAp, heroMaxAp))
-            SetChildSlider(W.Battle, "PartyApBar" .. i, heroAp / heroMaxAp)
-            SetChildColor(W.Battle, "PartyApBar" .. i, 0.96, 0.78, 0.22, 1.0)
+            SetChildText(W.Battle, "PartyApNum" .. i, tostring(heroAp))
+            for p = 1, M.PARTY_AP_CELLS do
+                SetChildOpacity(W.Battle, "PartyApPipOff" .. p .. "_" .. i, (p <= heroMaxAp) and cardAlpha or 0.0)
+                SetChildOpacity(W.Battle, "PartyApPipOn" .. p .. "_" .. i, (p <= heroAp) and cardAlpha or 0.0)
+            end
         else
             SetChildText(W.Battle, "PartyStatus" .. i, string.format("AP %d/%d | %s", heroAp, heroMaxAp, statusStr))
         end
-        SetChildText(W.Battle, "PartyHpText" .. i, string.format("HP %d/%d", m.hp, m.maxHp))
+        SetChildText(W.Battle, "PartyHpText" .. i, hasCardApBar and string.format("%d/%d", m.hp, m.maxHp) or string.format("HP %d/%d", m.hp, m.maxHp))
         SetChildSlider(W.Battle, "PartyHpBar" .. i, m.hp / math.max(1, m.maxHp))
     end
 
@@ -1164,11 +1269,10 @@ function M.RefreshBattle(Battle, active, turnOrder)
         if CmdMenuKey ~= nil and menuKey ~= CmdMenuKey and ReplayCommandDraw then ReplayCommandDraw(false) end
         CmdMenuKey = menuKey
 
-        local costLabel = active.apCost
-            and string.format("AP %d", active.apCost)
-            or  string.format("MP %d", active.skillCost or 0)
+        -- 기술 메뉴를 벗어나면 명령 줄을 원래 크기·붓 띠로 되돌린다
+        if M.SkillCard.active and Battle.subState ~= "SKILL_MENU" then M.SkillCard.SetMode(false) end
         SetCommandLabel("Attack", "[1]  공격  -  타이밍 타격")
-        SetCommandLabel("Skill", string.format("[2]  %s  (%s)", active.skillName, costLabel))
+        SetCommandLabel("Skill", "[2]  기술")
 
         local btnItem = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnItem")
         local btnSw   = W.Battle and W.Battle:IsValid() and W.Battle:Find("BtnSwitch")
@@ -1216,41 +1320,35 @@ function M.RefreshBattle(Battle, active, turnOrder)
         SetChildVisible(W.Battle, "BtnAttack", true)
         SetChildVisible(W.Battle, "BtnSkill", true)
 
-        if active.skillMenu and Battle.subState == "SKILL_MENU" then
-            -- 스킬 메뉴: 명령 칸 4개를 [1] skill / [2] skill2 / [3] skill3 / [Q] 뒤로 로 바꿔 쓴다
-            local function Cost(ap, mp) return ap and string.format("AP %d", ap) or string.format("MP %d", mp or 0) end
-            SetCommandLabel("Attack", string.format("[1]  %s  (%s)", active.skillName, costLabel))
-            SetCommandLabel("Skill", string.format("[2]  %s  (%s)", active.skill2Name or "-", Cost(active.skill2ApCost, active.skill2Cost)))
-            SetChildVisible(W.Battle, "BtnSkill2", active.skill3Name ~= nil)
-            SetCommandLabel("Skill2", string.format("[3]  %s  (%s)", active.skill3Name or "-", Cost(active.skill3ApCost, active.skill3Cost)))
+        if Battle.subState == "SKILL_MENU" then
+            -- COMBAT-09 (참고 14): [2] 기술 서브메뉴 = 스킬 카드 목록 (키캡 · 이름 · 우상단 AP 다이아 · 2~3줄 설명)
+            -- 카드 순서는 jrpg_battle의 SKILL_MENU_PICK과 같다: [1] skill, [2] skill2, [3] skill3. 비용 기본값도 RunCommand와 맞춘다
+            local skills = { { name = active.skillName, desc = active.skillDesc, ap = active.apCost or 2 } }
+            if active.skill2Name then
+                table.insert(skills, { name = active.skill2Name, desc = active.skill2Desc, ap = active.skill2ApCost or 3 })
+                if active.skill3Name then
+                    table.insert(skills, { name = active.skill3Name, desc = active.skill3Desc, ap = active.skill3ApCost or 2 })
+                end
+            end
+            M.SkillCard.SetMode(true, #skills)
+            for idx, sk in ipairs(skills) do
+                M.SkillCard.Fill(idx, sk.name or "-", sk.desc or "", sk.ap, currentAp, SetCommandLabel)
+            end
+            SetChildVisible(W.Battle, "BtnSkill", #skills >= 2)
+            SetChildVisible(W.Battle, "BtnSkill2", #skills >= 3)
             SetChildVisible(W.Battle, "BtnItem", false)
-            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
+            local backY = M.SkillCard.LAYOUT[#skills][2] + M.SkillCard.BACK_GAP
+            if btnSw and btnSw.SetAnchors then btnSw:SetAnchors(0.105, backY, 0.985, backY) end
             SetCommandLabel("Switch", "[Q]  뒤로")
             return
-        elseif active.skillMenu then
-            SetCommandLabel("Skill", "[2]  스킬")
-            SetChildVisible(W.Battle, "BtnSkill2", false)
-            SetChildVisible(W.Battle, "BtnItem", true)
-            SetCommandLabel("Item", string.format("[4]  아이템  (보유 %d개)", totalItems))
-            if btnItem and btnItem.SetAnchors then btnItem:SetAnchors(0.070, 0.64, 0.950, 0.64) end
-            if btnSw   and btnSw.SetAnchors   then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
-        elseif active.skill2Name then
-            local cost2Label = active.skill2ApCost
-                and string.format("AP %d", active.skill2ApCost)
-                or  string.format("MP %d", active.skill2Cost or 0)
-            SetChildVisible(W.Battle, "BtnSkill2", true)
-            SetCommandLabel("Skill2", string.format("[3]  %s  (%s)", active.skill2Name, cost2Label))
-            SetChildVisible(W.Battle, "BtnItem", true)
-            SetCommandLabel("Item", string.format("[4]  아이템  (보유 %d개)", totalItems))
-            if btnItem and btnItem.SetAnchors then btnItem:SetAnchors(0.095, 0.78, 0.975, 0.78) end
-            if btnSw   and btnSw.SetAnchors   then btnSw:SetAnchors(0.115, 0.94, 0.995, 0.94) end
-        else
-            SetChildVisible(W.Battle, "BtnSkill2", false)
-            SetChildVisible(W.Battle, "BtnItem", true)
-            SetCommandLabel("Item", string.format("[4]  아이템  (보유 %d개)", totalItems))
-            if btnItem and btnItem.SetAnchors then btnItem:SetAnchors(0.070, 0.64, 0.950, 0.64) end
-            if btnSw   and btnSw.SetAnchors   then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
         end
+
+        -- 기본 명령: [1] 공격 / [2] 기술 / [4] 아이템 / [5 / Q] 교체 (참고 15)
+        SetChildVisible(W.Battle, "BtnSkill2", false)
+        SetChildVisible(W.Battle, "BtnItem", true)
+        SetCommandLabel("Item", string.format("[4]  아이템  (보유 %d개)", totalItems))
+        if btnItem and btnItem.SetAnchors then btnItem:SetAnchors(0.070, 0.64, 0.950, 0.64) end
+        if btnSw   and btnSw.SetAnchors   then btnSw:SetAnchors(0.105, 0.84, 0.985, 0.84) end
 
         SetCommandLabel("Switch", string.format("[5 / Q]  파티원 교체  (대기 %d인)", #Run.reserve))
     end
@@ -1879,9 +1977,18 @@ function M.ShowJudgePopup(grade, duration)
     JudgeTimer = JudgeDuration
 end
 
--- side: "ally" | "enemy", slotIdx: 1~3, isHeal: 회복이면 초록 +숫자
-function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration)
-    local name = string.format("DamageNum_%s%d", (side == "ally") and "Ally" or "Enemy", slotIdx or 1)
+local ELEM_ICON_PATHS = {
+    fire     = "Content/UI/JRPG/Textures/T_UI_Elem_Fire.png",
+    electric = "Content/UI/JRPG/Textures/T_UI_Elem_Electric.png",
+    ice      = "Content/UI/JRPG/Textures/T_UI_Elem_Ice.png",
+    holy     = "Content/UI/JRPG/Textures/T_UI_Elem_Holy.png",
+}
+
+-- side: "ally" | "enemy", slotIdx: 1~3, isHeal: 회복이면 초록 +숫자, element: "fire"|"electric"|"ice"|"holy"|nil
+function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration, element)
+    local suffix = string.format("%s%d", (side == "ally") and "Ally" or "Enemy", slotIdx or 1)
+    local name = "DamageNum_" .. suffix
+    local elemName = "DamageElem_" .. suffix
     local v = math.floor(math.abs(value or 0))
     SetChildText(W.Battle, name, (isHeal and "+" or "-") .. tostring(v))
     if isHeal then
@@ -1894,8 +2001,22 @@ function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration)
     SetChildShown(W.Battle, name, true)
     SetChildRenderOffset(W.Battle, name, 0.0, 6.0)
     SetChildRenderScale(W.Battle, name, 1.28, 1.28)
+
+    local iconPath = (not isHeal) and element and ELEM_ICON_PATHS[element] or nil
+    local ew = W.Battle and W.Battle:IsValid() and W.Battle:Find(elemName)
+    if ew then
+        if iconPath then
+            if ew.SetTexture then ew:SetTexture(iconPath) end
+            SetChildShown(W.Battle, elemName, true)
+            SetChildRenderOffset(W.Battle, elemName, 0.0, 6.0)
+            SetChildRenderScale(W.Battle, elemName, 1.28, 1.28)
+        else
+            SetChildShown(W.Battle, elemName, false)
+        end
+    end
+
     local dur = duration or 0.8
-    DamageTimers[name] = { t = dur, dur = dur }
+    DamageTimers[name] = { t = dur, dur = dur, elemName = iconPath and elemName or nil }
     PlaceDamageNumber(name, DamageTimers[name])
 end
 
@@ -1911,10 +2032,18 @@ end
 
 -- UI-09 키네틱 모션 상태 (커맨드 슬라이드인 / 활성 영웅 카드 리프트 / 보스 HP 칩 데미지 잔상)
 -- 파티 카드는 루트 캔버스에 형제로 놓인 여러 위젯으로 이뤄진다. 배경만 올리면 글자·HP 바·클릭 영역이 제자리에 남으므로 함께 올린다
-local PARTY_CARD_PARTS = { "PartyCardBg", "PartyActiveBar", "PartyName", "PartyStatus", "PartyHpText", "PartyHpBar", "PartyApText", "PartyApBar", "BtnPartySlot" }
+local PARTY_CARD_PARTS = { "PartyCardBg", "PartyActiveBar", "PartyName", "PartyStatus", "PartyHpText", "PartyHpBar", "PartyApGem", "PartyApNum", "BtnPartySlot" }
 local function SetPartyCardOffset(slotIdx, dy)
     for _, part in ipairs(PARTY_CARD_PARTS) do
         SetChildRenderOffset(W.Battle, part .. slotIdx, 0.0, dy)
+    end
+    -- AP 칸(PartyApPipOn{p}_{slot})과 초상화(Portrait{slot}_{id})는 이름 끝이 슬롯 번호가 아니라 따로 올린다
+    for p = 1, M.PARTY_AP_CELLS do
+        SetChildRenderOffset(W.Battle, "PartyApPipOff" .. p .. "_" .. slotIdx, 0.0, dy)
+        SetChildRenderOffset(W.Battle, "PartyApPipOn" .. p .. "_" .. slotIdx, 0.0, dy)
+    end
+    for _, hid in ipairs(PartyData.HERO_PORTRAIT_IDS) do
+        SetChildRenderOffset(W.Battle, "Portrait" .. slotIdx .. "_" .. hid, 0.0, dy)
     end
 end
 local CmdMenuWasVisible = false
@@ -2075,6 +2204,7 @@ local function ResetBattleMotion()
         PartyCardTargetLift[i] = 0.0
         PartyCardCurLift[i] = 0.0
         for _, part in ipairs(PARTY_CARD_PARTS) do ResetChildTransform(W.Battle, part .. i) end
+        SetPartyCardOffset(i, 0.0)   -- AP 칸·초상화 (이름 규칙이 달라 위 목록에 없다)
     end
     BossHpKey = nil
     BossHpTrail = 1.0
@@ -2496,6 +2626,13 @@ PlaceDamageNumber = function(name, tm)
         w:SetAnchors(0.0, 0.0, 0.0, 0.0)
         w:SetOffsets(tm.x - 100.0, tm.y - M.OVERHEAD.dmgLift - 52.0, 200.0, 52.0)
         home.moved = true
+        if tm.elemName then
+            local ew = W.Battle:Find(tm.elemName)
+            if ew then
+                ew:SetAnchors(0.0, 0.0, 0.0, 0.0)
+                ew:SetOffsets(tm.x + 62.0, tm.y - M.OVERHEAD.dmgLift - 26.0, 42.0, 42.0)
+            end
+        end
     elseif home.moved then
         w:SetAnchors(home.a[1], home.a[2], home.a[3], home.a[4])
         w:SetOffsets(home.o[1], home.o[2], home.o[3], home.o[4])
@@ -2598,15 +2735,25 @@ function M.TickBattleOverlays(dt)
         if tm.t <= 0 then
             SetChildShown(W.Battle, name, false)
             ResetChildTransform(W.Battle, name)
+            if tm.elemName then
+                SetChildShown(W.Battle, tm.elemName, false)
+                ResetChildTransform(W.Battle, tm.elemName)
+            end
             DamageTimers[name] = nil
         else
             local elapsed = tm.dur - tm.t
             local popT = EaseOutCubic(elapsed / 0.15)
             local scale = 1.28 - 0.28 * popT
             local riseT = EaseOutCubic(elapsed / math.max(0.01, tm.dur))
+            local alpha = FadeAlpha(tm.t, tm.dur)
             SetChildRenderScale(W.Battle, name, scale, scale)
             SetChildRenderOffset(W.Battle, name, 0.0, 6.0 - 48.0 * riseT)
-            SetChildOpacity(W.Battle, name, FadeAlpha(tm.t, tm.dur))
+            SetChildOpacity(W.Battle, name, alpha)
+            if tm.elemName then
+                SetChildRenderScale(W.Battle, tm.elemName, scale, scale)
+                SetChildRenderOffset(W.Battle, tm.elemName, 0.0, 6.0 - 48.0 * riseT)
+                SetChildOpacity(W.Battle, tm.elemName, alpha)
+            end
         end
     end
     TickBattleMotion(dt)
@@ -3054,6 +3201,21 @@ AddSkin("TurnQueueFrame", "T_UI_PartyCardActive.png", { 1, 1, 1, 1.00 }, { 0.94,
     for _, sfx in ipairs({ "Attack", "Skill", "Skill2", "Item", "Switch" }) do
         AddSkin("KeyCap_" .. sfx, "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.86 })
     end
+    -- COMBAT-09 스킬 카드 붓 배경 (Tier 0은 단색 판)
+    for _, sfx in ipairs({ "Attack", "Skill", "Skill2" }) do
+        AddSkin("CardBg_" .. sfx, "T_UI_SkillCard.png", { 1, 1, 1, 0.97 }, { 0.06, 0.07, 0.09, 0.92 })
+    end
+    -- COMBAT-09 파티 카드 AP 줄: 파란 마름모 + 9칸 (Tier 0은 단색 칸).
+    -- 이 파일은 메인 청크 지역 변수 200개 한도에 닿아 있어 반복 변수를 함수 안에 가둔다
+    ;(function()
+        for i = 1, 3 do
+            AddSkin("PartyApGem" .. i, "T_UI_ApDiamond.png", { 0.25, 0.54, 0.96, 0.98 }, { 0.18, 0.36, 0.70, 1.00 })
+            for p = 1, M.PARTY_AP_CELLS do
+                AddSkin("PartyApPipOff" .. p .. "_" .. i, "T_UI_ApPipOff.png", { 0.16, 0.20, 0.28, 0.85 }, { 0.16, 0.18, 0.22, 0.90 })
+                AddSkin("PartyApPipOn" .. p .. "_" .. i,  "T_UI_ApPipOn.png",  { 0.36, 0.80, 1.00, 1.00 }, { 0.36, 0.80, 1.00, 1.00 })
+            end
+        end
+    end)()
     AddSkin("QteKeyBg",        "T_UI_KeycapFrame.png",   { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.94 })
     for _, cap in ipairs({ "Parry1", "DodgeLR1", "DodgeLR2", "DodgeUD1", "DodgeUD2" }) do
         AddSkin("KeyGuideCap_" .. cap, "T_UI_KeycapFrame.png", { 1, 1, 1, 0.96 }, { 0.10, 0.11, 0.14, 0.86 })
@@ -3277,7 +3439,7 @@ local function ApplyBattleSkin(tier)
                 SetChildTexture(root, name, "")
                 SetChildColor(root, name, c[1], c[2], c[3], 1.0)
             else
-                SetChildTexture(root, name, TEX_DIR .. "T_Portrait_" .. hid .. ".png")
+                SetChildTexture(root, name, TEX_DIR .. "T_PortraitCard_" .. hid .. ".png")   -- 남색 배경을 뺀 카드용 초상화
                 SetChildColor(root, name, 1.0, 1.0, 1.0, 1.0)
             end
         end

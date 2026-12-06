@@ -75,6 +75,10 @@ VFX.Templates = {
     ElectricOrb       = "Evo/Effects/Electric/PS_ElectricOrb.particle",
     ElectricRingBurst = "Evo/Effects/Electric/PS_ElectricRingBurst.particle",
     ElectricStrike    = "Evo/Effects/Electric/PS_ElectricStrike.particle",
+    -- COMBAT-09: 마법사 방사형 폭발, 쳐내기/카운터 대형 파장, 필드 선제 파동
+    MageRadialBurst   = "Evo/Effects/Combat09/PS_MageRadialBurst.particle",
+    CounterBurst      = "Evo/Effects/Combat09/PS_CounterBurst.particle",
+    FieldStrikeWave   = "Evo/Effects/Combat09/PS_FieldStrikeWave.particle",
 }
 
 -- 진화 8단계(Particle) 여부 검사. opts.force = true면 테스트 씬 등에서 단계 무관하게 재생
@@ -152,6 +156,42 @@ function VFX.PlayFireMagic(targetActor, opts)
         force    = opts and opts.force,
     }
     return VFX.Play("FireMagic", targetActor, o)
+end
+
+-- COMBAT-09 (참고 8): 마법사 평타/폭발 방사형 버스트
+function VFX.PlayMageRadialBurst(targetActor, opts)
+    return VFX.Play("MageRadialBurst", targetActor, {
+        compName = "EvoVFX_MageRadialBurst",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.15,
+        scale    = (opts and opts.scale) or 1.15,
+        force    = opts and opts.force,
+    })
+end
+
+-- COMBAT-09 (참고 10, 12, 13): 쳐내기·카운터·강타용 파장+잉크 버스트
+function VFX.PlayCounterBurst(targetActor, opts)
+    return VFX.Play("CounterBurst", targetActor, {
+        compName = (opts and opts.compName) or "EvoVFX_CounterBurst",
+        forward  = (opts and opts.forward) or 0.0,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.15,
+        scale    = (opts and opts.scale) or 1.10,
+        force    = opts and opts.force,
+    })
+end
+
+-- COMBAT-09 (참고 2): 필드 좌클릭 선제 타격 파동 (전 단계에서 보이도록 force 기본 true)
+function VFX.PlayFieldStrikeWave(playerActor, opts)
+    return VFX.Play("FieldStrikeWave", playerActor, {
+        compName = "EvoVFX_FieldStrikeWave",
+        forward  = (opts and opts.forward) or 1.45,
+        right    = (opts and opts.right) or 0.0,
+        height   = (opts and opts.height) or 1.05,
+        scale    = (opts and opts.scale) or 1.15,
+        force    = (opts and opts.force ~= nil) and opts.force or true,
+    })
 end
 
 -- 1b) 전기(번개) 속성 공격 (8단계 쳐내기 전용 기믹)

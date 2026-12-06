@@ -379,7 +379,7 @@ end
 local SHATTER_CRACK_TIME = 0.35
 local SHATTER_FALL_TIME  = 1.1
 
-Field.Flow.StartBattle = function(enemyId)
+Field.Flow.StartBattle = function(enemyId, opts)
     -- 2D 세상(3D 해금 전): 달팽이 모양 검은 사각형이 바깥에서 안쪽으로 덮으며 전환
     if not S.HasEvoFeature("3d") then
         if UI.Is2DSpiralPlaying() then return end
@@ -389,13 +389,13 @@ Field.Flow.StartBattle = function(enemyId)
             S.LockedPlayerPos = Actors.Player.Location
         end
         UI.Play2DSpiralTransition(function()
-            Battle.Start(enemyId)
+            Battle.Start(enemyId, opts)
         end)
         return
     end
     -- 3D 세상(3D 해금 후): 화면이 유리처럼 깨지며 전투 드러남
     if StartScreenShatter then StartScreenShatter(0.5, 0.5, SHATTER_CRACK_TIME, SHATTER_FALL_TIME) end
-    Battle.Start(enemyId)
+    Battle.Start(enemyId, opts)
 end
 local BlackFadePlaying = false
 

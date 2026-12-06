@@ -279,6 +279,12 @@ end
 
 -- focus: 바라볼 월드 좌표, amount: 카메라→focus 거리 중 다가갈 비율, inT/holdT/outT: 실시간 초
 local function PunchZoom(focus, amount, inT, holdT, outT)
+    -- 3D 전투 카메라가 활성 중이면 BattleCam 내부 펀치 레이어에 위임해 MoveTo/ImpactShot과 충돌을 막는다
+    local okCam, BattleCam = pcall(require, "jrpg_battle_camera")
+    if okCam and BattleCam and BattleCam.GetFrame and BattleCam.GetFrame() and BattleCam.Punch then
+        BattleCam.Punch(amount, inT, holdT, outT)
+        return
+    end
     local cam = Actors.BattleCamera
     if not (cam and cam:IsValid() and focus) then return end
     ZoomToken = ZoomToken + 1
@@ -435,20 +441,24 @@ function FX.OnAttackJudge(grade, attacker, target, evoStage)
     local g = string.upper(grade or "")
     local forceVfx = (evoStage ~= nil and evoStage >= 8) or false
     if g == "PERFECT" then
-        HitStop(HitStopSec("perfectHitstopMs", 0.12), 0.05)
-        StartCameraShake(0.45)
-        PunchZoom(ActorFocus(target), 0.22, 0.06, 0.12, 0.25)
+        HitStop(HitStopSec("perfectHitstopMs", 0.13), 0.06)
+        StartCameraShake(0.55)
+        PunchZoom(ActorFocus(target), 0.22, 0.05, 0.11, 0.24)
         FX.PlaySfx("hit_heavy")
         FX.PlaySfx("judge_perfect")
         FX.PlayVfx("perfect", target, { sourceActor = attacker, force = forceVfx })
     elseif g == "GOOD" then
-        HitStop(HitStopSec("goodHitstopMs", 0.06), 0.15)
-        StartCameraShake(0.25)
-        PunchZoom(ActorFocus(target), 0.10, 0.05, 0.06, 0.18)
+        HitStop(HitStopSec("goodHitstopMs", 0.085), 0.15)
+        StartCameraShake(0.32)
+        PunchZoom(ActorFocus(target), 0.12, 0.04, 0.06, 0.18)
         FX.PlaySfx("hit")
         FX.PlaySfx("judge_good")
         FX.PlayVfx("good", target, { sourceActor = attacker, force = forceVfx })
     else
+        -- COMBAT-09: MISS 일반 타격에도 짧은 타격 슬로모션과 셰이크를 넣어 타격감을 유지
+        HitStop(HitStopSec("missHitstopMs", 0.055), 0.22)
+        StartCameraShake(0.18)
+        PunchZoom(ActorFocus(target), 0.06, 0.04, 0.04, 0.14)
         FX.PlaySfx("judge_miss")
     end
 end
@@ -459,17 +469,17 @@ function FX.OnDefenseJudge(kind, defender, attacker, evoStage)
     local forceVfx = (evoStage ~= nil and evoStage >= 8) or false
     local df, af = ActorFocus(defender), ActorFocus(attacker)
     if k == "PARRY" then
-        HitStop(HitStopSec("parryTimestopMs", 0.22), 0.02)
-        StartCameraShake(0.35)
+        HitStop(HitStopSec("parryTimestopMs", 0.18), 0.04)
+        StartCameraShake(0.45)
         -- 방어자와 공격자 사이를 바라보며 확대
         local focus = df
         if df and af then focus = FVector((df.x + af.x) * 0.5, (df.y + af.y) * 0.5, (df.z + af.z) * 0.5) end
-        PunchZoom(focus, 0.25, 0.05, 0.20, 0.30)
+        PunchZoom(focus, 0.24, 0.05, 0.16, 0.26)
         FX.PlaySfx("parry")
         FX.PlayVfx("parry", defender, { sourceActor = attacker, force = forceVfx })
     elseif k == "DODGE" then
-        HitStop(HitStopSec("dodgeTimestopMs", 0.14), 0.05)
-        PunchZoom(df, 0.15, 0.05, 0.12, 0.25)
+        HitStop(HitStopSec("dodgeTimestopMs", 0.12), 0.08)
+        PunchZoom(df, 0.14, 0.05, 0.10, 0.22)
         FX.PlaySfx("dodge")
         FX.PlayVfx("dodge", defender, { sourceActor = attacker, force = forceVfx })
     end

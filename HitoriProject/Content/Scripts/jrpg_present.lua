@@ -456,8 +456,8 @@ function P.OnBattleEvent(eventName, payload)
     end
 end
 
-function P.OnDamage(side, slot, value, isHeal)
-    UI.ShowDamageNumber(side, slot, value, isHeal)
+function P.OnDamage(side, slot, value, isHeal, element)
+    UI.ShowDamageNumber(side, slot, value, isHeal, nil, element)
     if isHeal then
         FX.PlaySfx("heal")
         local actor = (side == "ally") and S.Actors["BattleHero_" .. tostring(slot or 1)] or nil
