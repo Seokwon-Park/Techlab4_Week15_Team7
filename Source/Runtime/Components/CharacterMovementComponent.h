@@ -89,6 +89,9 @@ public:
 	void SetWalkableFloorAngle(float InAngle);
 	float GetWalkableFloorZ() const { return WalkableFloorZ; }
 	bool IsWalkable(const FHitResult& Hit) const;
+	// 바닥 판정용 IsWalkable. 캡슐 sweep이 모서리(계단 앞턱)에 닿아 기운 노멀을 주면
+	// 접점 너머의 실제 면 노멀을 짧은 광선으로 다시 읽어 판정한다 (UE의 면 노멀 처리와 같은 목적)
+	bool IsWalkableFloor(const FHitResult& Hit) const;
 
 	FVector GetCurrentAcceleration() const { return Acceleration; }
 
