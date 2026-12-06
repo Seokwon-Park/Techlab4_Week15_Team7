@@ -24,7 +24,7 @@ This task fills that campus with the playable Stage 1 -> Final Boss progression.
 ### Deliverables
 
 1. **Stage Groups (`Stage01`..`Stage10`)**
-   - Place per stage: 2-3 mob encounters and 1 boss. Hidden-path blockers/unlocks and zone progression gates moved to [STAGE-10](STAGE-10.md).
+   - Place per stage: 2-3 mob encounters and 1 boss. Hidden-path blockers/unlocks and zone progression gates moved to [STAGE-10](../history/STAGE/STAGE-10.md).
    - Done: encounter markers `Enc_<encounter id>` (empty actors placed in the editor). The monster is dressed on the marker. Only the current stage's (`Evo` stage + 1) living encounters stay in place; other stages and defeated encounters are moved below ground with their triggers off. `F9` warps to the current stage boss.
    - Include the ally join events: Stage 3 `백승현 코치님`, Stage 5 `임정환 코치님`.
    - Group the actors by a stage naming rule so the active stage toggles visibility, collision (`bBlockComponent`) and encounter/interaction triggers together. Inactive stages must leave no invisible walls or phantom encounters.
