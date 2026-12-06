@@ -449,6 +449,23 @@ function M.WarpToBoss()
     Run.checkpointPos = S.BossGateCheckpointPos
 
     Actors.Player:StopPathFollowing()
+    -- 9단계 지형 해금(최종 보스 단계): 북쪽 2단 대계단 입구 앞(Y=57.5)으로 바로 워프
+    if Evo.Has("Terrain") then
+        local tx, ty = -14.0, 57.5
+        local hit = PhysicsRaycast(FVector(tx, ty, 4.0), FVector(0, 0, -1), 10.0)
+        local tz = hit and (hit.z + PLAYER_FEET_OFFSET + 0.05) or 1.0
+        local warp = FVector(tx, ty, tz)
+        Actors.Player.Location = warp
+        Actors.Player.Rotation = FRotator(0, 90, 0)
+        if type(SetControlYaw) == "function" then pcall(SetControlYaw, 90) end
+        S.LockedPlayerPos = warp
+        SafePlaySound(SOUNDS.chime, 0.6, 1.3)
+        SafePlayVFX(Actors.FieldVFX, FVector(warp.x, warp.y, warp.z + 0.3), 1.6)
+        StartCameraFade(0.7, 0.0, 0.4, 0.1, 0.15, 0.35, false)
+        ShowToast("[시연 워프] 최종 보스 계단 지형 앞으로 이동!", 3.5)
+        return
+    end
+
     -- 정글 캠퍼스: 지금 스테이지 보스 앞(조우 반경 바로 밖)으로 보낸다
     local stageBoss = CurrentStageBoss()
     if stageBoss then
@@ -461,12 +478,12 @@ function M.WarpToBoss()
         ShowToast(string.format("[시연 워프] %d스테이지 보스 앞으로 이동!", CurrentStage()), 3.5)
         return
     end
-    Actors.Player.Location = FVector(16.2, 0.0, 1.2)
+    Actors.Player.Location = FVector(-14.0, 57.5, 1.0)
     S.LockedPlayerPos = Actors.Player.Location
     SafePlaySound(SOUNDS.chime, 0.6, 1.3)
-    SafePlayVFX(Actors.FieldVFX, FVector(16.2, 0.0, 1.5), 1.6)
+    SafePlayVFX(Actors.FieldVFX, FVector(-14.0, 57.5, 1.3), 1.6)
     StartCameraFade(0.7, 0.0, 0.4, 0.4, 0.1, 0.6, false)
-    ShowToast("[시연 워프] 5인 로스터 전원 Lv.3 보스전 세팅 완료! 동쪽 제단으로 진입하세요!", 4.2)
+    ShowToast("[시연 워프] 최종 보스 계단 지형 앞으로 이동!", 3.5)
 end
 
 local function ExecuteFieldInteraction(target)
@@ -618,6 +635,23 @@ function M.Tick(dt, pressed)
                     StartEncounter(enc.id, GetEncounterReturnPosition(pos, enemyPos, enc.radius, distance))
                     return
                 end
+            end
+        end
+
+        -- 10스테이지(9단계 지형 해금 후): 계단 끝 정상 제단의 보라색 공허 링에 닿으면 최종 보스전 시작
+        if Evo.Has("Terrain") and not Run.defeated["final_boss"] then
+            local ringX, ringY, ringZ = -14.0, 99.0, 5.18
+            local okA, Atmo = pcall(require, "jrpg_evo_atmosphere")
+            if okA and type(Atmo) == "table" and Atmo.VoidRift and Atmo.VoidRift.pos then
+                ringX = Atmo.VoidRift.pos[1]
+                ringY = Atmo.VoidRift.pos[2] - 1.0
+                if Atmo.BossPath and Atmo.BossPath.maxZ then ringZ = Atmo.BossPath.maxZ end
+            end
+            local dx, dy = pos.x - ringX, pos.y - ringY
+            local distSq = dx * dx + dy * dy
+            if distSq <= (4.2 * 4.2) and math.abs(pos.z - ringZ) <= 3.5 then
+                StartEncounter("final_boss", FVector(ringX, ringY - 6.0, ringZ + 0.1))
+                return
             end
         end
     end

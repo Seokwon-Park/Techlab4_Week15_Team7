@@ -88,6 +88,92 @@ end
 
 function Path.Show(featureId, done)
     done = done or function() end
+
+    -- 9단계(Terrain) 전용 시퀀서 연출: 카메라가 북쪽 보스 가는 길을 비추며 2단 대계단·아치·빛기둥·보라색 링이 땅에서 솟아오름
+    if featureId == "Terrain" then
+        local cam = GetActorByName("EvoPathCam_Terrain") or GetActorByName("EvoPathCam")
+        local okA, Atmo = pcall(require, "jrpg_evo_atmosphere")
+        if cam and cam:IsValid() and okA and type(Atmo) == "table" and Atmo.SetBossPathRise then
+            StartCoroutine(function()
+                local skipped = false
+                local prevKey = true
+                local function Frame()
+                    HoldInput()
+                    local down = IsInputKeyDown(Path.SkipKey)
+                    if down and not prevKey then skipped = true end
+                    prevKey = down
+                    wait_frame()
+                    return not skipped
+                end
+
+                -- 위쪽 + 오른쪽 대각선(+X, 높은 상공)에서 2단 대계단·아치·빛기둥·보라색 링 전체가 한눈에 들어오는 항공 구도
+                local camStart  = V(18.0, 44.0, 24.0)
+                local camEnd    = V(24.0, 74.0, 29.0)
+                local lookStart = V(-14.0, 76.0, 4.0)
+                local lookEnd   = V(-14.0, 96.0, 8.5)
+
+                Atmo.SetBossPathRise(0.0)
+                Aim(cam, camStart, lookStart)
+                SetViewTargetWithBlend(cam, 0.7, "EaseInOut", 2.0)
+
+                -- 카메라 전환 대기 (0.7s)
+                local t = 0
+                while t < 0.7 and not skipped do
+                    if not Frame() then break end
+                    t = t + GetDeltaTime()
+                end
+
+                -- 3.6초 동안 계단·아치·빛기둥·보라색 링이 파도처럼 솟아오르며 카메라 전진·틸트업
+                if not skipped then
+                    pcall(StartCameraShake, 0.65)
+                    local riseSec = 3.6
+                    local elapsed = 0
+                    local midShook = false
+                    while elapsed < riseSec and not skipped do
+                        if not Frame() then break end
+                        elapsed = elapsed + GetDeltaTime()
+                        local a = math.min(1.0, elapsed / riseSec)
+                        local k = EaseInOut(a)
+                        Atmo.SetBossPathRise(a)
+                        Aim(cam, Lerp(camStart, camEnd, k), Lerp(lookStart, lookEnd, k))
+                        if not midShook and a >= 0.55 then
+                            midShook = true
+                            pcall(StartCameraShake, 0.55)
+                        end
+                    end
+                end
+
+                -- 최종 위치 및 실제 물리 충돌 확정
+                Atmo.SetBossPathRise(1.0)
+                Aim(cam, camEnd, lookEnd)
+
+                -- 완성된 대계단과 보라색 링 감상 (1.3s)
+                if not skipped then
+                    local hold = 0
+                    while hold < 1.3 and not skipped do
+                        if not Frame() then break end
+                        hold = hold + GetDeltaTime()
+                    end
+                end
+
+                -- 플레이어 카메라로 부드럽게 복귀
+                local pawn = GetPlayerPawn()
+                if pawn and pawn:IsValid() then
+                    SetViewTargetWithBlend(pawn, skipped and 0.25 or Path.BackTime, "EaseInOut", 2.0)
+                    local backT = 0
+                    local backDur = skipped and 0.25 or Path.BackTime
+                    while backT < backDur do
+                        HoldInput()
+                        wait_frame()
+                        backT = backT + GetDeltaTime()
+                    end
+                end
+                done()
+            end)
+            return
+        end
+    end
+
     local targets = Targets(featureId)
     if #targets == 0 then
         print("[EvoPath] " .. tostring(featureId) .. ": 비출 곳 없음 (EvoPath_" .. tostring(featureId) .. ")")
@@ -302,6 +388,222 @@ function Path.StartEndingPanorama(opts)
             PanoramaActive = false
         end
     end)
+    return true
+end
+
+-- ── 최종 보스 격파 전용 3컷 엔딩 연출 (대사 진행과 컷 동기화) ────────────
+-- 컷 1 (StartEndingBuildingOrbit): 맑은 낮 하늘 + 건물 주위 회전 파노라마 (첫 대사 동안)
+-- 컷 2 (StartEndingHeroGroupShot): 본관 앞 1층 광장 6명 파티원 승리 포즈 (다음 대사들 동안)
+-- 컷 3 (PlayEndingTeaser): 암전 후 하얀 글씨 "끝" 1.2초 → "." ".." "..." "...?" 한 글자씩 → onDone(크레딧)
+local TeaserWidget = nil
+local EndingSeqToken = 0
+
+local function GetEndingCam()
+    return GetActorByName("EvoEndingCam")
+        or GetActorByName("EvoPathCam_Terrain")
+        or GetActorByName("TitleCamera")
+        or GetActorByName("EvoPathCam")
+end
+
+local function CleanupEndingTeaser()
+    if TeaserWidget and TeaserWidget:IsValid() then
+        pcall(function() TeaserWidget.Visible = false end)
+        pcall(function() TeaserWidget:RemoveFromViewport() end)
+    end
+    for i = 1, 6 do
+        local h = GetActorByName("EndingHero_" .. tostring(i))
+        if h and h:IsValid() then
+            pcall(function() h.Location = V(0, 0, -50) end)
+        end
+    end
+end
+
+function Path.StartEndingBuildingOrbit()
+    Path.StopEndingPanorama()
+    EndingSeqToken = EndingSeqToken + 1
+    local myToken = EndingSeqToken
+
+    local okAtmo, Atmo = pcall(require, "jrpg_evo_atmosphere")
+    if okAtmo and type(Atmo) == "table" and Atmo.EnterEndingClearSky then
+        pcall(Atmo.EnterEndingClearSky)
+    end
+
+    local cam = GetEndingCam()
+    if not (cam and cam:IsValid()) then return false end
+
+    local bCenter = V(-15.0, 0.0, 6.0)
+    local radius  = 52.0
+    local height  = 24.0
+    local startDeg = -35.0
+    local speedDeg = 18.0
+
+    local a0 = math.rad(startDeg)
+    Aim(cam, V(bCenter.x + math.cos(a0) * radius, bCenter.y + math.sin(a0) * radius, bCenter.z + height), bCenter)
+    SetViewTargetWithBlend(cam, 0.8, "EaseInOut", 2.0)
+    pcall(StartCameraFade, 0.85, 0.0, 0.7, 0.0, 0.0, 0.0, false)
+
+    StartCoroutine(function()
+        local elapsed = 0
+        while EndingSeqToken == myToken do
+            if not cam:IsValid() then break end
+            local deg = startDeg + elapsed * speedDeg
+            local rad = math.rad(deg)
+            local hBob = math.sin(elapsed * 0.4) * 3.0
+            local pos = V(
+                bCenter.x + math.cos(rad) * radius,
+                bCenter.y + math.sin(rad) * radius,
+                bCenter.z + height - hBob
+            )
+            Aim(cam, pos, bCenter)
+            wait_frame()
+            elapsed = elapsed + GetDeltaTime()
+        end
+    end)
+    return true
+end
+
+function Path.StartEndingHeroGroupShot()
+    Path.StopEndingPanorama()
+    EndingSeqToken = EndingSeqToken + 1
+    local myToken = EndingSeqToken
+
+    local cam = GetEndingCam()
+    if not (cam and cam:IsValid()) then return false end
+
+    local okH, Hero = pcall(require, "jrpg_evo_hero")
+    local heroIds = { "junwon", "seongmin", "jonggon", "seokwon", "seunghyun", "jeonghwan" }
+    -- 정문 건물(HEAL FOUNTAIN) 앞 하얀 보도블록(X=-59.5, 바닥 Z=-0.02m)에 6명 나란히 서서 정면 응시
+    local groundZ = -0.02
+    local spots = {
+        { -59.5,  4.2, groundZ, 174 }, -- 1: 바바리안
+        { -59.5,  5.9, groundZ, 177 }, -- 2: 탱커
+        { -59.5,  7.6, groundZ, 180 }, -- 3: 궁수
+        { -59.5,  9.3, groundZ, 180 }, -- 4: 마법사
+        { -59.5, 11.0, groundZ, 183 }, -- 5: 사제
+        { -59.5, 12.7, groundZ, 186 }, -- 6: 성기사
+    }
+    for i = 1, 6 do
+        local a = GetActorByName("EndingHero_" .. tostring(i))
+        if a and a:IsValid() then
+            local sp = spots[i]
+            a.Location = V(sp[1], sp[2], sp[3])
+            a.Rotation = FRotator(0, sp[4], 0)
+            if okH and type(Hero) == "table" and Hero.Apply then
+                pcall(Hero.Apply, a, heroIds[i], 1.0)
+            end
+            for _, cname in ipairs(a:GetComponentNames()) do
+                local c = a:GetComponent(cname)
+                if c and c:IsValid() and c.GetAnimGraph then
+                    local okG, g = pcall(c.GetAnimGraph, c)
+                    if okG and g and g.SetBool then
+                        pcall(g.SetBool, g, "IsVictory", true)
+                    end
+                end
+            end
+        end
+    end
+
+    -- 로터리 광장 쪽에서 정문 건물과 나란히 선 6명을 정면으로 담는 카메라 구도
+    local camFrom  = V(-70.5,  7.8, 2.30)
+    local camTo    = V(-68.2,  8.3, 1.85)
+    local lookFrom = V(-59.5,  8.5, 1.45)
+    local lookTo   = V(-59.5,  8.5, 1.35)
+
+    pcall(StartCameraFade, 0.75, 0.0, 0.5, 0.0, 0.0, 0.0, false)
+    Aim(cam, camFrom, lookFrom)
+    SetViewTargetWithBlend(cam, 0.0, "EaseInOut", 2.0)
+
+    StartCoroutine(function()
+        local elapsed = 0
+        local zoomDur = 6.0
+        while EndingSeqToken == myToken do
+            if not cam:IsValid() then break end
+            local k = EaseInOut(math.min(1.0, elapsed / zoomDur))
+            Aim(cam, Lerp(camFrom, camTo, k), Lerp(lookFrom, lookTo, k))
+            wait_frame()
+            elapsed = elapsed + GetDeltaTime()
+        end
+    end)
+    return true
+end
+
+function Path.PlayEndingTeaser(onDone)
+    onDone = onDone or function() end
+    EndingSeqToken = EndingSeqToken + 1
+    local myToken = EndingSeqToken
+
+    StartCoroutine(function()
+        local skipped = false
+        local prevTab = true
+        local function Frame()
+            HoldInput()
+            local down = IsInputKeyDown(Path.SkipKey)
+            if down and not prevTab then skipped = true end
+            prevTab = down
+            wait_frame()
+            return (not skipped) and (EndingSeqToken == myToken)
+        end
+        local function WaitSec(sec)
+            local t = 0
+            while t < sec do
+                if not Frame() then return false end
+                t = t + GetDeltaTime()
+            end
+            return true
+        end
+
+        if not (TeaserWidget and TeaserWidget:IsValid()) and type(CreateWidget) == "function" then
+            TeaserWidget = CreateWidget("Content/UI/JRPG/JRPG_EndingTeaser.widget")
+        end
+        if TeaserWidget and TeaserWidget:IsValid() then
+            local bg = TeaserWidget:Find("TeaserBg")
+            local tx = TeaserWidget:Find("TeaserText")
+            local sh = TeaserWidget:Find("TeaserShadow")
+            if tx then pcall(tx.SetText, tx, "") end
+            if sh then pcall(sh.SetText, sh, "") end
+            if bg then pcall(function() bg.Opacity = 0.0 end) end
+            TeaserWidget:AddToViewport(90)
+            TeaserWidget.Visible = true
+            TeaserWidget.Opacity = 1.0
+
+            -- 1.2초 동안 화면 검게 페이드인
+            local fadeDur = 1.2
+            local ft = 0
+            while ft < fadeDur and not skipped and EndingSeqToken == myToken do
+                if not Frame() then break end
+                ft = ft + GetDeltaTime()
+                local a = EaseInOut(math.min(1.0, ft / fadeDur))
+                if bg then pcall(function() bg.Opacity = a end) end
+            end
+            if bg then pcall(function() bg.Opacity = 1.0 end) end
+
+            -- 정적 후 "끝"을 1.2초 동안 먼저 보여주고, 그 뒤부터 "." ".." "..." "...?" 한 글자씩 천천히 출력
+            if WaitSec(0.55) then
+                local steps = {
+                    { "끝",     1.20 },
+                    { "끝.",    0.55 },
+                    { "끝..",   0.55 },
+                    { "끝...",  0.80 },
+                    { "끝...?", 2.20 },
+                }
+                for _, st in ipairs(steps) do
+                    if tx then pcall(tx.SetText, tx, st[1]) end
+                    if sh then pcall(sh.SetText, sh, st[1]) end
+                    if not WaitSec(st[2]) then break end
+                end
+            end
+        end
+
+        CleanupEndingTeaser()
+        if EndingSeqToken == myToken then
+            onDone()
+        end
+    end)
+    return true
+end
+
+function Path.PlayFinalEndingSequence(onDone)
+    Path.PlayEndingTeaser(onDone)
     return true
 end
 

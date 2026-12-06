@@ -906,7 +906,7 @@
                                 "EmitterDuration": 0.7,
                                 "SortMode": 0,
                                 "ScreenAlignment": 1,
-                                "Texture": "Evo/Effects/Common/T_VFX_Spark.png"
+                                "Texture": "Evo/Effects/Common/T_VFX_SparkStreak.png"
                             }
                         },
                         "Curves": {}

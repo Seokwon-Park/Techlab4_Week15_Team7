@@ -10,6 +10,7 @@
 
 local Evo  = require("jrpg_evolution")
 local Look = require("jrpg_evo_look")
+local Atmo = require("jrpg_evo_atmosphere")
 
 local Arena = {}
 
@@ -721,38 +722,16 @@ function Arena.ApplyEvo()
     Arena.ApplyAtmosphere(ActiveTheme)
 end
 
+-- 해·하늘·안개는 공용 분위기 모듈이 맡는다 (EVO-10). 아레나는 프리셋만 넘긴다
+--   전투 중이면 이 아레나 프리셋, 필드면 필드 프리셋이 다시 적용된다 (theme 인자는 예전 호출 호환용)
 function Arena.ApplyAtmosphere(theme)
-    local preset = Arena.Atmosphere[theme or ActiveTheme or "mob"]
-    if not preset then return end
-    local hasLight = Evo.Has("Light")
-
-    for _, a in ipairs(GetAllActors()) do
-        if a and a:IsValid() then
-            for _, cname in ipairs(a:GetComponentNames()) do
-                local c = a:GetComponent(cname)
-                if c and c:IsValid() then
-                    local cls = c.ClassName
-                    if cls == "UDirectionalLightComponent" then
-                        pcall(function() c.Intensity = hasLight and preset.sunInt or 1.0 end)
-                        if c.SetLightColor then
-                            pcall(c.SetLightColor, c, preset.sunColor[1], preset.sunColor[2], preset.sunColor[3])
-                        end
-                    elseif cls == "USkyLightComponent" and c.SetSkyPanorama then
-                        local skyPath = Arena.Assets[preset.sky] or ""
-                        pcall(c.SetSkyPanorama, c, skyPath)
-                    elseif cls == "UExponentialHeightFogComponent" and c.SetFog then
-                        local dens = hasLight and preset.fogDensity or 0.0
-                        pcall(c.SetFog, c, dens, preset.fogColor[1], preset.fogColor[2], preset.fogColor[3], preset.fogMaxOp)
-                    end
-                end
-            end
-        end
-    end
+    Atmo.Apply()
 end
 
 function Arena.SetActiveTheme(theme)
     if not Arena.OFFSETS[theme] then theme = "mob" end
     ActiveTheme = theme
+    Atmo.EnterBattle(theme)   -- 전투 시작: 이 아레나의 분위기로 (필드 복귀는 Atmo.Tick이 본다)
     if Built then
         Arena.ApplyEvo()
     end
@@ -854,6 +833,7 @@ function Arena.InitScene()
     end
     Built = true
 
+    Atmo.SetBattlePresets(Arena.Atmosphere, function(key) return Arena.Assets[key] or "" end)
     Arena.ApplyEvo()
     Evo.AddApplier(Arena.ApplyEvo)
     print(string.format("[EvoArena] 3 arenas (%s, %d meshes, %d lights) at origin (%.1f, %.1f, %.1f) via %s",

@@ -7,4 +7,3 @@
 | `Q-02` | Presentation demo route trimming, rank score thresholds (S/A/B/C), and coach consent for real names/memes/TTS | All / A / D | Pending Decision |
 | `STAGE-03` | Final Boss (`수료 심사`) detailed mechanics & phases | C | Open within `STAGE-03` |
 | `UI-03` | Optional retouching of `T_UI_*` textures that still resemble reference game HUD | D | Open within `UI-03` |
-| `EVO-10` | Stage 9 (Heightfield Terrain) world atmosphere for the climax before the Final Boss | B | Open within `EVO-10` |

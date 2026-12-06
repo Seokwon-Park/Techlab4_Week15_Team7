@@ -26,6 +26,7 @@ local function SafeRequire(name)
 end
 local Hero = SafeRequire("jrpg_evo_hero")
 local Enemy = SafeRequire("jrpg_evo_enemy")
+local Atmo = SafeRequire("jrpg_evo_atmosphere")
 local Arena = SafeRequire("jrpg_evo_arena")
 local BattleVFX = SafeRequire("jrpg_evo_battlevfx")
 local EvoCut = SafeRequire("jrpg_evo_cutscene")
@@ -82,6 +83,7 @@ end
 function BeginPlay()
     Evo.InitScene()      -- 도형/텍스처/메시 버전 전환
     Look.InitScene()     -- 텍스처 토글 (평균색 단색)
+    Guard("Atmo.InitScene", Atmo and Atmo.InitScene)    -- 해·하늘·안개 공용 분위기 (아레나보다 먼저: 씬 원래 값 기억, EVO-10)
     Guard("Arena.InitScene", Arena and Arena.InitScene)  -- 이식형 3종 전투 아레나 (EVO-09)
     View.InitScene()     -- 3D 토글 (직교 탑뷰 ↔ 원근, 돌리 줌)
     Audio.InitScene()    -- 오디오 토글 (무음 ↔ 소리, 페이드)
@@ -110,6 +112,7 @@ function Tick(dt)
         for _, k in ipairs(Keys) do Prev[k] = IsInputKeyDown(k) end
     end
     Guard("Particle.Tick", Particle.Tick, dt)
+    Guard("Atmo.Tick", Atmo and Atmo.Tick, dt)         -- 전투가 끝나 필드로 돌아오면 필드 분위기로 되돌린다
     Guard("Arena.Tick", Arena and Arena.Tick, dt)       -- 막보스 일식 아레나 부유 암석 업데이트
     Guard("Hero.Tick", Hero and Hero.Tick, dt)          -- 자리의 파티원이 바뀌면 도형·색을 다시 입힌다
     Guard("Enemy.Tick", Enemy and Enemy.Tick, dt)       -- 자리의 적이 바뀌거나 2D↔3D가 바뀌면 적 도형을 다시 놓는다
