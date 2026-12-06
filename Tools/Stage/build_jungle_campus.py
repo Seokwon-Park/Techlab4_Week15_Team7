@@ -52,13 +52,22 @@ PRIM_PREFIX = "CampusPrim_"
 DETAIL_PREFIX = "CampusDetail_"
 
 # Actors dropped from the survey scenes (editor reference cameras, preview drivers, spare starts).
-DROP_DETAIL = re.compile(r"^(View_.*|CampusStage_.*|Study_Start)$")
+# Terrain_StaticMesh_Alternate is a static-mesh copy of the whole landscape surface. It is saved hidden
+# in the survey, but it rendered in PIE anyway and z-fought with the landscape across the exterior.
+# The landscape heightmap swap (jrpg_evo_campus.lua) already covers the stage-9 terrain.
+DROP_DETAIL = re.compile(r"^(View_.*|CampusStage_.*|Study_Start|Terrain_StaticMesh_Alternate)$")
 DROP_PRIM_CLASSES = {"ACameraActor"}
 SHARED_RENAME = {"Daylight": "Campus_Daylight", "Sky": "Campus_Sky"}
 DROP_DETAIL_CLASSES = {"ACameraActor", "APlayerStart", "ACharacter", "AMyCharacter"}
 # Pushable (physics) props removed from the game world: dorm-room study chairs (~490, never reached in play,
 # ~1k draw sections because physics props cannot be merged). B1 cafeteria and outdoor chairs stay.
 DROP_PHYSICS_FOLDERS = ("Nest Camp/",)
+# Paving, walk and crossing meshes sit only 0-30 mm above the survey landscape (some are coplanar),
+# and landscape LOD1+ chunks (beyond 64 quads x 0.225 m x LODDistanceScale) move the surface by a
+# few cm, so the ground z-fights through the tiles from Evo stage 4. Lower the landscape slightly
+# and keep LOD0 out to ~36 m (the field camera rarely sees farther in detail).
+LANDSCAPE_Z_OFFSET = -0.04                          # meters, applied to the landscape root
+LANDSCAPE_LOD_DISTANCE_SCALE = 2.5                  # survey value 1.2
 
 
 def is_dropped_physics_prop(actor):
@@ -311,10 +320,22 @@ def game_rig(player_start):
 
 
 # Actors placed by hand in the editor survive a rebuild: stage encounters `Enc_<encounter id>`
-# (jrpg_field.lua, STAGE-09) and anything under the outliner folder `Stages`.
+# (jrpg_field.lua, STAGE-09), gates and hidden paths `StageNN_*` (jrpg_field_gates.lua, STAGE-10)
+# and anything under the outliner folder `Stages`.
+def lower_landscape(actor):
+    """Apply LANDSCAPE_Z_OFFSET to the landscape root and widen its LOD0 range (see the constants)."""
+    root = next(c for c in actor["Components"] if not c.get("Parent"))
+    loc = root["Properties"]["Transform"]["Location"]
+    loc["Z"] = round(loc.get("Z", 0.0) + LANDSCAPE_Z_OFFSET, 4)
+    actor["Properties"]["LODDistanceScale"] = LANDSCAPE_LOD_DISTANCE_SCALE
+
+
+HAND_PLACED_NAME = re.compile(r"^(Enc_|Stage\d\d_)")
+
+
 def is_hand_placed(actor):
     folder = actor.get("Properties", {}).get("FolderPath", "")
-    return actor["Name"].startswith("Enc_") or folder == "Stages" or folder.startswith("Stages/")
+    return bool(HAND_PLACED_NAME.match(actor["Name"])) or folder == "Stages" or folder.startswith("Stages/")
 
 
 def carry_hand_placed(scene):
@@ -400,6 +421,7 @@ def build_scene(tree):
                 sys.exit(f"landscape {name}: Final differs beyond HeightmapPath/SplatMap")
             rename(a, DETAIL_PREFIX + name, renames["detail"])
             set_folder(a, "Campus/Detailed/Approach")
+            lower_landscape(a)
             swaps.append({
                 "Actor": a["Name"],
                 "Flat": {"Heightmap": a["Properties"]["HeightmapPath"],
