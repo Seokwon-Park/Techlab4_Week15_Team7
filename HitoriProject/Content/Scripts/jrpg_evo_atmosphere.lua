@@ -719,6 +719,19 @@ local function EnsureVoidDust()
     return Extras.VoidDust
 end
 
+-- 합쳐진 건물 메시(CampusDetail_Merged_*)에는 유리 슬롯이 섞여 있다. 유리·Unlit 슬롯은 젖음에서 뺀다
+-- (반투명 유리를 동적 머티리얼로 바꾸면 창문이 뿌옇게 막혀 보인다)
+local function IsWetExcludedSlot(comp, slot)
+    local okU, unlit = pcall(comp.IsMaterialUnlit, comp, slot)
+    if okU and unlit then return true end
+    local okN, name = pcall(comp.GetMaterialSlotName, comp, slot)
+    local low = string.lower(tostring(okN and name or ""))
+    if low:find("glass") or low:find("window") or low:find("glazing") then return true end
+    local okT, tex = pcall(comp.GetMaterialTexture, comp, slot, "BaseColorTexture")
+    low = string.lower(tostring(okT and tex or ""))
+    return low:find("glass") ~= nil or low:find("glazing") ~= nil
+end
+
 local function EnsureWetSlots()
     if Extras.WetSlots then return Extras.WetSlots end
     Extras.WetSlots = {}
@@ -734,15 +747,17 @@ local function EnsureWetSlots()
                         if comp and comp:IsValid() and comp.ClassName == "UStaticMeshComponent" and comp.GetNumMaterials then
                             local n = comp:GetNumMaterials() or 0
                             for slot = 0, n - 1 do
-                                local okR, r = pcall(comp.GetMaterialScalar, comp, slot, "Roughness")
-                                local okM, m = pcall(comp.GetMaterialScalar, comp, slot, "Metallic")
-                                local okC, cr, cg, cb, ca = pcall(comp.GetMaterialVector, comp, slot, "BaseColor")
-                                if okR and okM and okC then
-                                    table.insert(Extras.WetSlots, {
-                                        Comp = comp, Slot = slot,
-                                        Rough = r or 0.7, Metal = m or 0.0,
-                                        R = cr or 1.0, G = cg or 1.0, B = cb or 1.0, A = ca or 1.0,
-                                    })
+                                if not IsWetExcludedSlot(comp, slot) then
+                                    local okR, r = pcall(comp.GetMaterialScalar, comp, slot, "Roughness")
+                                    local okM, m = pcall(comp.GetMaterialScalar, comp, slot, "Metallic")
+                                    local okC, cr, cg, cb, ca = pcall(comp.GetMaterialVector, comp, slot, "BaseColor")
+                                    if okR and okM and okC then
+                                        table.insert(Extras.WetSlots, {
+                                            Comp = comp, Slot = slot,
+                                            Rough = r or 0.7, Metal = m or 0.0,
+                                            R = cr or 1.0, G = cg or 1.0, B = cb or 1.0, A = ca or 1.0,
+                                        })
+                                    end
                                 end
                             end
                         end
