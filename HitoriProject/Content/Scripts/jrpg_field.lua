@@ -412,6 +412,26 @@ local function SwapFieldSlotWithReserve()
     ShowToast(string.format("파티원 교체! [%s] → 대기  /  [%s] 출전 합류!", outgoing.display, incoming.display), 3.4)
 end
 
+-- 보스 둘레(조우 반경 바로 밖)에서 보스와 같은 높이의 바닥이 있는 자리를 찾는다 (BUG-boss-warp-floor).
+-- 지하 식당(B1)·3층 보스는 -X 쪽이 건물 밖이라 바닥이 없다 → 방향을 돌려 가며 아래로 쏴 본다.
+local BOSS_WARP_DIRS = { {-1, 0}, {1, 0}, {0, 1}, {0, -1}, {-0.7071, 0.7071}, {-0.7071, -0.7071}, {0.7071, 0.7071}, {0.7071, -0.7071} }
+local BOSS_WARP_PROBE_UP = 1.5        -- 보스 발 위 이 높이에서 아래로 쏜다 (B1 천장·벽 윗면에 걸리지 않게 낮게)
+local BOSS_WARP_PROBE_LEN = 3.0
+local BOSS_WARP_FLOOR_TOLERANCE = 0.6 -- 보스 발 높이와 바닥 차이가 이 안이어야 같은 층
+
+local function FindBossWarpPos(enc)
+    local b = enc.homePos
+    local dist = enc.radius + 1.5
+    for _, d in ipairs(BOSS_WARP_DIRS) do
+        local head = FVector(b.x + d[1] * dist, b.y + d[2] * dist, b.z + BOSS_WARP_PROBE_UP)
+        local hit = PhysicsRaycast(head, FVector(0, 0, -1), BOSS_WARP_PROBE_LEN)
+        if hit and math.abs(hit.z - b.z) <= BOSS_WARP_FLOOR_TOLERANCE then
+            return FVector(head.x, head.y, hit.z + PLAYER_FEET_OFFSET + 0.05)
+        end
+    end
+    return FVector(b.x - dist, b.y, b.z + 1.2)   -- 바닥을 못 찾으면 예전 자리
+end
+
 function M.WarpToBoss()
     if S.State ~= "FIELD" then return end
     if not Actors.Player or not Actors.Player:IsValid() then return end
@@ -432,8 +452,7 @@ function M.WarpToBoss()
     -- 정글 캠퍼스: 지금 스테이지 보스 앞(조우 반경 바로 밖)으로 보낸다
     local stageBoss = CurrentStageBoss()
     if stageBoss then
-        local b = stageBoss.homePos
-        local warp = FVector(b.x - (stageBoss.radius + 1.5), b.y, b.z + 1.2)
+        local warp = FindBossWarpPos(stageBoss)
         Actors.Player.Location = warp
         S.LockedPlayerPos = warp
         SafePlaySound(SOUNDS.chime, 0.6, 1.3)
