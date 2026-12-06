@@ -1,9 +1,9 @@
 ---
 id: STAGE-09
 title: Jungle Campus Stage Groups, Mob and Boss Placement and Game Progression
-status: Waiting
+status: In Progress
 assignee: 황성민
-branch:
+branch: feature/stage-09
 area: STAGE
 depends_on: [STAGE-08]
 created: 2026-12-06
