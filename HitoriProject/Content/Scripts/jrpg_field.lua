@@ -248,6 +248,14 @@ local function ExecuteFieldInteraction(target)
         SafePlaySound(SOUNDS.chime, 0.7, 1.2)
         ShowToast("회복의 샘의 축복! 5인 원정대 전원 HP·MP 100% 완전 회복!", 3.5)
 
+    elseif target.kind == "VENDING" then
+        -- 정글 시그니처 음료 자판기 (STAGE-08). 효과는 회복의 샘과 같고 위치는 자판기 액터를 따른다
+        ForEachAllHeroes(function(m) m.hp = m.maxHp; m.mp = m.maxMp end)
+        local p = target.actor.Location
+        SafePlayVFX(Actors.FieldVFX, FVector(p.x, p.y, p.z + 1.2), 2.0)
+        SafePlaySound(SOUNDS.chime, 0.7, 1.2)
+        ShowToast("정글 시그니처 음료 한 잔! 5인 원정대 전원 HP·MP 100% 완전 회복!", 3.5)
+
     elseif target.kind == "SAVE" then
         Run.saveActivated = true
         ForEachAllHeroes(function(m) m.hp = m.maxHp; m.mp = m.maxMp end)
@@ -297,6 +305,7 @@ function M.Tick(dt, pressed)
         { kind = "MEMBER2",    actor = Actors.NPC_Member2,    radius = 3.0, label = "[E] 브람(대기 버서커)과 대화하기" },
         { kind = "CHEST",      actor = Actors.Prop_Chest,     radius = 3.0, label = Run.chestOpened and "[E] 빈 보물 상자" or "[E] 황금 보물 상자 열기" },
         { kind = "HEAL",       actor = Actors.Prop_HealFountain, radius = 3.2, label = "[E] 회복의 샘 마시기 (5인 전원 100%)" },
+        { kind = "VENDING",    actor = Actors.Prop_VendingMachine, radius = 2.6, label = "[E] 정글 음료 자판기 (파티 전원 회복)" },
         { kind = "SAVE",       actor = Actors.Prop_SaveCrystal,  radius = 3.2, label = "[E] 세이브 크리스탈 기록 (보스전 대비)" },
     }
 
