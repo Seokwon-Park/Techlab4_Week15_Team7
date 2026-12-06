@@ -58,6 +58,15 @@ void AActor::PostEditChangeProperty(const FProperty& Property)
 	}
 }
 
+void AActor::SetIsTemporarilyHiddenInEditor(bool bIsHidden)
+{
+	if (bHiddenEdTemporary == bIsHidden) return;
+	bHiddenEdTemporary = bIsHidden;
+	// 컴포넌트의 IsShown이 이 값을 읽으므로 그리기 상태(프록시)를 다시 만든다
+	for (UActorComponent* Component : Components)
+		if (Component) Component->MarkRenderStateDirty();
+}
+
 void AActor::BeginPlay()
 {
 	if (bHasBegunPlay || !World || !World->HasBegunPlay()) return;

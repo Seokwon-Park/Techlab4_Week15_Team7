@@ -115,6 +115,11 @@ public:
 	// UE Outliner처럼 이 액터들을 노란 글씨로 보여 주는 데 쓴다. 저장하지 않는다.
 	bool WasSpawnedDuringPlay() const { return bSpawnedDuringPlay; }
 
+	// 에디터 뷰포트에서만 잠깐 숨긴다. UE의 AActor::bHiddenEdTemporary와 같다 (Outliner 눈 아이콘).
+	// UPROPERTY가 아니라 씬 파일에 저장되지 않고 PIE 월드로 복제되지도 않는다. 게임 화면과 컴포넌트의 bVisible은 그대로다.
+	bool IsTemporarilyHiddenInEditor() const { return bHiddenEdTemporary; }
+	void SetIsTemporarilyHiddenInEditor(bool bIsHidden);
+
 	// 컴포넌트 충돌 이벤트를 액터 단위로 받는 지점 (C가 호출, A가 Lua로 넘김)
 	virtual void NotifyActorBeginOverlap(AActor* OtherActor);
 	virtual void NotifyActorEndOverlap(AActor* OtherActor);
@@ -141,5 +146,6 @@ private:
 	bool bActorEnableCollision = true;
 	bool bHasBegunPlay = false;
 	bool bSpawnedDuringPlay = false;
+	bool bHiddenEdTemporary = false;
 
 };

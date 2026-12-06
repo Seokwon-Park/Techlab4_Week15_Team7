@@ -18,6 +18,13 @@ void UActorComponent::SetActive(bool bNewActive)
 	else Deactivate();
 }
 
+bool UActorComponent::IsShown(bool bGameView) const
+{
+	if (!bVisible || (bGameView && bHiddenInGame)) return false;
+	// 에디터 월드 액터에만 켜지는 표시라 PIE·게임 화면에는 영향이 없다
+	return !(Owner && Owner->IsTemporarilyHiddenInEditor());
+}
+
 void UActorComponent::SetVisibility(bool bNewVisibility)
 {
 	if (bVisible == bNewVisibility) return;

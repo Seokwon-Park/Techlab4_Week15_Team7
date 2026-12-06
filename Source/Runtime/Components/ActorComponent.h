@@ -49,7 +49,8 @@ public:
 	bool IsVisible() const { return bVisible; }
 	bool IsHiddenInGame() const { return bHiddenInGame; }
 
-	virtual bool IsShown(bool bGameView) const { return bVisible && !(bGameView && bHiddenInGame); }
+	// bVisible, 게임 화면이면 bHiddenInGame, 그리고 에디터에서 잠깐 숨긴 액터(AActor::IsTemporarilyHiddenInEditor)를 본다
+	virtual bool IsShown(bool bGameView) const;
 	virtual void SetVisibility(bool bNewVisibility);
 	virtual void SetHiddenInGame(bool bNewHidden);
 	virtual void MarkRenderStateDirty() {}
