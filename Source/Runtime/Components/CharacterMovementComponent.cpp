@@ -75,7 +75,7 @@ bool UCharacterMovementComponent::IsWalkableFloor(const FHitResult& Hit) const
 	const FVector Origin = Hit.ImpactPoint + Away * Probe + FVector(0.0f, 0.0f, Probe);
 
 	FHitResult SurfaceHit;
-	if (!Physics->Raycast(FRay(Origin, FVector(0.0f, 0.0f, -1.0f)), 2.0f * Probe, SurfaceHit, GetOwner()))
+	if (!Physics->Raycast(FRay(Origin, FVector(0.0f, 0.0f, -1.0f)), 2.0f * Probe, SurfaceHit, GetOwner(), true))
 		return false;
 	return IsWalkable(SurfaceHit);
 }
@@ -93,7 +93,7 @@ bool UCharacterMovementComponent::MoveUpdatedComponent(const FVector& Delta, con
 	FHitResult Hit(1.0f);
 	const bool bHit = Physics->SweepCapsule(FRay(Start, Delta * (1.0f / Distance)), Distance,
 		Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight(),
-		FQuat(UpdatedComponent->GetWorldRotation()), Hit, GetOwner());
+		FQuat(UpdatedComponent->GetWorldRotation()), Hit, GetOwner(), true);
 
 	const FVector Destination = bHit ? Start + Delta * Hit.Time + Hit.ImpactNormal * 0.001f : Start + Delta;
 	UpdatedComponent->SetWorldLocationAndRotation(Destination, NewRotation, false);
@@ -209,7 +209,7 @@ bool UCharacterMovementComponent::FindFloor(float SweepDistance, FFindFloorResul
 	const FVector Start = UpdatedComponent->GetWorldLocation();
 	if (!Physics->SweepCapsule(FRay(Start, FVector(0.0f, 0.0f, -1.0f)), SweepDistance,
 		Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight(),
-		FQuat(UpdatedComponent->GetWorldRotation()), Hit, GetOwner()))
+		FQuat(UpdatedComponent->GetWorldRotation()), Hit, GetOwner(), true))
 		return false;
 
 	OutFloor.bBlockingHit = true;
