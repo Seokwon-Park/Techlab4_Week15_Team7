@@ -61,6 +61,7 @@ public:
 	FConstantBuffer* GetTireMarkViewConstants() const { return TireMarkViewConstants.get(); }
 	FStructuredBuffer* GetTireMarkBuffer() const { return TireMarkBuffer.get(); }
 	FConstantBuffer* GetDepthOfFieldConstants() const { return DepthOfFieldSetupConstants.get(); }
+	FConstantBuffer* GetTranslucentLightingConstants() const { return TranslucentLightingConstants.get(); }
 	
 private:
 	void EnsurePerObjectSlotCapacity(uint32 SlotCount);
@@ -78,6 +79,7 @@ private:
 	TUniquePtr<FConstantBuffer> TireMarkViewConstants;
 	TUniquePtr<FStructuredBuffer> TireMarkBuffer;
 	TUniquePtr<FConstantBuffer> DepthOfFieldSetupConstants;
+	TUniquePtr<FConstantBuffer> TranslucentLightingConstants;
 	uint32 PerObjectSlotCapacity = 0;
 	bool bUsePerObjectSlots = false;
 	TArray<ComPtr<ID3D11Query>> OcclusionQueries;

@@ -238,6 +238,7 @@ void FRenderer::InitScenePasses(const FString& SkyPanoramaPath)
 	TireMarkViewConstants = RenderCommand::CreateConstantBuffer(sizeof(FTireMarkViewData));
 	TireMarkBuffer = RenderCommand::CreateDynamicStructuredBuffer(FTireMark::MaxCount, sizeof(FTireMark));
 	DepthOfFieldSetupConstants = RenderCommand::CreateConstantBuffer(sizeof(DepthOfFieldSetupData));
+	TranslucentLightingConstants = RenderCommand::CreateConstantBuffer(sizeof(FTranslucentLightingConstants));
 	SceneText = MakeUnique<FTextRenderer>();
 	SceneText->Init();
 }

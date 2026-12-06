@@ -1,6 +1,7 @@
 #pragma pack_matrix(row_major)
 
 #include "LightData.hlsli"
+#include "PBRCommon.hlsli"
 
 Texture2D<float4> BaseColorMetallic : register(t0);
 Texture2D<float4> NormalRoughness : register(t1); // w < 0이면 bReceiveShadow가 꺼진 물체 (Roughness = -w - 1)
@@ -62,65 +63,10 @@ void AccumulateLocalLight(inout float3 Diffuse, inout float3 Specular,
     Specular += F0 * Radiance * pow(saturate(dot(N, H)), Shininess) * NdotL;
 }
 
-// Cook-Torrance GGX 정반사 + 광택 표면(자동차 클리어코트) 2차 하이라이트
-float3 EvaluateGGXSpecular(float3 Albedo, float Metallic, float Roughness, float3 N, float3 V, float3 L)
-{
-    const float PI = 3.14159265359f;
-    float NoL = saturate(dot(N, L));
-    float NoV = max(saturate(dot(N, V)), 1.0e-4f);
-    if (NoL <= 0.0f) return 0.0f;
-
-    float3 H = L + V;
-    float HLenSq = dot(H, H);
-    if (HLenSq <= 1.0e-8f) return 0.0f;
-    H *= rsqrt(HLenSq);
-
-    float NoH = saturate(dot(N, H));
-    float VoH = saturate(dot(V, H));
-    float M = saturate(Metallic);
-    float R = clamp(Roughness, 0.04f, 1.0f);
-
-    float3 F0 = lerp(float3(0.04f, 0.04f, 0.04f), Albedo, M);
-    float3 F = F0 + (1.0f - F0) * pow(1.0f - VoH, 5.0f);
-
-    float A = R * R;
-    float A2 = A * A;
-    float Denom = NoH * NoH * (A2 - 1.0f) + 1.0f;
-    float D = A2 / max(PI * Denom * Denom, 1.0e-6f);
-    float k = (R + 1.0f);
-    k = (k * k) * 0.125f;
-    float Gv = NoV / (NoV * (1.0f - k) + k);
-    float Gl = NoL / (NoL * (1.0f - k) + k);
-    float3 Spec = (D * Gv * Gl) / max(4.0f * NoV * NoL, 1.0e-5f) * F * NoL;
-
-    // 2중 클리어코트 레이어 (속층 메탈릭 도장 M in [0.25..0.82], R <= 0.36 위에 유리처럼 매끈한 R=0.042 투명 코팅 광택 덧셈)
-    float MetallicCoat = saturate((0.38f - R) / 0.10f) * saturate((M - 0.25f) / 0.18f) * saturate((0.82f - M) / 0.15f);
-    float ClearcoatMask = max(MetallicCoat, saturate((0.20f - R) / 0.15f) * (1.0f - M));
-    if (ClearcoatMask > 0.0f)
-    {
-        float CA = 0.042f * 0.042f;
-        float CDenom = NoH * NoH * (CA - 1.0f) + 1.0f;
-        float CD = CA / max(PI * CDenom * CDenom, 1.0e-6f);
-        float CF = 0.04f + 0.96f * pow(1.0f - VoH, 5.0f);
-        Spec += float3(1.0f, 1.0f, 1.0f) * (CD * CF * 0.42f * ClearcoatMask * NoL);
-    }
-    return min(Spec, 6.0f);
-}
-
-// 환경 큐브맵 반사 (큐브맵이 없으면 스튜디오 지평선 그라데이션으로 자연스럽게 대체)
+// 공용 함수(PBRCommon.hlsli)에 이 셰이더의 환경 큐브맵(t5)을 넘긴다
 float3 SampleEnvironmentReflection(float3 R, float Roughness)
 {
-    if (bHasEnvironmentCube != 0)
-    {
-        float Mip = saturate(Roughness) * 5.0f;
-        return EnvironmentCube.SampleLevel(EnvSampler, R, Mip).rgb;
-    }
-    float Up = saturate(R.z);
-    float Horizon = pow(1.0f - abs(R.z), 5.0f);
-    float3 SkyCol = lerp(float3(0.55f, 0.65f, 0.82f), float3(0.18f, 0.30f, 0.58f), pow(Up, 0.65f));
-    float3 GroundCol = float3(0.06f, 0.055f, 0.075f);
-    float3 BaseEnv = R.z >= 0.0f ? SkyCol : GroundCol;
-    return BaseEnv + float3(0.75f, 0.72f, 0.80f) * Horizon * (1.0f - Roughness * 0.7f);
+    return SampleEnvironmentReflectionFrom(EnvironmentCube, EnvSampler, bHasEnvironmentCube != 0, R, Roughness);
 }
 
 // 광원 하나의 기여 (그림자 제외). Directional에도 GGX 정반사 + 클리어코트를 적용한다.

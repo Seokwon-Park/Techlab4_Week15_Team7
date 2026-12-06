@@ -1580,6 +1580,7 @@ void FSceneRenderer::RenderTranslucent(FRenderer* Renderer, FConstantBuffer* Fog
 	}
 
 	RenderCommand::BindConstantBuffer(3, FogConstants, EShaderBindFlagBits::Pixel);
+	const bool bReflectionBound = BindTranslucentLighting(Renderer);
 	PrepareDrawData(Renderer, RenderData);
 	TArray<FMeshDrawBatch> Batches;
 	FMeshPassProcessor Processor;
@@ -1589,6 +1590,44 @@ void FSceneRenderer::RenderTranslucent(FRenderer* Renderer, FConstantBuffer* Fog
 		Renderer->DrawMeshes(Batches);
 	}
 	RenderCommand::BindConstantBuffer(3, nullptr, EShaderBindFlagBits::Pixel);
+	if (bReflectionBound)
+	{
+		RenderCommand::BindConstantBuffer(TranslucentLightingSlot, nullptr, EShaderBindFlagBits::Pixel);
+		RenderCommand::BindShaderResource(TranslucentSkySlot, static_cast<const FTextureCube*>(nullptr), EShaderBindFlagBits::Pixel);
+	}
+}
+
+// 유리처럼 하늘을 비추는 반투명 머티리얼(bTranslucentReflection)에 카메라, 해, 환경 큐브맵을 넘긴다.
+// 슬롯은 StaticMeshTranslucentShader.hlsl과 맞춘다 (b4, t20, s5). 다른 반투명 셰이더는 이 슬롯을 읽지 않는다
+bool FSceneRenderer::BindTranslucentLighting(FRenderer* Renderer)
+{
+	FConstantBuffer* Constants = Renderer->GetTranslucentLightingConstants();
+	if (!Constants) return false;
+
+	FTranslucentLightingConstants Data{};
+	Data.CameraPosition = FVector4(View.ViewLocation.X, View.ViewLocation.Y, View.ViewLocation.Z, 1.0f);
+
+	// 가장 밝은 방향광을 해로 쓴다
+	float BestIntensity = 0.0f;
+	for (const FLightRenderParameters& Light : RenderData.VisibleLights)
+	{
+		if (Light.Type != static_cast<uint32>(ELightType::Directional) || Light.Intensity <= BestIntensity) continue;
+		BestIntensity = Light.Intensity;
+		Data.SunDirection = FVector4(Light.Direction.X, Light.Direction.Y, Light.Direction.Z, 1.0f);
+		Data.SunRadiance = FVector4(Light.Color.X * Light.Intensity, Light.Color.Y * Light.Intensity,
+			Light.Color.Z * Light.Intensity, Light.SourceSize);
+	}
+
+	// 디퍼드 라이팅과 같은 스카이라이트 환경 큐브맵(거칠기별 밉)을 쓴다. 없으면 셰이더가 지평선 그라데이션으로 대신한다
+	const FSkyLightEnvironment* SkyEnv = RenderData.bHasSkyLight ? World->GetScene().FindSkyLightEnvironment(RenderData.SkyLight.SourcePath) : nullptr;
+	const FTextureCube* EnvCube = SkyEnv ? SkyEnv->GetEnvironmentCube() : nullptr;
+	Data.SkyParams = FVector4(EnvCube ? 1.0f : 0.0f, SkyEnv ? RenderData.SkyLight.ColorIntensity.W : 0.0f, 0.0f, 0.0f);
+
+	RenderCommand::UpdateBufferData(Constants, &Data);
+	RenderCommand::BindConstantBuffer(TranslucentLightingSlot, Constants, EShaderBindFlagBits::Pixel);
+	RenderCommand::BindShaderResource(TranslucentSkySlot, EnvCube, EShaderBindFlagBits::Pixel);
+	RenderCommand::BindSamplerState(TranslucentSkySamplerSlot, ESamplerState::LinearClamp, EShaderBindFlagBits::Pixel);
+	return true;
 }
 
 void FSceneRenderer::GatherRenderPackets(FScene& Scene, FSceneRenderData& Data,
