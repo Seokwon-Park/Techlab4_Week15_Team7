@@ -1,9 +1,9 @@
 ---
 id: EVO-10
 title: World Atmosphere Progression for Stages 6-8
-status: Waiting
+status: In Progress
 assignee: 김종곤
-branch: ""
+branch: feature/evo-10
 area: EVO
 depends_on: [STAGE-11]
 created: 2026-12-06
