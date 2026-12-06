@@ -281,14 +281,44 @@ EnterIntroCutscene = function()
     end)
 end
 
+local function StripDialogueCam(line)
+    if not line then return nil end
+    local copy = {}
+    for k, v in pairs(line) do
+        if k ~= "camPos" and k ~= "camTarget" then copy[k] = v end
+    end
+    return copy
+end
+
 local function EnterEndingCutscene()
     S.State = "ENDING_CUTSCENE"
     Present.OnEnding()
-    EvoCut.StartEndingPanorama()
-    StartCameraFade(0.8, 0.0, 0.6, 1.0, 0.96, 0.85, false)
-    UI.StartDialogue(Text.ENDING_DIALOGUE, true, function()
-        EnterStaffRoll("RESULT_RANK")
-    end)
+    local P = EvoCut and EvoCut.Path
+    local dlg = Text.ENDING_DIALOGUE or {}
+    if P and P.StartEndingBuildingOrbit and P.StartEndingHeroGroupShot and P.PlayEndingTeaser and #dlg >= 2 then
+        -- 컷 1: 첫 대사 + 맑은 낮 하늘 건물 회전 파노라마
+        P.StartEndingBuildingOrbit()
+        local firstPart = { StripDialogueCam(dlg[1]) }
+        local restPart = {}
+        for i = 2, #dlg do table.insert(restPart, StripDialogueCam(dlg[i])) end
+        UI.StartDialogue(firstPart, true, function()
+            -- 컷 2: 다음 대사들 + 본관 앞 1층 광장 6명 승리 포즈
+            P.StartEndingHeroGroupShot()
+            UI.StartDialogue(restPart, true, function()
+                -- 컷 3: 대사 종료 후 암전 + 하얀 글씨 "끝" → "...?" 한 글자씩 → 컷 4: 크레딧
+                ShowOnlyScreen(nil, 0)
+                P.PlayEndingTeaser(function()
+                    EnterStaffRoll("RESULT_RANK")
+                end)
+            end)
+        end)
+    else
+        EvoCut.StartEndingPanorama()
+        StartCameraFade(0.8, 0.0, 0.6, 1.0, 0.96, 0.85, false)
+        UI.StartDialogue(Text.ENDING_DIALOGUE, true, function()
+            EnterStaffRoll("RESULT_RANK")
+        end)
+    end
 end
 
 local function EnterGameOver()

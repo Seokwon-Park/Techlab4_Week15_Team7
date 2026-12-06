@@ -449,7 +449,6 @@ function FX.OnAttackJudge(grade, attacker, target, evoStage)
         StartCameraShake(0.55)
         PunchZoom(ActorFocus(target), 0.22, 0.05, 0.11, 0.24)
         FX.PlaySfx("hit_heavy")
-        FX.PlaySfx("judge_perfect")
         FX.PlayVfx("perfect", target, { sourceActor = attacker, force = forceVfx })
     elseif g == "GOOD" then
         HitStop(HitStopSec("goodHitstopMs", 0.085), 0.15)

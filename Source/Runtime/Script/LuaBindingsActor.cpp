@@ -826,8 +826,16 @@ namespace LuaBindingsDetail
 					else if (Mode == "QueryAndPhysics") Value = ECollisionEnabled::QueryAndPhysics;
 					else throw sol::error("CollisionMode must be None, QueryOnly, PhysicsOnly or QueryAndPhysics.");
 					UPrimitiveComponent& Primitive = PrimitiveOf(Ref);
+					if (Value != ECollisionEnabled::NoCollision)
+					{
+						if (AActor* Owner = Primitive.GetOwner(); Owner && !Owner->GetActorEnableCollision())
+							Owner->SetActorEnableCollision(true);
+					}
 					Primitive.BodyInstance.CollisionEnabled = Value;
-					Primitive.UpdateCollisionSettings();
+					if (Value != ECollisionEnabled::NoCollision && !Primitive.BodyInstance.IsValidBodyInstance())
+						Primitive.RecreatePhysicsState();
+					else
+						Primitive.UpdateCollisionSettings();
 				}),
 			"IsPrimitive", [](const FLuaComponentRef& Ref) { return Cast<UPrimitiveComponent>(&Deref(Ref)) != nullptr; },
 			// 스태틱 메시 (스태틱 메시 컴포넌트만). 기본 도형 이름("Cube"·"Sphere"·"Cylinder"·"Cone"·"Capsule") 또는 Content 경로.
@@ -898,6 +906,18 @@ namespace LuaBindingsDetail
 				Light->SetLightColor(FColor(ToByte(R), ToByte(G), ToByte(B), 255));
 				return true;
 			},
+			// 광원 색 읽기 (0~1). 광원이 아니면 nil. 분위기 모듈이 씬에 저장된 원래 색을 기억할 때 쓴다 (EVO-10)
+			"GetLightColor", [](const FLuaComponentRef& Ref, sol::this_state S) -> sol::variadic_results
+			{
+				sol::variadic_results Out;
+				ULightComponentBase* Light = Cast<ULightComponentBase>(&Deref(Ref));
+				if (!Light) { Out.push_back(sol::make_object(S, sol::lua_nil)); return Out; }
+				const FColor C = Light->GetLightColor();
+				Out.push_back(sol::make_object(S, C.R / 255.0f));
+				Out.push_back(sol::make_object(S, C.G / 255.0f));
+				Out.push_back(sol::make_object(S, C.B / 255.0f));
+				return Out;
+			},
 			"SetAttenuationRadius", [](const FLuaComponentRef& Ref, float Radius)
 			{
 				ULocalLightComponent* Light = Cast<ULocalLightComponent>(&Deref(Ref));
@@ -914,12 +934,35 @@ namespace LuaBindingsDetail
 				if (MaxOpacity) Fog->SetFogMaxOpacity(std::clamp(*MaxOpacity, 0.0f, 1.0f));
 				return true;
 			},
+			// 안개 읽기: density, r, g, b, maxOpacity. 안개 컴포넌트가 아니면 nil (EVO-10)
+			"GetFog", [](const FLuaComponentRef& Ref, sol::this_state S) -> sol::variadic_results
+			{
+				sol::variadic_results Out;
+				UExponentialHeightFogComponent* Fog = Cast<UExponentialHeightFogComponent>(&Deref(Ref));
+				if (!Fog) { Out.push_back(sol::make_object(S, sol::lua_nil)); return Out; }
+				const FVector4& C = Fog->GetFogColor();
+				Out.push_back(sol::make_object(S, Fog->GetFogDensity()));
+				Out.push_back(sol::make_object(S, C.X));
+				Out.push_back(sol::make_object(S, C.Y));
+				Out.push_back(sol::make_object(S, C.Z));
+				Out.push_back(sol::make_object(S, Fog->GetFogMaxOpacity()));
+				return Out;
+			},
+			// 하늘 파노라마 경로 읽기. 비어 있으면 "" (기본 하늘), 스카이라이트가 아니면 nil (EVO-10)
+			"GetSkyPanorama", [](const FLuaComponentRef& Ref) -> sol::optional<FString>
+			{
+				USkyLightComponent* Sky = Cast<USkyLightComponent>(&Deref(Ref));
+				if (!Sky) return sol::nullopt;
+				return Sky->SkyPanorama ? Sky->SkyPanorama->GetPath() : FString();
+			},
 			"SetSkyPanorama", [](const FLuaComponentRef& Ref, const FString& Path)
 			{
 				USkyLightComponent* Sky = Cast<USkyLightComponent>(&Deref(Ref));
 				if (!Sky) return false;
 				if (Path.empty()) { Sky->SkyPanorama = nullptr; return true; }
-				UTexture2D* Tex = UAssetManager::Get().LoadTexture(Path);
+				// Content 기준 경로("Effects/...")는 에셋 목록에서 먼저 찾는다. LoadTexture만 쓰면 작업 폴더 기준으로 읽어 못 찾았다 (EVO-10)
+				UTexture2D* Tex = UAssetManager::GetAssetByPath<UTexture2D>(Path);
+				if (!Tex) Tex = UAssetManager::Get().LoadTexture(Path);
 				if (!Tex) return false;
 				Sky->SkyPanorama = Tex;
 				return true;

@@ -62,17 +62,17 @@ Boss N already possesses Feature N before the player unlocks it. Evolution toggl
 Common framework + 9 feature-specific reveals (step 3-4 duration: `3-5s`; skippable with `Tab`):
 1. Boss defeat slow-motion -> 2. Freeze frame -> 3. Unlock banner (`OO 기능 획득`) -> 4. Feature reveal cinematic (e.g., 3D camera tilt, lights turning on, sun moving shadows, terrain rising) -> 5. Result screen -> 6. Return to field -> 7. Camera pans to newly opened hidden path.
 
-## 6. World Atmosphere Progression (Stages 6-8)
+## 6. World Atmosphere Progression (Stages 6-9)
 
-The world outside the Jungle Campus grows stranger as the engine evolves, so each unlock reveals more of an uncanny, collapsing world on the way to the Final Boss (`수료 심사`). It is cumulative: each stage keeps the previous stage's elements.
+After the Light unlock the field environment changes gradually, and each stage shows the feature just unlocked at its best. The day winds down toward the Final Boss (`수료 심사`), and the uncanny elements grow stronger stage by stage. Elements accumulate.
 
-| Stage | Unlocked Feature | Sky & Surroundings |
-|---|---|---|
-| 6 | Lighting + Normal Map | Dark, dim light (dark sky panorama, lowered sun and sky light). Rocks float strangely in the sky around the campus. |
-| 7 | Shadows | More realistic, solemn mood. Lightning strikes (sun/sky flash plus thunder). |
-| 8 | Particles | Steady rain outside. A red moon rises and the whole scene turns red (fog and light tint). |
-| 9 | Heightfield Terrain | Climax before the Final Boss; the exact atmosphere is still open (see [Decisions-Pending](../plan/Decisions-Pending.md)). |
+| Stage | Unlocked Feature | Environment | Why it shows the feature |
+|---|---|---|---|
+| 6 | Lighting + Normal Map | Golden-hour haze, low warm sun | Grazing warm light shows normal map relief and glass reflections. |
+| 7 | Shadows | Overcast dusk, distant lightning with thunder | A low sun casts long shadows across the courtyard; lightning flashes make the shadows jump. |
+| 8 | Particles | Night under a red moon, steady rain, red tint | Rain particles read against the dark sky; the red moon is the first clearly uncanny element. |
+| 9 | Heightfield Terrain | Dark slate-blue void vortex sky, violet dimensional rift, ruined boss approach with floating pillars & rocks | Rising terrain opens the boss approach framed by floating ruins, orbiting rocks, and rising void dust before the Final Boss. |
 
-- Stages 0-5 keep the current neutral sky.
-- Campus lookdev (glass reflection, window frames, material brightness) must read well under the darker Stage 6+ sky, and Stage 6 must still feel like an upgrade through light contrast and normal map detail.
-- Runtime sky panorama and height fog changes need new C++ Lua bindings (Role B). Lightning, floating rocks, and rain are driven by Lua coroutines and the existing light and particle systems.
+- Stages 0-5 keep the scene's original sky and light.
+- On a stage change the sun, sky light, and fog blend over about 4 s; the sky panorama switches at the start of the blend.
+- Battles keep their own arena atmosphere; the field atmosphere returns after the battle. One shared module (`jrpg_evo_atmosphere.lua`) owns the sun, sky, and fog for both.

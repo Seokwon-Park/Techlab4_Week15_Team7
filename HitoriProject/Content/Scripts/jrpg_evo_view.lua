@@ -22,7 +22,7 @@ local View = {}
 
 View.TransitionTime = 2.0
 View.DefaultWidth = 20.0   -- 2D 필드 화면 가로 폭 (m). 16에서 1.25배로 넓혔다 (STAGE-10, 정글 캠퍼스에서 플레이어가 너무 가까웠다)
--- 3D 해금 이후 필드 숄더뷰 스프링암 설정 (마우스 좌우 회전 + WASD 카메라 방향 이동, 33원정대 스타일)
+-- 3D 해금 이후 필드 숄더뷰 스프링암 설정 (마우스 좌우/상하 회전 + WASD 카메라 방향 이동, 33원정대 스타일)
 View.ShoulderArm = {
     Length        = 3.2,
     SocketOffset  = FVector(0.0, 0.58, 0.22),
@@ -30,7 +30,7 @@ View.ShoulderArm = {
     Pitch         = 14.0,
     UseControlRot = true,
     InheritYaw    = true,
-    InheritPitch  = false,
+    InheritPitch  = true,
     CollisionTest = true,
     Lag           = true,
     LagSpeed      = 12.0,

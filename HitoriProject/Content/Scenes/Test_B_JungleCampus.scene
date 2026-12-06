@@ -120595,6 +120595,134 @@
                         "ScriptPath": "",
                         "bActorEnableCollision": true
                     }
+                },
+                {
+                    "Class": "AExponentialHeightFogActor",
+                    "Components": [
+                        {
+                            "Class": "USceneComponent",
+                            "Name": "DefaultSceneRoot",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 0.0
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0.0,
+                                        "Roll": 0.0,
+                                        "Yaw": 0.0
+                                    },
+                                    "Scale": {
+                                        "X": 1.0,
+                                        "Y": 1.0,
+                                        "Z": 1.0
+                                    }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UExponentialHeightFogComponent",
+                            "Name": "UExponentialHeightFogComponent",
+                            "Parent": "",
+                            "ParentActor": "",
+                            "Properties": {
+                                "FogColor": {
+                                    "A": 1.0,
+                                    "B": 0.699999988079071,
+                                    "G": 0.6000000238418579,
+                                    "R": 0.5
+                                },
+                                "FogCutoffDistance": 0.0,
+                                "FogDensity": 0.0,
+                                "FogHeightFalloff": 0.05,
+                                "FogMaxOpacity": 0.6,
+                                "StartDistance": 20.0,
+                                "Transform": {
+                                    "Location": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 0.0
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0.0,
+                                        "Roll": 0.0,
+                                        "Yaw": 0.0
+                                    },
+                                    "Scale": {
+                                        "X": 1.0,
+                                        "Y": 1.0,
+                                        "Z": 1.0
+                                    }
+                                },
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UBillboardComponent",
+                            "Material": {
+                                "Base": "BillboardMaterial",
+                                "Overrides": {
+                                    "ScalarParameterValues": [],
+                                    "TextureParameterValues": [
+                                        {
+                                            "Name": "BaseColorTexture",
+                                            "Value": "Engine/Icons/Fog.png"
+                                        }
+                                    ],
+                                    "VectorParameterValues": []
+                                }
+                            },
+                            "Name": "UBillboardComponent",
+                            "Parent": "UExponentialHeightFogComponent",
+                            "ParentActor": "",
+                            "Properties": {
+                                "Transform": {
+                                    "Location": {
+                                        "X": 0.0,
+                                        "Y": 0.0,
+                                        "Z": 0.0
+                                    },
+                                    "Rotation": {
+                                        "Pitch": 0.0,
+                                        "Roll": 0.0,
+                                        "Yaw": 0.0
+                                    },
+                                    "Scale": {
+                                        "X": 1.0,
+                                        "Y": 1.0,
+                                        "Z": 1.0
+                                    }
+                                },
+                                "TranslucencySortPriority": 0,
+                                "bAutoActivate": true,
+                                "bBlockComponent": false,
+                                "bCastHiddenShadow": false,
+                                "bCastShadow": true,
+                                "bGenerateOverlapEvents": true,
+                                "bHiddenInGame": true,
+                                "bReceiveShadow": true,
+                                "bReceivesDecals": true,
+                                "bSimulatePhysics": false,
+                                "bUseCCD": false,
+                                "bVisible": true
+                            }
+                        }
+                    ],
+                    "Name": "Campus_HeightFog",
+                    "Properties": {
+                        "FolderPath": "Lighting",
+                        "ScriptPath": "",
+                        "bActorEnableCollision": false
+                    }
                 }
             ],
             "Properties": {
