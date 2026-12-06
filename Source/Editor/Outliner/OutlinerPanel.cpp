@@ -39,16 +39,17 @@ namespace
         return Name;
     }
 
+    // 눈 아이콘은 UE처럼 에디터 뷰포트에서만 잠깐 숨긴다 (AActor::bHiddenEdTemporary).
+    // 씬 파일에 저장되지 않고 PIE에도 넘어가지 않는다. 게임에서의 보이기는 디테일 패널의 bVisible이 정한다.
     bool IsActorVisible(const AActor* Actor)
     {
-        const USceneComponent* Root = Actor ? Actor->GetRootComponent() : nullptr;
-        return !Root || Root->IsVisible();
+        return !Actor || !Actor->IsTemporarilyHiddenInEditor();
     }
 
     void SetActorVisible(AActor* Actor, bool bVisible)
     {
-        if (USceneComponent* Root = Actor ? Actor->GetRootComponent() : nullptr)
-            Root->SetVisibility(bVisible, true);
+        if (Actor)
+            Actor->SetIsTemporarilyHiddenInEditor(!bVisible);
     }
 
     // 표 한 줄의 높이. 아이콘(15px)과 글자가 위아래 여유를 두고 들어가도록 UE5 줄 높이에 맞춘다.
@@ -570,8 +571,6 @@ void FOutlinerPanel::DrawRow(const FRow& Row, ULevel* Level)
     {
         for (AActor* Actor : Targets)
             SetActorVisible(Actor, !bVisible);
-        if (!Targets.empty())
-            FLevelUndoHistory::MarkDirty();
     }
     ImGui::SetItemTooltip(bVisible ? "Hide in the viewport" : "Show in the viewport");
 
@@ -793,15 +792,11 @@ void FOutlinerPanel::DrawActorContextMenu(AActor* Actor, ULevel* Level)
     {
         const bool bVisible = IsActorVisible(Actor);
         if (ImGui::MenuItem(bVisible ? "Hide Selected" : "Show Selected", "H"))
-        {
             SetActorVisible(Actor, !bVisible);
-            FLevelUndoHistory::MarkDirty();
-        }
         if (ImGui::MenuItem("Show All Actors"))
         {
             for (AActor* Other : Level->GetActors())
                 SetActorVisible(Other, true);
-            FLevelUndoHistory::MarkDirty();
         }
         ImGui::EndMenu();
     }
