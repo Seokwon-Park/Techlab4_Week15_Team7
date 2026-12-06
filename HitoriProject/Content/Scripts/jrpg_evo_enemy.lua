@@ -251,6 +251,12 @@ Enemy.BossModels = {
 }
 Enemy.BossFallback = { "Boss_Orc", "Boss_Phobos", "Boss_Slasher", "Boss_Warrok", "Boss_IceElemental", "Boss_Dragon" }
 Enemy.FinalModel = "Boss_Final"
+-- 보스 바닥 맞춤 (대기 애니메이션 자세 기준). 모델별로 FootSink를 두면 그 값이 우선한다
+Enemy.GroundSnap = {
+    WaitFrames = 6,     -- 메시를 맞춘 뒤 대기 클립이 자세를 잡을 때까지 기다리는 프레임
+    SampleFrames = 20,  -- 이 프레임 동안 가장 낮은 본 높이를 모은다 (대기 클립의 오르내림 중 가장 낮은 값)
+    FootSink = 0.0,     -- 가장 낮은 본(발목·발가락)에서 발바닥까지 두께만큼 더 내린다 (m). 파묻히면 줄인다
+}
 Enemy.MobModels = { "Mob_Spider", "Mob_Puppet", "Mob_Beetle", "Mob_Yellow", "Mob_Rocky" }
 Enemy.MobById = {
     s4_mob_echo   = "Mob_Yellow",
@@ -529,6 +535,31 @@ local function FitModel(entry)
     entry.BaseZ = feet.z - mn.z * s + hoverH
     comp.Location = FVector(entry.BaseX, entry.BaseY, entry.BaseZ)
     entry.Fit = false
+    -- 보스는 메시 기본 자세(바운드)가 아니라 대기 애니메이션 자세의 가장 낮은 본을 바닥에 맞춘다.
+    -- 대기 클립이 공중에 뜬 자세(예: 용의 날갯짓 대기)라도 바닥에 서 있게 한다. 둥둥 뜨는 보스(FloatIdle)는 제외
+    entry.GroundSnap = nil
+    local isBoss = (entry.Kind or ""):sub(1, 4) == "boss"
+    if isBoss and model.Skeletal and not model.FloatIdle and comp.GetLowestBoneComponentZ then
+        entry.GroundSnap = { Wait = Enemy.GroundSnap.WaitFrames, Left = Enemy.GroundSnap.SampleFrames,
+                             Low = nil, Scale = s, FeetZ = feet.z }
+    end
+end
+
+-- 보스 대기 자세 바닥 맞춤: 대기 클립이 돌기 시작한 뒤 몇 프레임 동안 가장 낮은 본 높이를 모아 한 번 내려놓는다
+local function TickGroundSnap(entry)
+    local g = entry.GroundSnap
+    if not g then return end
+    local comp = ModelComp(entry)
+    if not (comp and comp:IsValid()) then entry.GroundSnap = nil; return end
+    if g.Wait > 0 then g.Wait = g.Wait - 1; return end
+    local ok, low = pcall(comp.GetLowestBoneComponentZ, comp)
+    if ok and low then g.Low = g.Low and math.min(g.Low, low) or low end
+    g.Left = g.Left - 1
+    if g.Left > 0 then return end
+    entry.GroundSnap = nil
+    if not g.Low then return end
+    entry.BaseZ = g.FeetZ - g.Low * g.Scale - (Enemy.Models[entry.Model].FootSink or Enemy.GroundSnap.FootSink)
+    comp.Location = FVector(entry.BaseX, entry.BaseY, entry.BaseZ)
 end
 
 function Enemy.Apply(actor, kind, scale, modelName)
@@ -702,6 +733,7 @@ local function TickEntry(entry)
     if entry.Fit then
         if (entry.FitWait or 0) > 0 then entry.FitWait = entry.FitWait - 1 else FitModel(entry) end
     end
+    if entry.GroundSnap then TickGroundSnap(entry) end
     local model = Enemy.Models[entry.Model]
     -- 부유 대기(예: 최종 보스 Boss_Final): 매 프레임 부드럽게 둥둥 떠다닌다
     if model.FloatIdle and entry.BaseZ then

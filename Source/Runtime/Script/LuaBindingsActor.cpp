@@ -1008,6 +1008,19 @@ namespace LuaBindingsDetail
 				const FMatrix World = Skeletal->GetBoneWorldMatrix(BoneIdx);
 				return FVector(World.M[3][0], World.M[3][1], World.M[3][2]);
 			},
+			// 지금 애니메이션 포즈에서 가장 낮은 본의 Z (메시 공간, 컴포넌트 스케일 적용 전). 본이 없으면 nil
+			// 대기 클립이 공중에 뜬 자세인 보스를 바닥에 내려놓을 때 쓴다
+			"GetLowestBoneComponentZ", [](const FLuaComponentRef& Ref) -> sol::optional<float>
+			{
+				auto* Skinned = Cast<USkinnedMeshComponent>(&Deref(Ref));
+				if (!Skinned) return sol::nullopt;
+				const TArray<FMatrix>& Pose = Skinned->GetComponentSpaceTransform();
+				if (Pose.Num() == 0) return sol::nullopt;
+				float Lowest = Pose[0].M[3][2];
+				for (const FMatrix& Bone : Pose)
+					Lowest = std::min(Lowest, Bone.M[3][2]);
+				return Lowest;
+			},
 			"ClearBoneLeans", [](const FLuaComponentRef& Ref)
 			{
 				if (auto* Skeletal = Cast<USkeletalMeshComponent>(&Deref(Ref)))
