@@ -735,6 +735,7 @@ function BeginPlay()
         "NPC_Instructor", "NPC_Member1", "NPC_Member2",
         "Enemy_Goblin", "Enemy_Knight", "Enemy_Boss",
         "Prop_Chest", "Prop_ChestBeacon", "Prop_HealFountain", "Prop_SaveCrystal",
+        "Prop_VendingMachine",   -- 정글 시그니처 음료 자판기 (정글 캠퍼스 씬, STAGE-08)
     }
     for _, n in ipairs(names) do
         Actors[n] = GetActorByName(n)
