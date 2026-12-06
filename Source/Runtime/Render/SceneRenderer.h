@@ -235,6 +235,11 @@ private:
 
 	bool RenderHeightFog(FRenderer* Renderer, FTexture2D* DepthTarget, FTexture2D* ColorTarget);
 	void RenderSceneText(FRenderer* Renderer);
+	bool BindTranslucentLighting(FRenderer* Renderer);
+
+	static constexpr uint32 TranslucentLightingSlot = 4;
+	static constexpr uint32 TranslucentSkySlot = 20;
+	static constexpr uint32 TranslucentSkySamplerSlot = 5;
 
 
 	// 이번에 그리는 뷰 묶음. 그릴 대상, 쇼 플래그, 뷰 모드, 품질 설정을 여기서 읽는다.
