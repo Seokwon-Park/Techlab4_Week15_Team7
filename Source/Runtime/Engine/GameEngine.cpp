@@ -165,6 +165,26 @@ void UGameEngine::DispatchInput(FGameViewportClient& Viewport, float DeltaTime)
 
 	Viewport.InputAxis(nullptr, 0, EGameInputAxis::MouseX, static_cast<float>(FInputSystem::GetMouseDeltaX()), DeltaTime);
 	Viewport.InputAxis(nullptr, 0, EGameInputAxis::MouseY, static_cast<float>(FInputSystem::GetMouseDeltaY()), DeltaTime);
+
+	// XInput 게임패드 버튼 및 축 전달
+	constexpr int32 PadCount = static_cast<int32>(EGamepadButton::Count);
+	for (int32 i = 0; i < PadCount; ++i)
+	{
+		const EGamepadButton Btn = static_cast<EGamepadButton>(i);
+		const int32 Code = FInputSystem::GamepadButtonToKeyCode(Btn);
+		if (FInputSystem::IsGamepadButtonPressed(Btn))  Viewport.InputKey(nullptr, Code, true);
+		if (FInputSystem::IsGamepadButtonReleased(Btn)) Viewport.InputKey(nullptr, Code, false);
+	}
+	constexpr EGameInputAxis PadAxes[] = {
+		EGameInputAxis::GamepadLeftX, EGameInputAxis::GamepadLeftY,
+		EGameInputAxis::GamepadRightX, EGameInputAxis::GamepadRightY,
+		EGameInputAxis::GamepadLeftTrigger, EGameInputAxis::GamepadRightTrigger
+	};
+	for (EGameInputAxis Axis : PadAxes)
+	{
+		const float Val = FInputSystem::GetGamepadAxis(Axis);
+		if (Val != 0.0f) Viewport.InputAxis(nullptr, 0, Axis, Val, DeltaTime);
+	}
 }
 
 // 게임 뷰포트를 다시 그린다. UE의 UGameEngine::RedrawViewports와 같은 자리다.

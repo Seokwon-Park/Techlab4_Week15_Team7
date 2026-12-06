@@ -10476,7 +10476,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 18,
                             "Justification": 1,
-                            "Text": "회피 [A / D / W / S]   |   쳐내기 [E]"
+                            "Text": "회피 [A/D/W/S · 패드 좌스틱/십자키]   |   쳐내기 [E / RB]"
                         }
                     },
                     {
@@ -15043,7 +15043,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 12,
                             "Justification": 0,
-                            "Text": "[A/D] 대상 전환  [Space/클릭] 확정  [Q] 뒤로"
+                            "Text": "[A/D·좌스틱] 대상 전환  [Space/A/클릭] 확정  [Q/B] 뒤로"
                         }
                     }
                 ]

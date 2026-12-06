@@ -112,6 +112,7 @@ local CreditsPageTimer = 0.0
 -- ============================================================================
 local PrevKeys = {}
 local PrevMouseLeft = false
+local PrevPadStick = { left = false, right = false, up = false, down = false }
 local WatchKeys = {
     "W", "A", "S", "D", "E", "H", "R", "T", "Q",
     "Up", "Down", "Left", "Right",
@@ -133,9 +134,83 @@ local function UpdateInputEdges()
     local mouseNow = IsLeftMouseButtonPressed()
     pressed["MouseClick"] = (mouseNow and not PrevMouseLeft) or pressed["LeftMouseButton"]
     PrevMouseLeft = mouseNow
-    -- [Gamepad Extension Point]
-    -- if IsGamepadButtonPressed("A") then pressed["Enter"] = true; pressed["Space"] = true end
-    -- if IsGamepadButtonPressed("LB") or IsGamepadButtonPressed("RB") then pressed["Q"] = true end
+
+    -- XInput 게임패드 입력을 기존 키보드 흐름으로 통합 매핑한다
+    if type(IsGamepadConnected) == "function" and IsGamepadConnected() then
+        local function PadPressed(btn)
+            return type(IsGamepadButtonPressed) == "function" and IsGamepadButtonPressed(btn)
+        end
+        local lx = (type(GetGamepadAxis) == "function") and GetGamepadAxis("LeftX") or 0.0
+        local ly = (type(GetGamepadAxis) == "function") and GetGamepadAxis("LeftY") or 0.0
+        local stickThresh = 0.55
+        local sLeft  = lx <= -stickThresh
+        local sRight = lx >=  stickThresh
+        local sUp    = ly >=  stickThresh
+        local sDown  = ly <= -stickThresh
+
+        local dirLeft  = PadPressed("DPadLeft")  or (sLeft  and not PrevPadStick.left)
+        local dirRight = PadPressed("DPadRight") or (sRight and not PrevPadStick.right)
+        local dirUp    = PadPressed("DPadUp")    or (sUp    and not PrevPadStick.up)
+        local dirDown  = PadPressed("DPadDown")  or (sDown  and not PrevPadStick.down)
+        PrevPadStick.left, PrevPadStick.right, PrevPadStick.up, PrevPadStick.down = sLeft, sRight, sUp, sDown
+
+        if dirLeft  then pressed["Left"]  = true; pressed["A"] = true end
+        if dirRight then pressed["Right"] = true; pressed["D"] = true end
+        if dirUp    then pressed["Up"]    = true; pressed["W"] = true end
+        if dirDown  then pressed["Down"]  = true; pressed["S"] = true end
+
+        local padA     = PadPressed("A")
+        local padB     = PadPressed("B")
+        local padX     = PadPressed("X")
+        local padY     = PadPressed("Y")
+        local padLB    = PadPressed("LB")
+        local padRB    = PadPressed("RB")
+        local padRT    = PadPressed("RT")
+        local padStart = PadPressed("Start")
+        local padBack  = PadPressed("Back")
+
+        if padStart then pressed["Escape"] = true end
+        if padBack  then pressed["F1"] = true end
+
+        if Paused or UI.IsSettingsOpen() or S.HelpOpen then
+            if padA then pressed["Enter"] = true; pressed["Space"] = true end
+            if padB then pressed["Escape"] = true; pressed["Backspace"] = true end
+        elseif S.State == "FIELD" then
+            if padX  then pressed["E"] = true end
+            if padY  then pressed["Q"] = true end
+            if padLB then pressed["PadPrevSlot"] = true end
+            if padRB then pressed["PadNextSlot"] = true end
+            if padRT then pressed["PadFieldStrike"] = true end
+        elseif S.State == "BATTLE" then
+            local bState = Battle and Battle.GetBattleState and Battle.GetBattleState() or nil
+            local sub = bState and bState.subState or nil
+            local isCmdMenu = (sub == "PLAYER_CHOICE" or sub == "SKILL_MENU" or sub == "ITEM_MENU"
+                or sub == "PALADIN_TARGET" or sub == "SWAP_MENU")
+            if isCmdMenu then
+                if padA  then pressed["1"] = true end
+                if padX  then pressed["2"] = true end
+                if padY  then pressed["3"] = true end
+                if padRT then pressed["4"] = true end
+                if padLB then pressed["5"] = true; pressed["Q"] = true end
+                if padB  then pressed["Backspace"] = true end
+            else
+                if padA  then pressed["Space"] = true; pressed["Enter"] = true end
+                if padB  then pressed["Backspace"] = true end
+                if padRB then pressed["E"] = true end
+            end
+        elseif S.State == "GAME_OVER" then
+            if padA then pressed["Enter"] = true; pressed["Space"] = true end
+            if padB then pressed["T"] = true end
+        else
+            -- BOOT_SPLASH / TITLE / DIALOGUE / CUTSCENE / STAFF_ROLL / RESULT_RANK
+            if padA then pressed["Enter"] = true; pressed["Space"] = true end
+            if padB then pressed["Backspace"] = true end
+            if padY then pressed["Tab"] = true end
+        end
+    else
+        PrevPadStick.left, PrevPadStick.right, PrevPadStick.up, PrevPadStick.down = false, false, false, false
+    end
+
     return pressed
 end
 

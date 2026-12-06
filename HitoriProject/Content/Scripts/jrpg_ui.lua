@@ -1243,7 +1243,7 @@ function M.RefreshBattle(Battle, active, turnOrder)
     for _, rm in ipairs(Run.reserve) do table.insert(reserveList, rm.name) end
     if isEnemyTurn then
         SetChildText(W.Battle, "ActiveTurnTitle", "ENEMY TURN · " .. e.name)
-        SetChildText(W.Battle, "TurnSwapHint", "적 행동 차례 - 회피[A/D/W/S] · 쳐내기[E]")
+        SetChildText(W.Battle, "TurnSwapHint", "적 행동 차례 - 회피[A/D/W/S · 패드 방향] · 쳐내기[E / RB]")
     elseif active then
         local remain = 0
         for i = 1, 3 do

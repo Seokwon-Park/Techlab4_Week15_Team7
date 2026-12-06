@@ -1118,7 +1118,7 @@
                     "FontPath": "Engine/Fonts/Pretendard.json",
                     "FontSize": 16.0,
                     "Justification": 0,
-                    "Text": "[1/2/3] 선택 후 [Q] 대기 교체  |  [F] 상호작용  |  [ESC] 일시정지"
+                    "Text": "[1/2/3·LB/RB] 슬롯  |  [Q/Y] 교체  |  [E/X] 상호작용  |  [ESC/Start] 일시정지"
                 }
             },
             {
@@ -1635,7 +1635,7 @@
                             "FontPath": "Engine/Fonts/Pretendard.json",
                             "FontSize": 26.0,
                             "Justification": 1,
-                            "Text": "[F] 상호작용"
+                            "Text": "[E / X] 상호작용"
                         }
                     }
                 ],

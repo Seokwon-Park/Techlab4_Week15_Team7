@@ -59,6 +59,93 @@ namespace
 		}
 		throw sol::error("Unknown key name: " + Name);
 	}
+
+	bool TryToGamepadButton(const std::string& Name, EGamepadButton& OutButton)
+	{
+		std::string Lower = Name;
+		std::transform(Lower.begin(), Lower.end(), Lower.begin(), [](unsigned char c) { return std::tolower(c); });
+		static const TMap<std::string, EGamepadButton> PadMap =
+		{
+			{ "a", EGamepadButton::A },
+			{ "gamepad_a", EGamepadButton::A },
+			{ "facebottom", EGamepadButton::A },
+			{ "b", EGamepadButton::B },
+			{ "gamepad_b", EGamepadButton::B },
+			{ "faceright", EGamepadButton::B },
+			{ "x", EGamepadButton::X },
+			{ "gamepad_x", EGamepadButton::X },
+			{ "faceleft", EGamepadButton::X },
+			{ "y", EGamepadButton::Y },
+			{ "gamepad_y", EGamepadButton::Y },
+			{ "facetop", EGamepadButton::Y },
+			{ "lb", EGamepadButton::LeftShoulder },
+			{ "l1", EGamepadButton::LeftShoulder },
+			{ "leftshoulder", EGamepadButton::LeftShoulder },
+			{ "rb", EGamepadButton::RightShoulder },
+			{ "r1", EGamepadButton::RightShoulder },
+			{ "rightshoulder", EGamepadButton::RightShoulder },
+			{ "back", EGamepadButton::Back },
+			{ "select", EGamepadButton::Back },
+			{ "view", EGamepadButton::Back },
+			{ "start", EGamepadButton::Start },
+			{ "menu", EGamepadButton::Start },
+			{ "l3", EGamepadButton::LeftThumb },
+			{ "leftthumb", EGamepadButton::LeftThumb },
+			{ "r3", EGamepadButton::RightThumb },
+			{ "rightthumb", EGamepadButton::RightThumb },
+			{ "dpadup", EGamepadButton::DPadUp },
+			{ "dpad_up", EGamepadButton::DPadUp },
+			{ "dpaddown", EGamepadButton::DPadDown },
+			{ "dpad_down", EGamepadButton::DPadDown },
+			{ "dpadleft", EGamepadButton::DPadLeft },
+			{ "dpad_left", EGamepadButton::DPadLeft },
+			{ "dpadright", EGamepadButton::DPadRight },
+			{ "dpad_right", EGamepadButton::DPadRight },
+			{ "lt", EGamepadButton::LeftTrigger },
+			{ "l2", EGamepadButton::LeftTrigger },
+			{ "lefttrigger", EGamepadButton::LeftTrigger },
+			{ "rt", EGamepadButton::RightTrigger },
+			{ "r2", EGamepadButton::RightTrigger },
+			{ "righttrigger", EGamepadButton::RightTrigger },
+		};
+		if (const EGamepadButton* Found = PadMap.Find(Lower))
+		{
+			OutButton = *Found;
+			return true;
+		}
+		return false;
+	}
+
+	bool TryToGamepadAxis(const std::string& Name, EGameInputAxis& OutAxis)
+	{
+		std::string Lower = Name;
+		std::transform(Lower.begin(), Lower.end(), Lower.begin(), [](unsigned char c) { return std::tolower(c); });
+		static const TMap<std::string, EGameInputAxis> AxisMap =
+		{
+			{ "leftx", EGameInputAxis::GamepadLeftX },
+			{ "lx", EGameInputAxis::GamepadLeftX },
+			{ "gamepad_leftx", EGameInputAxis::GamepadLeftX },
+			{ "lefty", EGameInputAxis::GamepadLeftY },
+			{ "ly", EGameInputAxis::GamepadLeftY },
+			{ "gamepad_lefty", EGameInputAxis::GamepadLeftY },
+			{ "rightx", EGameInputAxis::GamepadRightX },
+			{ "rx", EGameInputAxis::GamepadRightX },
+			{ "gamepad_rightx", EGameInputAxis::GamepadRightX },
+			{ "righty", EGameInputAxis::GamepadRightY },
+			{ "ry", EGameInputAxis::GamepadRightY },
+			{ "gamepad_righty", EGameInputAxis::GamepadRightY },
+			{ "lefttrigger", EGameInputAxis::GamepadLeftTrigger },
+			{ "lt", EGameInputAxis::GamepadLeftTrigger },
+			{ "righttrigger", EGameInputAxis::GamepadRightTrigger },
+			{ "rt", EGameInputAxis::GamepadRightTrigger },
+		};
+		if (const EGameInputAxis* Found = AxisMap.Find(Lower))
+		{
+			OutAxis = *Found;
+			return true;
+		}
+		return false;
+	}
 }
 
 namespace LuaBindingsDetail
@@ -112,6 +199,33 @@ namespace LuaBindingsDetail
 
 		Lua.set_function("IsRightMouseButtonPressed", []() {
 			return FInputSystem::IsMousePressed(EMouseButton::Right);
+			});
+
+		// XInput 게임패드 상태 및 진동 바인딩
+		Lua.set_function("IsGamepadConnected", []() {
+			return FInputSystem::IsGamepadConnected();
+			});
+		Lua.set_function("IsUsingGamepad", []() {
+			return FInputSystem::IsUsingGamepad();
+			});
+		Lua.set_function("IsGamepadButtonDown", [](const std::string& Name) {
+			EGamepadButton Btn{};
+			return TryToGamepadButton(Name, Btn) && FInputSystem::IsGamepadButtonDown(Btn);
+			});
+		Lua.set_function("IsGamepadButtonPressed", [](const std::string& Name) {
+			EGamepadButton Btn{};
+			return TryToGamepadButton(Name, Btn) && FInputSystem::IsGamepadButtonPressed(Btn);
+			});
+		Lua.set_function("IsGamepadButtonReleased", [](const std::string& Name) {
+			EGamepadButton Btn{};
+			return TryToGamepadButton(Name, Btn) && FInputSystem::IsGamepadButtonReleased(Btn);
+			});
+		Lua.set_function("GetGamepadAxis", [](const std::string& Name) {
+			EGameInputAxis Axis{};
+			return TryToGamepadAxis(Name, Axis) ? FInputSystem::GetGamepadAxis(Axis) : 0.0f;
+			});
+		Lua.set_function("SetGamepadVibration", [](float LeftMotor, float RightMotor) {
+			FInputSystem::SetGamepadVibration(LeftMotor, RightMotor);
 			});
 
 		// Viewport 포지션을 반환한다.

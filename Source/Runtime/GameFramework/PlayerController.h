@@ -27,7 +27,7 @@ public:
 	void UnPossess();
 	APawn* GetPawn() const { return PossessedPawn; }
 	virtual void InputKey(int32 Key, bool bDown);
-	bool IsKeyDown(int32 Key) const { return Key >= 0 && Key < 256 && bKeyDown[Key]; }
+	bool IsKeyDown(int32 Key) const { return Key >= 0 && Key < FKey::AxisKeyBegin && bKeyDown[Key]; }
 	void InputAxis(EGameInputAxis Axis, float Delta);
 	void ClearInputState();
 
@@ -72,5 +72,5 @@ private:
 
 	APlayerCameraManager* PlayerCameraManager = nullptr;
 	APawn* PossessedPawn = nullptr;
-	bool bKeyDown[256]{};
+	bool bKeyDown[FKey::AxisKeyBegin]{};
 };

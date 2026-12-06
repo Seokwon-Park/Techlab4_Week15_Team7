@@ -3839,7 +3839,11 @@ function M.Tick(dt, pressed)
 
         local sCfg = SKILL_CFG.snipe or {}
         local holdDown = false
-        pcall(function() holdDown = IsInputKeyDown("Space") or IsLeftMouseButtonPressed() end)
+        pcall(function()
+            holdDown = IsInputKeyDown("Space")
+                or IsLeftMouseButtonPressed()
+                or (type(IsGamepadButtonDown) == "function" and IsGamepadButtonDown("A"))
+        end)
         if S.InputLock <= 0 and (holdDown or pressed["Space"] or pressed["MouseClick"]) then
             Battle.snipeHolding = true
             Battle.snipeHoldSec = math.min(sCfg.maxHoldSec or 1.5, (Battle.snipeHoldSec or 0.0) + realDt)
