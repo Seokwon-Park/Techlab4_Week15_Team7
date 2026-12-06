@@ -3,7 +3,7 @@ id: STAGE-10
 title: Jungle Campus Stage Gates and Hidden-Path Unlocks
 status: In Progress
 assignee: 황성민
-branch: feature/stage-10
+branch: feature/stage-12
 area: STAGE
 depends_on: [STAGE-09]
 created: 2026-12-06
@@ -25,3 +25,7 @@ This task is split out of [STAGE-09](STAGE-09.md). It adds progression gates and
 
 - `고준원` (Role C): `jrpg_field.lua`, the shared scene, and the overlap with STAGE-04/05.
 - `김종곤` (Role B): evolution toggle hooks if a hidden path needs a feature-specific reveal.
+
+## Progress
+
+- The gate code (`jrpg_field_gates.lua`) and the 2D field width change were committed on `feature/stage-10`. That branch was replaced by `feature/stage-12`, which carries those commits. In-editor placement and the PIE check continue in [STAGE-12](STAGE-12.md).
