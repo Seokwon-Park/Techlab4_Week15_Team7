@@ -37,12 +37,13 @@ void UMaterial::Serialize(FStructuredArchive::FRecord Record)
 	FArchive& Ar = Record.GetUnderlyingArchive();
 
 	// "Properties": 예전에 리플렉션 프로퍼티(UPROPERTY)로 쓰던 묶음. 같은 모양으로 직접 읽고 쓴다.
-	// bRenderBeforeDOF / bTwoSided는 여기에만 있다
+	// bRenderBeforeDOF / bTwoSided / bTranslucentReflection은 여기에만 있다
 	if (TOptional<FStructuredArchive::FSlot> PropertiesSlot = Record.TryEnterField("Properties", true))
 	{
 		FStructuredArchive::FRecord Properties = PropertiesSlot.GetValue().EnterRecord();
 		SerializeOptionalField(Properties, "bRenderBeforeDOF", bRenderBeforeDOF);
 		SerializeOptionalField(Properties, "bTwoSided", bTwoSided);
+		SerializeOptionalField(Properties, "bTranslucentReflection", bTranslucentReflection);
 		SerializeOptionalField(Properties, "Metallic", Metallic);
 		SerializeOptionalField(Properties, "Roughness", Roughness);
 		SerializeOptionalField(Properties, "EmissiveIntensity", EmissiveIntensity);

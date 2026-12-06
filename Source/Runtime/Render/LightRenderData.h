@@ -41,6 +41,17 @@ struct FForwardLightingConstants
 	FVector4 SkyColorIntensity;
 };
 
+// StaticMeshTranslucentShader.hlsl의 cbuffer TranslucentLightingConstants(b4)와 같은 배치다.
+// 유리처럼 하늘을 비추는 반투명 머티리얼(bTranslucentReflection)이 디퍼드와 같은 GGX + 환경 큐브맵 반사를 계산할 때 쓴다.
+struct FTranslucentLightingConstants
+{
+	FVector4 CameraPosition;	// xyz: 카메라 위치, w: 1이면 이 버퍼가 유효
+	FVector4 SunDirection;		// xyz: 해 빛의 진행 방향, w: 1이면 해가 있다
+	FVector4 SunRadiance;		// rgb: 해 색 x 세기 (선형 HDR)
+	FVector4 SkyParams;		// x: 1이면 환경 큐브맵 있음, y: 스카이라이트 세기 (디퍼드의 SkyBoost와 같은 값)
+};
+static_assert(sizeof(FTranslucentLightingConstants) == 64);
+
 // CPU 전용 그림자 뷰 설명 (Details 미리보기, 캐스케이드 경계 선, stat). 그림자 맵 한 장(Point 면, 캐스케이드)마다 하나. GPU에 올리지 않는다.
 struct FLightShadowRenderData
 {

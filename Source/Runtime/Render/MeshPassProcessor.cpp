@@ -127,6 +127,8 @@ namespace
 				{
 					UTexture2D* Color = Material->Textures.IsEmpty() ? nullptr : Material->Textures[0];
 					Params.TextureFlags.X = Pass == EMeshPassType::TranslucentBeforeDOF && NeedsSRGBDecode(Color) ? 1.0f : 0.0f;
+					// y: 유리 반사. 알파 블렌드에서만 (가산 블렌드는 투과/반사 비율을 나눌 수 없다)
+					Params.TextureFlags.Y = Material->bTranslucentReflection && Material->PSOType == EPSOType::StaticMesh_Translucent ? 1.0f : 0.0f;
 				}
 				else
 				{

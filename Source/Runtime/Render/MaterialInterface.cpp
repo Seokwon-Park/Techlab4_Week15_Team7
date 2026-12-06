@@ -187,6 +187,7 @@ void UMaterialInterface::CopyRenderStateFrom(const UMaterialInterface& Source)
 	BlendState = Source.BlendState;
 	bRenderBeforeDOF = Source.bRenderBeforeDOF;
 	bTwoSided = Source.bTwoSided;
+	bTranslucentReflection = Source.bTranslucentReflection;
 	DepthStencilState = Source.DepthStencilState;
 	SamplerState = Source.SamplerState;
 

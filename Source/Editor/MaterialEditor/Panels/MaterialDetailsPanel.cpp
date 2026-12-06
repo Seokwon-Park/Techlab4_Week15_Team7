@@ -244,6 +244,14 @@ void FMaterialDetailsPanel::DrawMaterialContent(UMaterial& MaterialRef)
 					bModified = true;
 			}
 
+			// 유리 반사: 알파 블렌드 반투명에서만 셰이더가 읽는다
+			if (Material->IsTranslucent())
+			{
+				DrawPropRowLabel("Glass Reflection");
+				if (EditorStyle::Checkbox("##GlassReflection", &Material->bTranslucentReflection))
+					bModified = true;
+			}
+
 			DrawPropRowLabel("Opacity Mask Clip Value");
 			ImGui::BeginDisabled(!Material->IsMasked());
 			ImGui::SetNextItemWidth(-1.0f);
