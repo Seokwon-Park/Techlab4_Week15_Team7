@@ -1014,6 +1014,18 @@ function M.SkillCard.SetMode(on, count)
     M.SkillCard.active = on and true or false
 end
 
+-- 스킬 속성/역할별 카드 이름 강조 색 (영상 01:22~01:24: 화염 주황, 얼음 하늘, 전기 노랑, 치유 민트)
+M.SkillCard.ACCENT = {
+    ["폭발"]            = { 1.00, 0.72, 0.42 },
+    ["낙뢰"]            = { 1.00, 0.92, 0.46 },
+    ["얼음"]            = { 0.62, 0.90, 1.00 },
+    ["상점 제출하세요"] = { 0.56, 0.96, 0.74 },
+    ["소프트 스킬"]     = { 0.68, 0.95, 0.82 },
+    ["강화"]            = { 1.00, 0.88, 0.48 },
+    ["광폭 연타"]       = { 1.00, 0.68, 0.40 },
+    ["정밀사격"]        = { 0.74, 0.96, 0.62 },
+}
+
 -- 카드 한 장 채우기. AP가 모자라면 카드를 어둡게, 다이아 숫자를 붉게 둔다
 function M.SkillCard.Fill(idx, name, desc, apCost, curAp, setLabel)
     local sfx = M.SkillCard.ROWS[idx]
@@ -1024,8 +1036,9 @@ function M.SkillCard.Fill(idx, name, desc, apCost, curAp, setLabel)
     SetChildText(W.Battle, "CardGemTxt_" .. sfx, tostring(apCost or 0))
     SetChildOpacity(W.Battle, "CardBg_" .. sfx, ok and 1.0 or 0.78)
     if ok then
-        SetChildColor(W.Battle, "CardName_" .. sfx, 0.98, 0.95, 0.90, 1.0)
-        SetChildColor(W.Battle, "CardDesc_" .. sfx, 0.82, 0.84, 0.88, 0.96)
+        local c = M.SkillCard.ACCENT[name]
+        SetChildColor(W.Battle, "CardName_" .. sfx, c and c[1] or 0.98, c and c[2] or 0.95, c and c[3] or 0.90, 1.0)
+        SetChildColor(W.Battle, "CardDesc_" .. sfx, 0.84, 0.86, 0.90, 0.96)
         SetChildColor(W.Battle, "CardGem_" .. sfx, 0.25, 0.54, 0.96, 0.98)
         SetChildColor(W.Battle, "CardGemTxt_" .. sfx, 1.0, 1.0, 1.0, 1.0)
     else
@@ -1242,13 +1255,20 @@ function M.RefreshBattle(Battle, active, turnOrder)
             SetChildText(W.Battle, "PartyApNum" .. i, tostring(heroAp))
             for p = 1, M.PARTY_AP_CELLS do
                 SetChildOpacity(W.Battle, "PartyApPipOff" .. p .. "_" .. i, (p <= heroMaxAp) and cardAlpha or 0.0)
-                SetChildOpacity(W.Battle, "PartyApPipOn" .. p .. "_" .. i, (p <= heroAp) and cardAlpha or 0.0)
+                if not (M.Combat09 and M.Combat09.IsApPipFlashing and M.Combat09.IsApPipFlashing(i, p)) then
+                    SetChildOpacity(W.Battle, "PartyApPipOn" .. p .. "_" .. i, (p <= heroAp) and cardAlpha or 0.0)
+                end
             end
         else
             SetChildText(W.Battle, "PartyStatus" .. i, string.format("AP %d/%d | %s", heroAp, heroMaxAp, statusStr))
         end
         SetChildText(W.Battle, "PartyHpText" .. i, hasCardApBar and string.format("%d/%d", m.hp, m.maxHp) or string.format("HP %d/%d", m.hp, m.maxHp))
-        SetChildSlider(W.Battle, "PartyHpBar" .. i, m.hp / math.max(1, m.maxHp))
+        local hpRatio = m.hp / math.max(1, m.maxHp)
+        if M.Combat09 and M.Combat09.SyncPartyHpTrail then
+            M.Combat09.SyncPartyHpTrail(i, hpRatio, m.id)
+        else
+            SetChildSlider(W.Battle, "PartyHpBar" .. i, hpRatio)
+        end
     end
 
     -- 5. Bottom-Left Command Menu (공격 / 기술 / 사제 두 번째 기술 / 교체)
@@ -1984,23 +2004,38 @@ local ELEM_ICON_PATHS = {
     holy     = "Content/UI/JRPG/Textures/T_UI_Elem_Holy.png",
 }
 
+-- #17: 피해 숫자 단계별 배율·체공·위치 표 (normal / big=PERFECT·스킬 / huge=카운터·마무리 일격)
+M.DAMAGE_TIERS = {
+    normal = { startScale = 1.28, endScale = 1.00, extraDur = 0.00, yShift =  0.0 },
+    big    = { startScale = 1.65, endScale = 1.32, extraDur = 0.20, yShift =  0.0 },
+    huge   = { startScale = 2.20, endScale = 1.80, extraDur = 0.35, yShift = 30.0 },
+}
+
 -- side: "ally" | "enemy", slotIdx: 1~3, isHeal: 회복이면 초록 +숫자, element: "fire"|"electric"|"ice"|"holy"|nil
-function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration, element)
+-- opts: { tier = "normal"|"big"|"huge", tag = "카운터!"|"PERFECT"|"강타!", status = nil }
+function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration, element, opts)
     local suffix = string.format("%s%d", (side == "ally") and "Ally" or "Enemy", slotIdx or 1)
     local name = "DamageNum_" .. suffix
     local elemName = "DamageElem_" .. suffix
     local v = math.floor(math.abs(value or 0))
+    local tierKey = (not isHeal and opts and opts.tier and M.DAMAGE_TIERS[opts.tier]) and opts.tier or "normal"
+    local tierCfg = M.DAMAGE_TIERS[tierKey]
+    local isStrong = (tierKey == "big" or tierKey == "huge")
+    local baseScale = tierCfg.startScale
+    local endScale  = tierCfg.endScale
     SetChildText(W.Battle, name, (isHeal and "+" or "-") .. tostring(v))
     if isHeal then
         SetChildColor(W.Battle, name, 0.40, 0.95, 0.52, 1.0)
     elseif side == "ally" then
         SetChildColor(W.Battle, name, 1.00, 0.65, 0.25, 1.0)
+    elseif isStrong then
+        SetChildColor(W.Battle, name, 1.00, 0.98, 0.90, 1.0)
     else
         SetChildColor(W.Battle, name, 1.00, 0.88, 0.35, 1.0)
     end
     SetChildShown(W.Battle, name, true)
     SetChildRenderOffset(W.Battle, name, 0.0, 6.0)
-    SetChildRenderScale(W.Battle, name, 1.28, 1.28)
+    SetChildRenderScale(W.Battle, name, baseScale, baseScale)
 
     local iconPath = (not isHeal) and element and ELEM_ICON_PATHS[element] or nil
     local ew = W.Battle and W.Battle:IsValid() and W.Battle:Find(elemName)
@@ -2009,14 +2044,52 @@ function M.ShowDamageNumber(side, slotIdx, value, isHeal, duration, element)
             if ew.SetTexture then ew:SetTexture(iconPath) end
             SetChildShown(W.Battle, elemName, true)
             SetChildRenderOffset(W.Battle, elemName, 0.0, 6.0)
-            SetChildRenderScale(W.Battle, elemName, 1.28, 1.28)
+            SetChildRenderScale(W.Battle, elemName, baseScale, baseScale)
         else
             SetChildShown(W.Battle, elemName, false)
         end
     end
 
-    local dur = duration or 0.8
-    DamageTimers[name] = { t = dur, dur = dur, elemName = iconPath and elemName or nil }
+    -- P1 #7: 강타 태그 줄("카운터!" / "PERFECT" / "강타!") + 속성 텍스트 태그(아이콘 없을 때만)
+    local tagBg, tagTxt, statusTxt = nil, nil, nil
+    if side == "enemy" and not isHeal then
+        local tagStr = opts and opts.tag
+        local statusStr = opts and opts.status
+        local tBgName = "DamageTagBg_" .. suffix
+        local tTxtName = "DamageTagTxt_" .. suffix
+        local sTxtName = "DamageStatusTxt_" .. suffix
+        if tagStr and tagStr ~= "" then
+            tagBg, tagTxt = tBgName, tTxtName
+            SetChildText(W.Battle, tTxtName, tagStr)
+            SetChildOpacity(W.Battle, tBgName, 0.92)
+            SetChildOpacity(W.Battle, tTxtName, 1.0)
+        else
+            SetChildOpacity(W.Battle, tBgName, 0.0)
+            SetChildOpacity(W.Battle, tTxtName, 0.0)
+        end
+        if statusStr and statusStr ~= "" then
+            statusTxt = sTxtName
+            SetChildText(W.Battle, sTxtName, statusStr)
+            SetChildOpacity(W.Battle, sTxtName, 1.0)
+        else
+            SetChildOpacity(W.Battle, sTxtName, 0.0)
+        end
+        -- 보스 HP 바 오른쪽 끝 최근 피해 숫자 (약 1초)
+        if EnemyModeIsBoss and M.Combat09 then
+            M.Combat09.bossRecentT = 1.0
+            SetChildText(W.Battle, "BossRecentDmgText", "-" .. tostring(v))
+            SetChildOpacity(W.Battle, "BossRecentDmgText", 1.0)
+        end
+    end
+
+    local dur = (duration or 0.8) + (tierCfg.extraDur or 0.0)
+    DamageTimers[name] = {
+        t = dur, dur = dur,
+        elemName = iconPath and elemName or nil,
+        baseScale = baseScale, endScale = endScale,
+        yShift = tierCfg.yShift or 0.0,
+        tagBg = tagBg, tagTxt = tagTxt, statusTxt = statusTxt,
+    }
     PlaceDamageNumber(name, DamageTimers[name])
 end
 
@@ -2032,7 +2105,7 @@ end
 
 -- UI-09 키네틱 모션 상태 (커맨드 슬라이드인 / 활성 영웅 카드 리프트 / 보스 HP 칩 데미지 잔상)
 -- 파티 카드는 루트 캔버스에 형제로 놓인 여러 위젯으로 이뤄진다. 배경만 올리면 글자·HP 바·클릭 영역이 제자리에 남으므로 함께 올린다
-local PARTY_CARD_PARTS = { "PartyCardBg", "PartyActiveBar", "PartyName", "PartyStatus", "PartyHpText", "PartyHpBar", "PartyApGem", "PartyApNum", "BtnPartySlot" }
+local PARTY_CARD_PARTS = { "PartyCardBg", "PartyActiveBar", "PartyTargetBorder", "PartyName", "PartyStatus", "PartyHpText", "PartyHpBar", "PartyApGem", "PartyApNum", "PartySunburst", "BtnPartySlot" }
 local function SetPartyCardOffset(slotIdx, dy)
     for _, part in ipairs(PARTY_CARD_PARTS) do
         SetChildRenderOffset(W.Battle, part .. slotIdx, 0.0, dy)
@@ -2623,14 +2696,28 @@ PlaceDamageNumber = function(name, tm)
     end
     local home = DamageHome[name]
     if tm.x then
+        local ys = tm.yShift or 0.0
         w:SetAnchors(0.0, 0.0, 0.0, 0.0)
-        w:SetOffsets(tm.x - 100.0, tm.y - M.OVERHEAD.dmgLift - 52.0, 200.0, 52.0)
+        w:SetOffsets(tm.x - 100.0, tm.y - M.OVERHEAD.dmgLift - 52.0 + ys, 200.0, 52.0)
         home.moved = true
         if tm.elemName then
             local ew = W.Battle:Find(tm.elemName)
             if ew then
                 ew:SetAnchors(0.0, 0.0, 0.0, 0.0)
-                ew:SetOffsets(tm.x + 62.0, tm.y - M.OVERHEAD.dmgLift - 26.0, 42.0, 42.0)
+                ew:SetOffsets(tm.x + 62.0, tm.y - M.OVERHEAD.dmgLift - 26.0 + ys, 42.0, 42.0)
+            end
+        end
+        if tm.tagBg and tm.tagTxt then
+            local bg, tx = W.Battle:Find(tm.tagBg), W.Battle:Find(tm.tagTxt)
+            local ty = tm.y - M.OVERHEAD.dmgLift + 10.0 + ys
+            if bg then bg:SetAnchors(0.0, 0.0, 0.0, 0.0); bg:SetOffsets(tm.x, ty, 128.0, 28.0) end
+            if tx then tx:SetAnchors(0.0, 0.0, 0.0, 0.0); tx:SetOffsets(tm.x, ty, 128.0, 26.0) end
+        end
+        if tm.statusTxt then
+            local stw = W.Battle:Find(tm.statusTxt)
+            if stw then
+                stw:SetAnchors(0.0, 0.0, 0.0, 0.0)
+                stw:SetOffsets(tm.x + 105.0, tm.y - M.OVERHEAD.dmgLift + 10.0 + ys, 90.0, 24.0)
             end
         end
     elseif home.moved then
@@ -2649,6 +2736,20 @@ local function TickCommandFollow(dt)
         CmdHome = { a1, a2, a3, a4 }
     end
     local Battle = LastBattleRef
+    -- B7: 상태별 하단 키 힌트 한 줄 통일 (M.Combat09.KEY_HINTS)
+    if Battle and S.State == "BATTLE" then
+        local hint = M.Combat09 and M.Combat09.KEY_HINTS and M.Combat09.KEY_HINTS[Battle.subState]
+        if hint then
+            SetChildText(W.Battle, "SkillMenuHint", hint)
+            SetChildOpacity(W.Battle, "SkillMenuHint", 0.92)
+        else
+            SetChildOpacity(W.Battle, "SkillMenuHint", 0.0)
+        end
+        M.Combat09.ApplyTargetKeyGuide(Battle.subState)
+    else
+        SetChildOpacity(W.Battle, "SkillMenuHint", 0.0)
+        M.Combat09.ApplyTargetKeyGuide(nil)
+    end
     if not (panel.Visible and Battle and S.State == "BATTLE") then
         CmdPos = nil
         return
@@ -2668,10 +2769,14 @@ local function TickCommandFollow(dt)
     local pw = (CmdHome[3] - CmdHome[1]) * DESIGN_W
     local ph = (CmdHome[4] - CmdHome[2]) * DESIGN_H
     local minX, maxX = cfg.minX * DESIGN_W, cfg.maxX * DESIGN_W
-    local left = hx + gap
-    if left + pw > maxX then left = hx - gap - pw end
+    -- P2 #10: 기술 메뉴를 연 동안 카드 묶음을 시전자 오른쪽 손 가까이 사선 배치 + 좌하단 조작 안내 표시
+    local isSkillMenu = (Battle.subState == "SKILL_MENU")
+    local effGap = isSkillMenu and (gap * 0.72) or gap
+    local effDy  = isSkillMenu and (cfg.dy + 18) or cfg.dy
+    local left = hx + effGap
+    if left + pw > maxX then left = hx - effGap - pw end
     left = math.max(minX, math.min(maxX - pw, left))
-    local top = hy + cfg.dy - ph * 0.5
+    local top = hy + effDy - ph * 0.5
     top = math.max(cfg.minY * DESIGN_H, math.min(HudBottomLimit(left + pw) - ph, top))
 
     if not CmdPos then
@@ -2703,6 +2808,7 @@ local function ResetOverheads()
     if panel then panel:SetAnchors(CmdHome[1], CmdHome[2], CmdHome[3], CmdHome[4]) end
     CmdPos = nil
     LastBattleRef = nil
+    if M.Combat09 and M.Combat09.Reset then M.Combat09.Reset() end
 end
 
 function M.TickBattleOverlays(dt)
@@ -2739,23 +2845,32 @@ function M.TickBattleOverlays(dt)
                 SetChildShown(W.Battle, tm.elemName, false)
                 ResetChildTransform(W.Battle, tm.elemName)
             end
+            if tm.tagBg then SetChildOpacity(W.Battle, tm.tagBg, 0.0) end
+            if tm.tagTxt then SetChildOpacity(W.Battle, tm.tagTxt, 0.0) end
+            if tm.statusTxt then SetChildOpacity(W.Battle, tm.statusTxt, 0.0) end
             DamageTimers[name] = nil
         else
             local elapsed = tm.dur - tm.t
             local popT = EaseOutCubic(elapsed / 0.15)
-            local scale = 1.28 - 0.28 * popT
+            local s0, s1 = tm.baseScale or 1.28, tm.endScale or 1.00
+            local scale = s0 - (s0 - s1) * popT
             local riseT = EaseOutCubic(elapsed / math.max(0.01, tm.dur))
             local alpha = FadeAlpha(tm.t, tm.dur)
+            local dy = 6.0 - 48.0 * riseT
             SetChildRenderScale(W.Battle, name, scale, scale)
-            SetChildRenderOffset(W.Battle, name, 0.0, 6.0 - 48.0 * riseT)
+            SetChildRenderOffset(W.Battle, name, 0.0, dy)
             SetChildOpacity(W.Battle, name, alpha)
             if tm.elemName then
                 SetChildRenderScale(W.Battle, tm.elemName, scale, scale)
-                SetChildRenderOffset(W.Battle, tm.elemName, 0.0, 6.0 - 48.0 * riseT)
+                SetChildRenderOffset(W.Battle, tm.elemName, 0.0, dy)
                 SetChildOpacity(W.Battle, tm.elemName, alpha)
             end
+            if tm.tagBg then SetChildRenderOffset(W.Battle, tm.tagBg, 0.0, dy); SetChildOpacity(W.Battle, tm.tagBg, alpha * 0.92) end
+            if tm.tagTxt then SetChildRenderOffset(W.Battle, tm.tagTxt, 0.0, dy); SetChildOpacity(W.Battle, tm.tagTxt, alpha) end
+            if tm.statusTxt then SetChildRenderOffset(W.Battle, tm.statusTxt, 0.0, dy); SetChildOpacity(W.Battle, tm.statusTxt, alpha) end
         end
     end
+    if M.Combat09 and M.Combat09.Tick then M.Combat09.Tick(dt) end
     TickBattleMotion(dt)
     TickDiamondPressAnim(dt)
     -- ── 전투 오버레이 틱 완료 ──
@@ -3463,6 +3578,677 @@ end
 -- 매 프레임 호출해도 되는 동기화: Evo.Stage가 티어 경계를 넘을 때만 실제로 전환
 function M.SyncUIEvolution()
     return M.ApplyUIEvolution(GetGameValue("Evo.Stage", 0))
+end
+
+-- ============================================================================
+-- COMBAT-09 추가 연출 상태 & API (메인 청크 local 한도 보호를 위해 M.Combat09에 집약)
+-- ============================================================================
+M.Combat09 = {
+    CFG = {
+        parryDur      = 0.50,   -- P0 #3: 쳐내기 텍스트 표시 시간
+        apFloatDur    = 0.70,   -- P0 #3: AP +1 다이아 상승 시간
+        apFloatOffsetX = -70.0, -- #20 (영상 12초): 어깨 왼쪽 옆 시작 X 오프셋
+        apFloatOffsetY =  40.0, -- #20 (영상 12초): 어깨 왼쪽 옆 시작 Y 오프셋
+        apFloatRisePx = 46.0,   -- 위로 떠오르는 픽셀 (약 0.4m 체감)
+        apSpendFlash  = 0.22,   -- P0 #3: AP 소모 시 파티 카드 칸 흰색 점멸 시간
+        teleFlashDur  = 0.28,   -- P0 #1: 파티클 해금 전 UI 섬광 대체 연출
+        splashDur     = 0.90,   -- P1 #8: 중앙 금색 붓 스플래시 시간
+        sunburstDur   = 0.45,   -- P2 #12: 내 턴 시작 파티 카드 선버스트 시간
+        -- B1: 파티 카드 HP 지연 트레일
+        partyTrailDelay    = 0.35,
+        partyTrailDur      = 0.40,
+        partyTrailDmgStart = { 1.00, 0.96, 0.92, 0.95 },
+        partyTrailDmgEnd   = { 0.96, 0.20, 0.16, 0.92 },
+        partyTrailHeal     = { 0.24, 0.92, 0.46, 0.92 },
+        -- B2: 쳐내기/PERFECT 연속 카운터
+        streakDur        = 0.60,
+        streakPunchScale = 1.25,
+        streakColors     = {
+            { 1.00, 0.92, 0.45 }, -- x2 (노랑)
+            { 1.00, 0.72, 0.24 }, -- x3 (주황금)
+            { 1.00, 0.42, 0.18 }, -- x4 (붉은주황)
+            { 0.98, 0.22, 0.52 }, -- x5+ (선홍)
+        },
+        -- B3: 피격 가장자리 플래시 + 저체력 비네트
+        edgeFlashAlpha = 0.55,
+        edgeFlashDur   = 0.30,
+        lowHpRatio     = 0.30,
+        lowHpPulse     = 1.20,
+        lowHpMinAlpha  = 0.15,
+        lowHpMaxAlpha  = 0.35,
+        -- B4: 적 공격 대상 파티 카드 빨간 테두리 맥동
+        targetBorderPulse = 0.45,
+        targetBorderMin   = 0.35,
+        targetBorderMax   = 0.95,
+        -- B8: 턴 전환 휩 컷 흰 플래시
+        whipFlashAlpha = 0.12,
+        whipFlashDur   = 0.15,
+    },
+    -- B7: 3차 #15 PLAYER_TURN_STATES와 공유하는 아군 턴 상태 목록 + 상태별 하단 한 줄 키 힌트
+    PLAYER_TURN_STATES = {
+        PLAYER_CHOICE = true, COMMAND = true, SKILL_MENU = true, SKILL_TARGET = true,
+        ITEM_MENU = true, PALADIN_TARGET = true, PALADIN_BUFF_TARGET = true,
+        SWAP_MENU = true, PLAYER_APPROACH = true, TIMING_INPUT = true,
+        SNIPE_CHARGE = true, SNIPE_AIM = true, MAGE_QTE = true, BERSERK_RHYTHM = true,
+        PLAYER_ACTION = true, POST_SUPPORT = true,
+    },
+    KEY_HINTS = {
+        PLAYER_CHOICE       = "[1] 공격  [2] 기술  [4] 아이템  [5/Q] 교체  [A/D] 대상",
+        SKILL_MENU          = "[1-3] 시전  [Q] 뒤로",
+        ITEM_MENU           = "[1-3] 사용  [Q] 뒤로",
+        SWAP_MENU           = "[1-3] 교체 선택  [Q] 취소",
+        ENEMY_CHARGE        = "적 강공격 예고!  [E] 쳐내기 준비",
+    },
+    -- 대상 선택 상태는 한 줄 텍스트 대신 방어 키 가이드와 같은 키캡 행(TargetKeyGuide, 화면 좌측 하단)으로 보여 준다
+    -- 줄마다 keys = 키캡 글자(최대 3개, 2글자 이상이면 넓은 키캡), label = 행동 이름
+    KEY_GUIDES = {
+        SKILL_TARGET = {
+            { keys = { "A", "D" }, label = "대상 전환" },
+            { keys = { "Space" },  label = "확정" },
+            { keys = { "Q" },      label = "취소" },
+        },
+        PALADIN_TARGET = {
+            { keys = { "1", "2", "3" }, label = "아군 선택" },
+            { keys = { "Q" },           label = "취소" },
+        },
+    },
+    KEY_GUIDE_LAYOUT = { capW = 40, wideCapW = 86, gap = 6, rowH = 58, labelGap = 18, lineMinW = 340, labelW = 240 },
+    -- 승리 결과창 (영상 02:00 레퍼런스): 좌상단 제목 → 밑줄 → 부제 → 하단 중앙 통계 줄 → 우하단 계속 키 순서로 등장
+    RESULT_ANIM = {
+        shadeDur = 0.40,
+        titleAt = 0.05, titleDur = 0.35, titleSlidePx = 36.0,
+        ruleAt = 0.15, ruleDur = 0.40,
+        subAt = 0.25, subDur = 0.30,
+        rowAt = 0.35, rowStep = 0.07, rowDur = 0.30, rowRisePx = 14.0,
+        contDur = 0.25, contPulse = 1.40, contMinAlpha = 0.70,
+    },
+    RESULT_ROWS = {
+        { "MaxHit", "Time" }, { "Dealt", "Parry" }, { "Taken", "Dodge" }, { "MaxStreak" },
+    },
+    parryT = 0.0,
+    apFloats = {},        -- slot -> { t, dur }
+    apSpendFlashes = {},  -- list of { slot, pip, t, dur }
+    teleT = 0.0,
+    splashT = 0.0, splashDur = 0.90,
+    bossRecentT = 0.0,
+    sunbursts = {},       -- slot -> { t, dur }
+    partyTrails = {},     -- slot -> { key, cur, target, trail, holdT, elapsed, mode }
+    streak = 0,
+    streakT = 0.0,
+    edgeFlashT = 0.0,
+    lowHpPhase = 0.0,
+    enemyTargetSlots = {},
+    targetBorderPhase = 0.0,
+    whipFlashT = 0.0,
+}
+
+function M.ShowParryCallout(defenderActor, attackerActor)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local w = W.Battle:Find("ParryCalloutText")
+    if not w then return end
+    local sx, sy = DESIGN_W * 0.44, DESIGN_H * 0.46
+    if ProjectWorldToScreen and defenderActor and defenderActor:IsValid() then
+        local p = defenderActor.Location
+        if attackerActor and attackerActor:IsValid() then
+            local a = attackerActor.Location
+            p = FVector((p.x + a.x) * 0.5, (p.y + a.y) * 0.5, (p.z + a.z) * 0.5 + 1.35)
+        else
+            p = FVector(p.x, p.y, p.z + 1.45)
+        end
+        local rx, ry, ok = ProjectWorldToScreen(p)
+        if ok then sx, sy = rx * DESIGN_W, ry * DESIGN_H end
+    end
+    w:SetAnchors(0.0, 0.0, 0.0, 0.0)
+    w:SetOffsets(sx, sy - 24.0, 190.0, 58.0)
+    SetChildOpacity(W.Battle, "ParryCalloutText", 1.0)
+    SetChildRenderScale(W.Battle, "ParryCalloutText", 1.45, 1.45)
+    M.Combat09.parryT = M.Combat09.CFG.parryDur
+end
+
+function M.Combat09.IsApPipFlashing(slotIdx, pipIdx)
+    for _, fl in ipairs(M.Combat09.apSpendFlashes) do
+        if fl.slot == slotIdx and fl.pip == pipIdx then return true end
+    end
+    return false
+end
+
+function M.PlayApFloat(slotIdx, delta, prevAp, curAp)
+    if not (W.Battle and W.Battle:IsValid() and slotIdx) then return end
+    if delta and delta > 0 then
+        local bgName = "ApFloatBg_" .. tostring(slotIdx)
+        local txName = "ApFloatTxt_" .. tostring(slotIdx)
+        SetChildText(W.Battle, txName, "+" .. tostring(math.floor(delta)))
+        SetChildOpacity(W.Battle, bgName, 1.0)
+        SetChildOpacity(W.Battle, txName, 1.0)
+        M.Combat09.apFloats[slotIdx] = { t = M.Combat09.CFG.apFloatDur, dur = M.Combat09.CFG.apFloatDur }
+    elseif delta and delta < 0 and prevAp and curAp then
+        for p = curAp + 1, prevAp do
+            if p >= 1 and p <= 9 then
+                local pipName = string.format("PartyApPipOn%d_%d", p, slotIdx)
+                SetChildColor(W.Battle, pipName, 1.0, 1.0, 1.0, 1.0)
+                SetChildOpacity(W.Battle, pipName, 1.0)
+                table.insert(M.Combat09.apSpendFlashes, { slot = slotIdx, pip = p, t = M.Combat09.CFG.apSpendFlash, dur = M.Combat09.CFG.apSpendFlash })
+            end
+        end
+    end
+end
+
+function M.PlayEnemyTelegraphFlash(enemyActor, isHeavy)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local w = W.Battle:Find("EnemyTelegraphFlash")
+    if not w then return end
+    local sx, sy = DESIGN_W * 0.55, DESIGN_H * 0.36
+    if ProjectWorldToScreen and enemyActor and enemyActor:IsValid() then
+        local p = enemyActor.Location
+        local rx, ry, ok = ProjectWorldToScreen(FVector(p.x, p.y, p.z + 2.1))
+        if ok then sx, sy = rx * DESIGN_W, ry * DESIGN_H end
+    end
+    w:SetAnchors(0.0, 0.0, 0.0, 0.0)
+    w:SetOffsets(sx, sy, 115.0, 115.0)
+    if isHeavy then SetChildColor(W.Battle, "EnemyTelegraphFlash", 1.0, 0.88, 0.25, 1.0)
+    else SetChildColor(W.Battle, "EnemyTelegraphFlash", 1.0, 0.24, 0.16, 1.0) end
+    SetChildOpacity(W.Battle, "EnemyTelegraphFlash", 1.0)
+    M.Combat09.teleT = M.Combat09.CFG.teleFlashDur
+end
+
+function M.ShowSplash(text, duration)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local dur = duration or M.Combat09.CFG.splashDur
+    SetChildText(W.Battle, "SplashText", tostring(text or ""))
+    SetChildOpacity(W.Battle, "SplashBg", 0.95)
+    SetChildOpacity(W.Battle, "SplashText", 1.0)
+    SetChildRenderScale(W.Battle, "SplashBg", 1.22, 1.0)
+    SetChildRenderScale(W.Battle, "SplashText", 1.28, 1.28)
+    M.Combat09.splashT = dur
+    M.Combat09.splashDur = dur
+end
+
+function M.RefreshSkillTargetPanel(show, skillName, skillDesc, targetName)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    if not show then
+        SetChildOpacity(W.Battle, "SkillTargetPanel", 0.0)
+        return
+    end
+    SetChildText(W.Battle, "SkillTargetHeader", targetName and ("대상: " .. targetName) or "대상을 선택하세요.")
+    SetChildText(W.Battle, "SkillTargetName", tostring(skillName or ""))
+    SetChildText(W.Battle, "SkillTargetDesc", M.SkillCard and M.SkillCard.Wrap(skillDesc or "", 28) or tostring(skillDesc or ""))
+    SetChildOpacity(W.Battle, "SkillTargetPanel", 1.0)
+end
+
+function M.PlayPartySunburst(slotIdx)
+    if not (W.Battle and W.Battle:IsValid() and slotIdx and slotIdx >= 1 and slotIdx <= 3) then return end
+    local name = "PartySunburst" .. tostring(slotIdx)
+    SetChildOpacity(W.Battle, name, 0.92)
+    SetChildRenderScale(W.Battle, name, 0.62, 0.62)
+    M.Combat09.sunbursts[slotIdx] = { t = M.Combat09.CFG.sunburstDur, dur = M.Combat09.CFG.sunburstDur }
+end
+
+function M.ShowBattleResultPanel(stats, elapsedSec, isFinalBoss)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local st = stats or {}
+    local sec = math.max(0, math.floor((elapsedSec or 0) + 0.5))
+    local mm, ss = math.floor(sec / 60), sec % 60
+    -- 라벨(ResultStat_*)은 위젯에 고정, 값(ResultVal_*)은 오른쪽 정렬 숫자. 큰 수는 영상처럼 천 단위 쉼표
+    local function Num(v)
+        local s = tostring(math.floor(v or 0))
+        local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+        return (out:gsub("^,", ""))
+    end
+    SetChildText(W.Battle, "ResultTitle", isFinalBoss and "최종 승리" or "승리")
+    SetChildText(W.Battle, "ResultVal_MaxHit", Num(st.maxHit))
+    SetChildText(W.Battle, "ResultVal_Dealt",  Num(st.dealt))
+    SetChildText(W.Battle, "ResultVal_Taken",  Num(st.taken))
+    SetChildText(W.Battle, "ResultVal_Parry",  Num(st.parry))
+    SetChildText(W.Battle, "ResultVal_Dodge",  Num(st.dodge))
+    SetChildText(W.Battle, "ResultVal_Time",   string.format("%d:%02d", mm, ss))
+    SetChildText(W.Battle, "ResultVal_MaxStreak", Num(st.maxStreak))
+    M.Combat09.resultT = 0.0
+    M.Combat09.resultContT = -1.0
+    M.Combat09.resultOn = true
+    M.Combat09.ApplyResultAnim()
+    SetChildOpacity(W.Battle, "ResultPanel", 1.0)
+end
+
+function M.HideBattleResultPanel()
+    M.Combat09.resultOn = false
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    SetChildOpacity(W.Battle, "ResultPanel", 0.0)
+end
+
+-- 승리 결과창 등장 연출 (RESULT_ANIM 시간표대로 페이드·슬라이드). resultContT < 0 이면 계속 키는 아직 숨김
+function M.Combat09.ApplyResultAnim()
+    local C = M.Combat09
+    local A = C.RESULT_ANIM
+    local t = C.resultT or 0.0
+    local function Phase(at, dur) return EaseOutCubic((t - at) / math.max(0.01, dur)) end
+    SetChildOpacity(W.Battle, "ResultShade", Phase(0.0, A.shadeDur))
+    local ta = Phase(A.titleAt, A.titleDur)
+    SetChildOpacity(W.Battle, "ResultTitle", ta)
+    SetChildRenderOffset(W.Battle, "ResultTitle", -A.titleSlidePx * (1.0 - ta), 0.0)
+    local ra = Phase(A.ruleAt, A.ruleDur)
+    SetChildOpacity(W.Battle, "ResultTitleRule", ra)
+    SetChildRenderScale(W.Battle, "ResultTitleRule", 0.15 + 0.85 * ra, 1.0)
+    SetChildOpacity(W.Battle, "ResultSubTitle", Phase(A.subAt, A.subDur))
+    for i, row in ipairs(C.RESULT_ROWS) do
+        local a = Phase(A.rowAt + A.rowStep * (i - 1), A.rowDur)
+        for _, key in ipairs(row) do
+            for _, prefix in ipairs({ "ResultStat_", "ResultVal_" }) do
+                SetChildOpacity(W.Battle, prefix .. key, a)
+                SetChildRenderOffset(W.Battle, prefix .. key, 0.0, A.rowRisePx * (1.0 - a))
+            end
+        end
+    end
+    local ca, capA = 0.0, 0.0
+    if (C.resultContT or -1.0) >= 0.0 then
+        ca = EaseOutCubic(C.resultContT / math.max(0.01, A.contDur))
+        local wave = 0.5 + 0.5 * math.cos(C.resultContT * 2.0 * math.pi / math.max(0.1, A.contPulse))
+        capA = ca * (A.contMinAlpha + (1.0 - A.contMinAlpha) * wave)
+    end
+    SetChildOpacity(W.Battle, "ResultContinueHint", ca)
+    SetChildOpacity(W.Battle, "ResultContinueCap", capA)
+    SetChildOpacity(W.Battle, "ResultContinueKey", capA)
+end
+
+-- 대상 선택 키 가이드: 상태가 바뀔 때만 키캡 행을 다시 배치한다 (nil 또는 표에 없는 상태면 숨김)
+function M.Combat09.ApplyTargetKeyGuide(stateKey)
+    local C = M.Combat09
+    local rows = stateKey and C.KEY_GUIDES[stateKey] or nil
+    if C.tkGuideState == stateKey and C.tkGuideShown == (rows ~= nil) then return end
+    C.tkGuideState, C.tkGuideShown = stateKey, (rows ~= nil)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    if not rows then
+        SetChildOpacity(W.Battle, "TargetKeyGuide", 0.0)
+        return
+    end
+    local L = C.KEY_GUIDE_LAYOUT
+    for r = 1, 3 do
+        local row = rows[r]
+        local y = (r - 1) * L.rowH
+        local x = 0
+        for k = 1, 3 do
+            local capName, keyName = "TKGuideCap" .. r .. "_" .. k, "TKGuideKey" .. r .. "_" .. k
+            local key = row and row.keys[k]
+            if key then
+                local w = (#key > 1) and L.wideCapW or L.capW
+                local cap, txt = W.Battle:Find(capName), W.Battle:Find(keyName)
+                if cap then cap:SetOffsets(x, y, w, 40) end
+                if txt then txt:SetOffsets(x, y + 6, w, 32) end
+                SetChildText(W.Battle, keyName, key)
+                SetChildOpacity(W.Battle, capName, 1.0)
+                SetChildOpacity(W.Battle, keyName, 1.0)
+                x = x + w + L.gap
+            else
+                SetChildOpacity(W.Battle, capName, 0.0)
+                SetChildOpacity(W.Battle, keyName, 0.0)
+            end
+        end
+        local labelName, lineName = "TKGuideLabel" .. r, "TKGuideLine" .. r
+        if row then
+            local lx = math.max(0, x - L.gap) + L.labelGap
+            local lab, line = W.Battle:Find(labelName), W.Battle:Find(lineName)
+            if lab then lab:SetOffsets(lx, y + 4, L.labelW, 40) end
+            if line then line:SetOffsets(0, y + 47, math.max(L.lineMinW, lx + L.labelW * 0.6), 2) end
+            SetChildText(W.Battle, labelName, row.label)
+            SetChildOpacity(W.Battle, labelName, 1.0)
+            SetChildOpacity(W.Battle, lineName, 1.0)
+        else
+            SetChildOpacity(W.Battle, labelName, 0.0)
+            SetChildOpacity(W.Battle, lineName, 0.0)
+        end
+    end
+    SetChildOpacity(W.Battle, "TargetKeyGuide", 1.0)
+end
+
+-- B1: 파티 카드 HP 지연 트레일 동기화 (피격: 흰->빨강 0.35s 대기 후 0.4s 감소 / 회복: 초록 먼저 차고 본 바 추격)
+function M.Combat09.SyncPartyHpTrail(slotIdx, hpRatio, heroKey)
+    if not (W.Battle and W.Battle:IsValid() and slotIdx and slotIdx >= 1 and slotIdx <= 3) then return end
+    local C = M.Combat09
+    local st = C.partyTrails[slotIdx]
+    local barName = "PartyHpBar" .. slotIdx
+    if not st or st.key ~= heroKey then
+        st = { key = heroKey, cur = hpRatio, target = hpRatio, trail = hpRatio, holdT = 0.0, elapsed = 0.0, mode = "none" }
+        C.partyTrails[slotIdx] = st
+        SetChildSlider(W.Battle, barName, hpRatio)
+        SetChildTrailPercent(W.Battle, barName, 0.0)
+        return
+    end
+    if hpRatio < st.target - 0.001 then
+        st.trail = math.max(st.trail, st.cur)
+        st.cur = hpRatio
+        st.target = hpRatio
+        st.holdT = C.CFG.partyTrailDelay
+        st.elapsed = 0.0
+        st.mode = "dmg"
+        local c0 = C.CFG.partyTrailDmgStart
+        SetChildSlider(W.Battle, barName, hpRatio)
+        SetChildTrailColor(W.Battle, barName, c0[1], c0[2], c0[3], c0[4])
+        SetChildTrailPercent(W.Battle, barName, st.trail)
+    elseif hpRatio > st.target + 0.001 then
+        st.trail = hpRatio
+        st.target = hpRatio
+        st.holdT = 0.0
+        st.elapsed = 0.0
+        st.mode = "heal"
+        local ch = C.CFG.partyTrailHeal
+        SetChildTrailColor(W.Battle, barName, ch[1], ch[2], ch[3], ch[4])
+        SetChildTrailPercent(W.Battle, barName, st.trail)
+        SetChildSlider(W.Battle, barName, st.cur)
+    elseif st.mode == "none" then
+        st.cur, st.target, st.trail = hpRatio, hpRatio, hpRatio
+        SetChildSlider(W.Battle, barName, hpRatio)
+        SetChildTrailPercent(W.Battle, barName, 0.0)
+    end
+end
+
+-- B2: 쳐내기/PERFECT 연속 카운터 갱신
+function M.RecordStreak(isSuccess, battleStats)
+    local C = M.Combat09
+    if isSuccess then
+        C.streak = (C.streak or 0) + 1
+        if battleStats and C.streak > (battleStats.maxStreak or 0) then
+            battleStats.maxStreak = C.streak
+        end
+        if C.streak >= 2 and W.Battle and W.Battle:IsValid() then
+            local cols = C.CFG.streakColors
+            local col = cols[math.min(#cols, C.streak - 1)] or cols[1]
+            SetChildText(W.Battle, "StreakText", string.format("연속 성공 x%d", C.streak))
+            SetChildColor(W.Battle, "StreakText", col[1], col[2], col[3], 1.0)
+            SetChildRenderScale(W.Battle, "StreakText", C.CFG.streakPunchScale, C.CFG.streakPunchScale)
+            SetChildOpacity(W.Battle, "StreakText", 1.0)
+            C.streakT = C.CFG.streakDur
+        end
+    else
+        C.streak = 0
+    end
+end
+
+-- B3: 아군 피격 가장자리 빨간 플래시
+function M.PlayEdgeHitFlash()
+    M.Combat09.edgeFlashT = M.Combat09.CFG.edgeFlashDur
+end
+
+-- B4: 적 공격 대상 아군 슬롯 표시 (nil/빈 테이블이면 즉시 해제)
+function M.SetEnemyTargetSlots(slots)
+    local C = M.Combat09
+    C.enemyTargetSlots = {}
+    if slots then
+        for _, s in ipairs(slots) do
+            if s and s >= 1 and s <= 3 then C.enemyTargetSlots[s] = true end
+        end
+    end
+    C.targetBorderPhase = 0.0
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    for i = 1, 3 do
+        SetChildOpacity(W.Battle, "PartyTargetBorder" .. i, C.enemyTargetSlots[i] and C.CFG.targetBorderMax or 0.0)
+    end
+end
+
+-- B8: 턴 전환 휩 컷 짧은 흰 플래시
+function M.PlayTurnWhipFlash()
+    local C = M.Combat09
+    C.whipFlashT = C.CFG.whipFlashDur
+    if W.Battle and W.Battle:IsValid() then
+        SetChildOpacity(W.Battle, "TurnWhipFlash", C.CFG.whipFlashAlpha)
+    end
+end
+
+function M.Combat09.Reset()
+    M.Combat09.parryT = 0.0
+    M.Combat09.apFloats = {}
+    M.Combat09.apSpendFlashes = {}
+    M.Combat09.teleT = 0.0
+    M.Combat09.splashT = 0.0
+    M.Combat09.bossRecentT = 0.0
+    M.Combat09.sunbursts = {}
+    M.Combat09.partyTrails = {}
+    M.Combat09.streak = 0
+    M.Combat09.streakT = 0.0
+    M.Combat09.edgeFlashT = 0.0
+    M.Combat09.lowHpPhase = 0.0
+    M.Combat09.enemyTargetSlots = {}
+    M.Combat09.targetBorderPhase = 0.0
+    M.Combat09.whipFlashT = 0.0
+    M.Combat09.resultOn = false
+    M.Combat09.tkGuideState, M.Combat09.tkGuideShown = nil, false
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    SetChildOpacity(W.Battle, "TargetKeyGuide", 0.0)
+    SetChildOpacity(W.Battle, "ParryCalloutText", 0.0)
+    SetChildOpacity(W.Battle, "EnemyTelegraphFlash", 0.0)
+    SetChildOpacity(W.Battle, "SplashBg", 0.0)
+    SetChildOpacity(W.Battle, "SplashText", 0.0)
+    SetChildOpacity(W.Battle, "SkillTargetPanel", 0.0)
+    SetChildOpacity(W.Battle, "SkillMenuHint", 0.0)
+    SetChildOpacity(W.Battle, "BossRecentDmgText", 0.0)
+    SetChildOpacity(W.Battle, "ResultPanel", 0.0)
+    SetChildOpacity(W.Battle, "StreakText", 0.0)
+    SetChildOpacity(W.Battle, "TurnWhipFlash", 0.0)
+    for _, side in ipairs({ "T", "B", "L", "R" }) do
+        SetChildOpacity(W.Battle, "EdgeFlash_" .. side, 0.0)
+    end
+    for i = 1, 3 do
+        SetChildOpacity(W.Battle, "ApFloatBg_" .. i, 0.0)
+        SetChildOpacity(W.Battle, "ApFloatTxt_" .. i, 0.0)
+        SetChildOpacity(W.Battle, "PartySunburst" .. i, 0.0)
+        SetChildOpacity(W.Battle, "PartyTargetBorder" .. i, 0.0)
+        SetChildTrailPercent(W.Battle, "PartyHpBar" .. i, 0.0)
+        SetChildOpacity(W.Battle, "DamageTagBg_Enemy" .. i, 0.0)
+        SetChildOpacity(W.Battle, "DamageTagTxt_Enemy" .. i, 0.0)
+        SetChildOpacity(W.Battle, "DamageStatusTxt_Enemy" .. i, 0.0)
+    end
+end
+
+function M.Combat09.Tick(dt)
+    if not (W.Battle and W.Battle:IsValid()) then return end
+    local C = M.Combat09
+    -- 1) 쳐내기 텍스트 팝
+    if C.parryT > 0 then
+        C.parryT = C.parryT - dt
+        if C.parryT <= 0 then
+            SetChildOpacity(W.Battle, "ParryCalloutText", 0.0)
+        else
+            local u = 1.0 - C.parryT / C.CFG.parryDur
+            local sc = 1.45 - 0.35 * EaseOutCubic(math.min(1.0, u / 0.25))
+            SetChildRenderScale(W.Battle, "ParryCalloutText", sc, sc)
+            SetChildRenderOffset(W.Battle, "ParryCalloutText", 0.0, -24.0 * u)
+            SetChildOpacity(W.Battle, "ParryCalloutText", FadeAlpha(C.parryT, C.CFG.parryDur))
+        end
+    end
+    -- 2) AP +1 다이아 플로팅
+    for slot, st in pairs(C.apFloats) do
+        st.t = st.t - dt
+        local bgName, txName = "ApFloatBg_" .. slot, "ApFloatTxt_" .. slot
+        if st.t <= 0 then
+            SetChildOpacity(W.Battle, bgName, 0.0)
+            SetChildOpacity(W.Battle, txName, 0.0)
+            C.apFloats[slot] = nil
+        else
+            local oh = Overhead["Ally" .. slot]
+            local sx = (oh and oh.headX) or (DESIGN_W * (0.22 + slot * 0.08))
+            local sy = (oh and oh.headY) or (DESIGN_H * 0.42)
+            local u = 1.0 - st.t / st.dur
+            local fx = sx + (C.CFG.apFloatOffsetX or -70.0)
+            local fy = sy + (C.CFG.apFloatOffsetY or 40.0) - C.CFG.apFloatRisePx * EaseOutCubic(u)
+            local a = FadeAlpha(st.t, st.dur)
+            local wb, wt = W.Battle:Find(bgName), W.Battle:Find(txName)
+            if wb then wb:SetAnchors(0, 0, 0, 0); wb:SetOffsets(fx, fy, 38.0, 38.0) end
+            if wt then wt:SetAnchors(0, 0, 0, 0); wt:SetOffsets(fx, fy, 48.0, 30.0) end
+            SetChildOpacity(W.Battle, bgName, a)
+            SetChildOpacity(W.Battle, txName, a)
+        end
+    end
+    -- 3) AP 소모 시 파티 카드 칸 흰색 점멸 후 소등 (Visibility 3 유지, RenderOpacity만 조작)
+    for i = #C.apSpendFlashes, 1, -1 do
+        local fl = C.apSpendFlashes[i]
+        fl.t = fl.t - dt
+        local pipName = string.format("PartyApPipOn%d_%d", fl.pip, fl.slot)
+        if fl.t <= 0 then
+            SetChildColor(W.Battle, pipName, 0.36, 0.80, 1.00, 1.0)
+            SetChildOpacity(W.Battle, pipName, 0.0)
+            table.remove(C.apSpendFlashes, i)
+        else
+            SetChildOpacity(W.Battle, pipName, math.max(0.0, fl.t / fl.dur))
+        end
+    end
+    -- 4) 파티클 미해금 시 적 공격 예고 UI 섬광
+    if C.teleT > 0 then
+        C.teleT = C.teleT - dt
+        if C.teleT <= 0 then
+            SetChildOpacity(W.Battle, "EnemyTelegraphFlash", 0.0)
+        else
+            local u = 1.0 - C.teleT / C.CFG.teleFlashDur
+            local sc = 0.65 + 0.85 * EaseOutCubic(u)
+            SetChildRenderScale(W.Battle, "EnemyTelegraphFlash", sc, sc)
+            SetChildOpacity(W.Battle, "EnemyTelegraphFlash", 1.0 - u)
+        end
+    end
+    -- 5) 중앙 금색 붓 스플래시
+    if C.splashT > 0 then
+        C.splashT = C.splashT - dt
+        if C.splashT <= 0 then
+            SetChildOpacity(W.Battle, "SplashBg", 0.0)
+            SetChildOpacity(W.Battle, "SplashText", 0.0)
+        else
+            local u = 1.0 - C.splashT / math.max(0.01, C.splashDur)
+            local pop = EaseOutCubic(math.min(1.0, u / 0.22))
+            local sc = 1.28 - 0.28 * pop
+            local a = FadeAlpha(C.splashT, C.splashDur)
+            SetChildRenderScale(W.Battle, "SplashBg", 0.85 + 0.25 * pop, 1.0)
+            SetChildRenderScale(W.Battle, "SplashText", sc, sc)
+            SetChildOpacity(W.Battle, "SplashBg", a * 0.94)
+            SetChildOpacity(W.Battle, "SplashText", a)
+        end
+    end
+    -- 6) 보스 HP 바 우측 최근 피해 숫자
+    if C.bossRecentT > 0 then
+        C.bossRecentT = C.bossRecentT - dt
+        if C.bossRecentT <= 0 then
+            SetChildOpacity(W.Battle, "BossRecentDmgText", 0.0)
+        else
+            SetChildOpacity(W.Battle, "BossRecentDmgText", FadeAlpha(C.bossRecentT, 1.0))
+        end
+    end
+    -- 7) 내 턴 시작 파티 카드 선버스트
+    for slot, sb in pairs(C.sunbursts) do
+        sb.t = sb.t - dt
+        local name = "PartySunburst" .. slot
+        if sb.t <= 0 then
+            SetChildOpacity(W.Battle, name, 0.0)
+            C.sunbursts[slot] = nil
+        else
+            local u = 1.0 - sb.t / sb.dur
+            local sc = 0.62 + 0.68 * EaseOutCubic(u)
+            SetChildRenderScale(W.Battle, name, sc, sc)
+            SetChildOpacity(W.Battle, name, (1.0 - u) * 0.92)
+        end
+    end
+    -- 8) B1: 파티 카드 HP 지연 트레일 (피격 감소 / 회복 추격)
+    for slot = 1, 3 do
+        local st = C.partyTrails[slot]
+        if st and st.mode ~= "none" then
+            local barName = "PartyHpBar" .. slot
+            local dur = math.max(0.05, C.CFG.partyTrailDur)
+            if st.mode == "dmg" then
+                if st.holdT > 0.0 then
+                    st.holdT = math.max(0.0, st.holdT - dt)
+                    local u = 1.0 - st.holdT / math.max(0.01, C.CFG.partyTrailDelay)
+                    local c0, c1 = C.CFG.partyTrailDmgStart, C.CFG.partyTrailDmgEnd
+                    SetChildTrailColor(W.Battle, barName,
+                        c0[1] + (c1[1] - c0[1]) * u,
+                        c0[2] + (c1[2] - c0[2]) * u,
+                        c0[3] + (c1[3] - c0[3]) * u,
+                        c0[4] + (c1[4] - c0[4]) * u)
+                    SetChildTrailPercent(W.Battle, barName, st.trail)
+                else
+                    st.elapsed = st.elapsed + dt
+                    local u = math.min(1.0, st.elapsed / dur)
+                    local v = st.trail + (st.target - st.trail) * EaseOutCubic(u)
+                    if u >= 1.0 or v <= st.target + 0.002 then
+                        st.trail = st.target
+                        st.mode = "none"
+                        SetChildTrailPercent(W.Battle, barName, 0.0)
+                    else
+                        SetChildTrailPercent(W.Battle, barName, v)
+                    end
+                end
+            elseif st.mode == "heal" then
+                st.elapsed = st.elapsed + dt
+                local u = math.min(1.0, st.elapsed / dur)
+                local v = st.cur + (st.target - st.cur) * EaseOutCubic(u)
+                if u >= 1.0 or v >= st.target - 0.002 then
+                    st.cur = st.target
+                    st.trail = st.target
+                    st.mode = "none"
+                    SetChildSlider(W.Battle, barName, st.target)
+                    SetChildTrailPercent(W.Battle, barName, 0.0)
+                else
+                    SetChildSlider(W.Battle, barName, v)
+                    SetChildTrailPercent(W.Battle, barName, st.trail)
+                end
+            end
+        end
+    end
+    -- 9) B2: 연속 쳐내기 카운터 스케일 펀치 & 페이드
+    if C.streakT > 0 then
+        C.streakT = C.streakT - dt
+        if C.streakT <= 0 then
+            SetChildOpacity(W.Battle, "StreakText", 0.0)
+        else
+            local u = 1.0 - C.streakT / math.max(0.01, C.CFG.streakDur)
+            local sc = C.CFG.streakPunchScale - (C.CFG.streakPunchScale - 1.0) * EaseOutCubic(math.min(1.0, u / 0.30))
+            SetChildRenderScale(W.Battle, "StreakText", sc, sc)
+            SetChildOpacity(W.Battle, "StreakText", FadeAlpha(C.streakT, C.CFG.streakDur))
+        end
+    end
+    -- 10) B3: 피격 화면 가장자리 플래시 + 저체력 비네트 맥동
+    local hitAlpha = 0.0
+    if C.edgeFlashT > 0 then
+        C.edgeFlashT = math.max(0.0, C.edgeFlashT - dt)
+        hitAlpha = C.CFG.edgeFlashAlpha * (C.edgeFlashT / math.max(0.01, C.CFG.edgeFlashDur))
+    end
+    local lowAlpha = 0.0
+    local B = LastBattleRef
+    if S.State == "BATTLE" and B and B.subState ~= "VICTORY" and B.subState ~= "DEFEAT" then
+        local active = Run.party[B.activeSlot or 1]
+        if active and active.hp > 0 and (active.hp / math.max(1, active.maxHp)) <= C.CFG.lowHpRatio then
+            C.lowHpPhase = C.lowHpPhase + dt
+            local wave = 0.5 + 0.5 * math.sin(C.lowHpPhase * (2.0 * math.pi / math.max(0.1, C.CFG.lowHpPulse)))
+            lowAlpha = C.CFG.lowHpMinAlpha + (C.CFG.lowHpMaxAlpha - C.CFG.lowHpMinAlpha) * wave
+        else
+            C.lowHpPhase = 0.0
+        end
+    end
+    local edgeAlpha = math.max(hitAlpha, lowAlpha)
+    for _, side in ipairs({ "T", "B", "L", "R" }) do
+        SetChildOpacity(W.Battle, "EdgeFlash_" .. side, edgeAlpha)
+    end
+    -- 11) B4: 적 공격 대상 아군 파티 카드 빨간 테두리 맥동
+    local hasTarget = false
+    for i = 1, 3 do if C.enemyTargetSlots[i] then hasTarget = true; break end end
+    if hasTarget then
+        C.targetBorderPhase = C.targetBorderPhase + dt
+        local wave = 0.5 + 0.5 * math.sin(C.targetBorderPhase * (2.0 * math.pi / math.max(0.1, C.CFG.targetBorderPulse)))
+        local ba = C.CFG.targetBorderMin + (C.CFG.targetBorderMax - C.CFG.targetBorderMin) * wave
+        for i = 1, 3 do
+            SetChildOpacity(W.Battle, "PartyTargetBorder" .. i, C.enemyTargetSlots[i] and ba or 0.0)
+        end
+    end
+    -- 12) B8: 턴 전환 휩 컷 짧은 흰 플래시
+    if C.whipFlashT > 0 then
+        C.whipFlashT = math.max(0.0, C.whipFlashT - dt)
+        local wa = C.CFG.whipFlashAlpha * (C.whipFlashT / math.max(0.01, C.CFG.whipFlashDur))
+        SetChildOpacity(W.Battle, "TurnWhipFlash", wa)
+    end
+    -- 13) 승리 결과창 등장 + 입력 대기(VICTORY_INPUT_LOCK_SEC)가 끝나면 우하단 계속 키를 띄워 맥동
+    if C.resultOn then
+        C.resultT = (C.resultT or 0.0) + dt
+        local B = LastBattleRef
+        if (C.resultContT or -1.0) < 0.0 then
+            if B and B.subState == "VICTORY" and (B.stateTimer or 0) <= 0 then C.resultContT = 0.0 end
+        else
+            C.resultContT = C.resultContT + dt
+        end
+        C.ApplyResultAnim()
+    end
 end
 
 return M

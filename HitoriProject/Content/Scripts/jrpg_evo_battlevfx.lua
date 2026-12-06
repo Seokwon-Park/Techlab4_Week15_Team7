@@ -47,7 +47,22 @@ BattleVFX.SlashTrailSec = 0.40             -- 근접 무기 리본 길이 (타�
 -- 히트스톱 담당: 판정(PERFECT·GOOD·쳐내기·회피)은 D의 jrpg_fx가 건다. 여기서는 D가 안 거는 두 경우만 건다.
 -- 엔진 히트스톱은 마지막 호출의 배율로 덮이므로, D의 히트스톱과 같은 순간에 부르지 않는다.
 BattleVFX.AllyHitSlowMo = { dur = 0.16, scale = 0.24 }   -- 적 공격의 마지막 타격이 아군에게 들어갈 때
-BattleVFX.KillSlowMo    = { dur = 0.32, scale = 0.14, delay = 0.14 }  -- 막타 처치 (delay: D의 판정 히트스톱이 끝난 뒤, 실시간)
+BattleVFX.KillSlowMo    = { dur = 0.32, scale = 0.14, delay = 0.14 }  -- 일반 처치
+BattleVFX.FinisherSlowMo = { dur = 0.85, scale = 0.14, delay = 0.10 }  -- P0 #4: 판정 히트스톱 뒤 0.10s 지연해 막타 피니시 슬로모션
+BattleVFX.ParryScaleStep = 0.12                          -- P0 #2: 쳐내기 연타마다 링 스케일 ×(1 + 0.12·(n-1))
+BattleVFX.EnemyTelegraph = {                             -- P0 #1 / #7 / #16 / B4: 연속 리본 띠(0.25s) + 끝점 섬광 + 대상 아군 발밑 붉은 링
+    ribbonDur = 0.25, ribbonRadius = 1.35, arcHeight = 1.35,
+    leadFrac = 0.72, reactLeadMs = 160,
+    flashScaleNormal = 0.66, flashScaleHeavy = 0.81,
+    targetRingScale = 0.42, targetRingHeight = 0.08,
+}
+BattleVFX.EnemyDeathAnim = {                             -- B5: 적 사망 프리즈(0.12s) + 흰색 블링크 2회 + 0.3m 가라앉기(0.50s) 후 숨김
+    freezeSec  = 0.12,
+    sinkDur    = 0.50,
+    sinkMeters = 0.30,
+    blinkCount = 2,
+    hideOffsetZ = -50.0,
+}
 BattleVFX.ImpactCooldown = 0.15            -- 광역 다중 피격 시 중복 슬로모 방지
 
 -- AUDIO-04 효과음: 키는 D의 jrpg_fx FX.SFX 표. 진화 3단계(Audio) 전에는 엔진 오디오 게이트가 막는다
@@ -199,8 +214,10 @@ Handlers["Battle.AttackJudge"] = function(p)
         end)
         return
     end
-    -- 마법사 기본 공격: 지팡이에서 불덩이가 날아가 타격 시점에 꽂히며 폭발 (스킬·낙뢰는 DamageApplied에서 번개)
+    -- 마법사 기본 공격 및 스킬: 시전 손 위치 버스트(P2 #11) + 불덩이 발사
     if BattleVFX.MageIds[heroId] then
+        local elem = (p.action == "LIGHTNING_STRIKE") and "electric" or (p.action == "ICE_SPEAR") and "ice" or "fire"
+        VFX.PlayHandCastBurst(hero, elem)
         if p.action == "ATTACK" and enemy then
             FireballAt[p.slotIdx] = Clock
             local miss = p.grade == "MISS"
@@ -286,12 +303,69 @@ Handlers["Battle.DamageApplied"] = function(p)
     local slot = B and B.activeSlot
     local hero = HeroActor(slot)
     local enemy = EnemyActor(p.slotIdx)
-    if (p.amount or 0) > 0 and not p.isCounter then
+    -- P0 #4: 마지막 적 막타 처치 시 KillSlowMo와 합쳐 0.85s 로우앵글 피니시 컷 1회만 실행
+    local allDead = p.isDead and (#AliveEnemies() == 0)
+    if allDead and enemy then
+        BattleCam.FinisherShot(hero, enemy)
+        TriggerImpactSlowMo(BattleVFX.FinisherSlowMo, true)
+    elseif (p.amount or 0) > 0 and not p.isCounter then
         if hero and enemy then BattleCam.ImpactShot(hero, enemy) end
         if p.isDead then TriggerImpactSlowMo(BattleVFX.KillSlowMo, true) end
     end
     if p.isDead then Sfx("enemy_death", { cooldown = 0.1 }) end
-    if enemy and p.isDead then VFX.PlayEnemyDeath(enemy) end
+    if enemy and p.isDead then
+        VFX.PlayEnemyDeath(enemy)
+        -- B5: 적 사망 프리즈(0.12s, ApplyDamageToEnemy IsDead 지연) → Look.SetTint 흰색 블링크 2회 + Action.Sink 0.3m 가라앉기(0.50s) → 숨김
+        local dCfg = BattleVFX.EnemyDeathAnim
+        local targetIdx = p.slotIdx
+        local okLook, Look = pcall(require, "jrpg_evo_look")
+        local okAct, Action = pcall(require, "jrpg_action")
+        StartCoroutine(function()
+            -- 1) 0.12s 프리즈 구간 대기 (피격 자세 유지)
+            local ft = 0.0
+            while ft < dCfg.freezeSec do
+                if not enemy:IsValid() then return end
+                local dt = (type(GetDeltaTime) == "function") and GetDeltaTime() or 0.016
+                ft = ft + math.min(math.max(dt, 0.001), 0.05)
+                wait_frame()
+            end
+            if not enemy:IsValid() then return end
+            local B2 = State()
+            local e2 = B2 and B2.enemies and B2.enemies[targetIdx]
+            if not (e2 and (e2.hp or 0) <= 0) then return end
+            -- 2) 0.50s 동안 Action.Sink(Slide 채널 Z 오프셋) + Look.SetTint 흰색 블링크 2회
+            local dur = math.max(0.05, dCfg.sinkDur)
+            if okAct and Action and Action.PlayAction then
+                pcall(Action.PlayAction, enemy, "Sink", { Depth = dCfg.sinkMeters, Duration = dur })
+            end
+            local st = 0.0
+            local lastBright = false
+            while st < dur do
+                if not enemy:IsValid() then return end
+                local B3 = State()
+                local e3 = B3 and B3.enemies and B3.enemies[targetIdx]
+                if not (e3 and (e3.hp or 0) <= 0) then break end
+                local dt = (type(GetDeltaTime) == "function") and GetDeltaTime() or 0.016
+                st = st + math.min(math.max(dt, 0.001), 0.05)
+                local u = math.min(1.0, st / dur)
+                local bright = (math.sin(u * math.pi * 2.0 * dCfg.blinkCount) > 0)
+                if bright ~= lastBright and okLook and Look and Look.SetTint then
+                    lastBright = bright
+                    if bright then Look.SetTint(enemy, 2.4, 2.4, 2.6)
+                    else Look.SetTint(enemy, 1.0, 1.0, 1.0) end
+                end
+                wait_frame()
+            end
+            if enemy:IsValid() then
+                if okLook and Look and Look.SetTint then Look.SetTint(enemy, 1.0, 1.0, 1.0) end
+                local B4 = State()
+                local e4 = B4 and B4.enemies and B4.enemies[targetIdx]
+                if e4 and (e4.hp or 0) <= 0 and okAct and Action and Action.PlayAction then
+                    pcall(Action.PlayAction, enemy, "Sink", { Depth = math.abs(dCfg.hideOffsetZ or 50.0), Duration = 0.01 })
+                end
+            end
+        end)
+    end
     -- 쳐내기 반격: 대형 파장 버스트 + 베기 히트 (참고 12, 13)
     if p.isCounter then
         if enemy then
@@ -309,8 +383,10 @@ Handlers["Battle.DamageApplied"] = function(p)
         if enemy then
             if p.source == "LIGHTNING_STRIKE" then
                 VFX.PlayLightningMagic(enemy, { scale = 1.25 })
+                VFX.PlayCounterBurst(enemy, { compName = "EvoVFX_LightningRing", scale = 0.90 })
             elseif p.source == "ICE_SPEAR" then
                 VFX.PlayIceMagic(enemy)          -- 얼음 창 3발이 원뿔 모양으로 꽂힌 뒤 파편으로 터진다
+                VFX.PlayCounterBurst(enemy, { compName = "EvoVFX_IceBurst", scale = 1.15 })   -- 영상 01:28 얼음 폭발 충격파 보강
             elseif p.source == "SKILL" then
                 VFX.PlayFireMagic(enemy, { scale = 1.35 })   -- 1번 마법 "폭발" (주문 캐스팅)
                 VFX.PlayMageRadialBurst(enemy, { scale = 1.30 })
@@ -351,8 +427,78 @@ Handlers["Battle.DodgeWarn"] = function(p)
     local boss = EnemyActor(B and B.activeEnemyIdx or 1)
     if not (e and boss) then return end
     local slots = p.targetSlots or {}
-    local leadSec = math.max(0.42, (p.leadMs or 580) / 1000.0)
+    local leadMs = math.max(320, p.leadMs or 580)
+    local leadSec = math.max(0.42, leadMs / 1000.0)
     local vfxTag = p.vfx
+
+    -- B4: 적 공격 대상 아군 발밑에 작은 빨간 링 표시 (전체 공격이면 전원, Particle 해금 이후)
+    if Evo.Has("Particle") and #slots > 0 then
+        local tCfg = BattleVFX.EnemyTelegraph
+        for _, sIdx in ipairs(slots) do
+            local targetHero = HeroActor(sIdx)
+            if targetHero then
+                pcall(VFX.Play, "EnemyTelegraphRed", targetHero, {
+                    compName = "EvoVFX_TargetRing_" .. tostring(sIdx),
+                    height   = tCfg.targetRingHeight or 0.08,
+                    scale    = tCfg.targetRingScale or 0.42,
+                })
+            end
+        end
+    end
+
+    -- P0 #1 (영상 00:27, 01:01, 01:43): 일반·보스 적 공격 예고 호 궤적 + 끝점 섬광 (전투 시계 기준)
+    local heroForArc = HeroActor(slots[1] or 1)
+    if heroForArc and (not vfxTag or vfxTag == "none") then
+        local seq = B and B.rtSeq
+        local totalHits = (seq and seq.hits and #seq.hits) or 1
+        local hitIdx = p.hitIdx or 1
+        local isHeavy = (totalHits > 1 and hitIdx >= totalHits) or (p.element and p.element ~= "none")
+        local hitTimeMs = (seq and seq.hits and seq.hits[hitIdx] and seq.hits[hitIdx].timeMs) or ((seq and seq.clock and seq.clock:NowMs() or 0) + leadMs)
+        if Evo.HasFor(boss, "Particle") then
+            local cfg = BattleVFX.EnemyTelegraph
+            StartCoroutine(function()
+                local endMs = hitTimeMs - (cfg.reactLeadMs or 160)
+                local ribbonStartMs = math.max(hitTimeMs - leadMs * cfg.leadFrac, endMs - (cfg.ribbonDur or 0.25) * 1000.0)
+                -- 1) 연속 리본 띠(0.25s): endMs 직전에 걸쳐 적 앞 호를 굵게 그린다
+                while true do
+                    local B2 = State()
+                    local s2 = B2 and B2.rtSeq
+                    if not (s2 and not s2.finished and boss:IsValid() and heroForArc:IsValid()) then return end
+                    if s2.clock:NowMs() >= ribbonStartMs then break end
+                    wait_frame()
+                end
+                pcall(VFX.PlayEnemyTelegraphRibbon, boss, isHeavy, {
+                    duration = cfg.ribbonDur or 0.25,
+                    radius   = cfg.ribbonRadius or 1.35,
+                    height   = cfg.arcHeight or 1.35,
+                })
+                -- 2) 끝점 섬광 1개만 타격 reactLeadMs(160ms) 전에 60% 크기로 점등
+                while true do
+                    local B2 = State()
+                    local s2 = B2 and B2.rtSeq
+                    if not (s2 and not s2.finished and boss:IsValid() and heroForArc:IsValid()) then return end
+                    if s2.clock:NowMs() >= endMs then break end
+                    wait_frame()
+                end
+                local ep, hp = boss.Location, heroForArc.Location
+                local dx, dy = hp.x - ep.x, hp.y - ep.y
+                local len = math.sqrt(dx * dx + dy * dy)
+                if len < 0.01 then dx, dy, len = 1, 0, 1 end
+                local fx, fy = dx / len, dy / len
+                local pos = FVector(ep.x + fx * 1.15, ep.y + fy * 1.15, ep.z + (cfg.arcHeight or 1.35))
+                local sc = isHeavy and (cfg.flashScaleHeavy or 0.81) or (cfg.flashScaleNormal or 0.66)
+                pcall(VFX.PlayEnemyTelegraphAt, boss, pos, isHeavy, 1, { scale = sc })
+                Sfx("enemy_telegraph", { pitch = isHeavy and 1.15 or 1.00, cooldown = 0.08 })
+            end)
+        else
+            -- 파티클 해금 전 대체 연출: 적 머리 위 UI 섬광 + 오디오 해금 시 예고음
+            local okUI, UI = pcall(require, "jrpg_ui")
+            if okUI and UI and UI.PlayEnemyTelegraphFlash then
+                UI.PlayEnemyTelegraphFlash(boss, isHeavy)
+            end
+            Sfx("enemy_telegraph", { pitch = isHeavy and 1.15 or 1.00, cooldown = 0.08 })
+        end
+    end
 
     -- 9보스 드래곤 브레스: 입(상단 전방)에서 대상 아군까지 화염 브레스 스트림 분사
     if vfxTag == "dragon_breath" and #slots >= 1 then
@@ -511,8 +657,11 @@ Handlers["Battle.DefenseJudge"] = function(p)
             if p.element == "electric" then VFX.PlayElectricMagic(hero)
             elseif p.element == "fire" then VFX.PlayFireMagic(hero) end
             if p.result == "PARRY" then
+                local Bparry = State()
+                local pCount = ((Bparry and Bparry.rtParryCount) or 0) + 1
+                local ringScale = 0.90 * (1.0 + (BattleVFX.ParryScaleStep or 0.12) * (pCount - 1))
                 VFX.PlayParry(hero)
-                VFX.PlayCounterBurst(hero, { compName = "EvoVFX_ParryRing", forward = 0.45, scale = 0.90 })
+                VFX.PlayCounterBurst(hero, { compName = "EvoVFX_ParryRing", forward = 0.45, scale = ringScale })
                 didParry = true
             elseif p.result == "DODGE" then
                 VFX.PlayDodge(hero)
