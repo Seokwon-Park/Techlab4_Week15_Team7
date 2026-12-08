@@ -426,22 +426,24 @@ void FEngineLoop::CreateDepthBuffer(uint32 Width, uint32 Height)
 	DepthBuffer = RenderCommand::CreateTexture2D(Desc);
 }
 
-// 소멸자가 자신을 GUObjectArray에서 빼고 마지막 원소를 그 자리로 옮기므로 매번 끝에서 하나씩 지운다.
-// 액터가 컴포넌트를 함께 지워도 배열 크기를 다시 읽으므로 안전하다.
+// 소멸자는 자기 슬롯만 비운다(nullptr). 액터가 컴포넌트를 함께 지우면 뒤쪽 슬롯도 비므로,
+// 끝에서부터 매번 슬롯을 다시 읽어 살아 있는 것만 지운다. 지우는 도중 새로 만든 오브젝트가
+// 빈 슬롯을 재사용할 수 있으니, GEngine만 남을 때까지 처음부터 다시 훑는다.
 void FEngineLoop::DestroyAllObjectsExceptEngine()
 {
-	while (true)
+	bool bDeletedAny = true;
+	while (bDeletedAny)
 	{
-		int32 Index = GUObjectArray.Num() - 1;
-		if (Index >= 0 && GUObjectArray[Index] == GEngine)
+		bDeletedAny = false;
+		for (int32 Index = GUObjectArray.Num() - 1; Index >= 0; --Index)
 		{
-			--Index;
+			UObject* Object = GUObjectArray[Index];
+			if (Object && Object != GEngine)
+			{
+				delete Object;
+				bDeletedAny = true;
+			}
 		}
-		if (Index < 0)
-		{
-			break;
-		}
-		delete GUObjectArray[Index];
 	}
 }
 

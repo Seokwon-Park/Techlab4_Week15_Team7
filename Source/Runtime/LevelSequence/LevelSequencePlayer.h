@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MovieScene/MovieSceneSequencePlayer.h"
+#include "UObject/WeakObjectPtr.h"
 #include "LevelSequencePlayer.generated.h"
 
 class ULevelSequence;
@@ -35,7 +36,7 @@ protected:
 	void UpdateCameraCut(UObject* CameraObject, float BlendTime) override;
 
 private:
-	AActor* SavedViewTarget = nullptr;
-	uint32 SavedViewTargetUUID = 0;
+	// 첫 컷 직전의 시점 대상. 컷이 끝나면 여기로 돌아간다. 그사이 지워지면 nullptr
+	TWeakObjectPtr<AActor> SavedViewTarget;
 	bool bHasSavedViewTarget = false;
 };

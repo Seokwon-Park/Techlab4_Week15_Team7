@@ -1,5 +1,6 @@
 #pragma once
 #include "GameFramework/Actor.h"
+#include "UObject/WeakObjectPtr.h"
 
 #include "CameraModifier_CameraShake.h"
 #include "Camera/DepthOfFieldSettings.h"
@@ -28,15 +29,11 @@ struct FMinimalViewInfo
 
 struct FViewTarget
 {
-	AActor* Target = nullptr;
-	uint32 TargetUUID = 0; // 파괴감지용
+	// 대상 액터가 지워지면 nullptr가 된다
+	TWeakObjectPtr<AActor> Target;
 	FMinimalViewInfo POV;
 
-	void SetTarget(AActor* InTarget)
-	{
-		Target = InTarget;
-		TargetUUID = InTarget ? InTarget->GetUUID() : 0;
-	}
+	void SetTarget(AActor* InTarget) { Target = InTarget; }
 };
 
 enum class EViewTargetBlendFunction : uint8
@@ -68,8 +65,7 @@ struct FTopDownViewSettings
 {
 	float Mix = 0.0f;
 	// 화면 가운데에 둘 지점. 액터 > 위치 > 플레이어 폰 > 원래 카메라 앞 10m 순서로 정한다
-	AActor* FocusActor = nullptr;
-	uint32 FocusActorUUID = 0;
+	TWeakObjectPtr<AActor> FocusActor;
 	bool bHasFocusLocation = false;
 	FVector FocusLocation;
 	// 화면 위쪽이 가리킬 방향(도). 없으면 원래 카메라의 Yaw
@@ -98,7 +94,6 @@ public:
 	const FMinimalViewInfo& GetCameraCachePOV() const { return CameraCachePOV; }
 	
 	bool HasCameraCache() const { return bCameraCacheValid; }
-	bool IsActorAlive(AActor* Actor, uint32 UUID) const;
 	bool IsBlending() const { return PendingViewTarget.Target != nullptr; }
 	// 이 액터의 눈으로 카메라를 보겠다.
 	void SetViewTarget(AActor* NewTarget, const FViewTargetTransitionParams& Params = {});

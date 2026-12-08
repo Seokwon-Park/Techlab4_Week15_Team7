@@ -14,8 +14,7 @@
 
 void ULevelSequencePlayer::Initialize(ULevelSequence* InLevelSequence, UWorld* InWorld, const FMovieSceneSequencePlaybackSettings& InSettings)
 {
-	SavedViewTarget = nullptr;
-	SavedViewTargetUUID = 0;
+	SavedViewTarget.Reset();
 	bHasSavedViewTarget = false;
 
 	UMovieSceneSequencePlayer::Initialize(InLevelSequence, InWorld, InSettings);
@@ -63,7 +62,6 @@ void ULevelSequencePlayer::UpdateCameraCut(UObject* CameraObject, float BlendTim
                     const FViewTarget& Previous = PCM->GetViewTarget();
 
                     SavedViewTarget = Previous.Target;
-                    SavedViewTargetUUID = Previous.TargetUUID;
                     bHasSavedViewTarget = true;
                 }
 
@@ -77,10 +75,9 @@ void ULevelSequencePlayer::UpdateCameraCut(UObject* CameraObject, float BlendTim
                 // 컷 종료 또는 카메라 바인딩 실패: 기존 시점으로 복귀.
                 AActor* RestoreTarget = nullptr;
 
-                if (PCM->IsActorAlive(
-                    SavedViewTarget, SavedViewTargetUUID))
+                if (AActor* Saved = SavedViewTarget.Get())
                 {
-                    RestoreTarget = SavedViewTarget;
+                    RestoreTarget = Saved;
                 }
                 else if (PC)
                 {
@@ -90,8 +87,7 @@ void ULevelSequencePlayer::UpdateCameraCut(UObject* CameraObject, float BlendTim
                 // nullptr이면 PCM이 PlayerController로 대체한다.
                 PCM->SetViewTarget(RestoreTarget);
 
-                SavedViewTarget = nullptr;
-                SavedViewTargetUUID = 0;
+                SavedViewTarget.Reset();
                 bHasSavedViewTarget = false;
             }
         }
@@ -112,8 +108,7 @@ void ULevelSequencePlayer::UpdateCameraCut(UObject* CameraObject, float BlendTim
     // 컷이 끝났다면, PCM 유무와 관계없이 복귀 정보를 비운다.
     if (!Camera)
     {
-        SavedViewTarget = nullptr;
-        SavedViewTargetUUID = 0;
+        SavedViewTarget.Reset();
         bHasSavedViewTarget = false;
     }
 

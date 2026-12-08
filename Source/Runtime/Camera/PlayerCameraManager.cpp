@@ -239,14 +239,12 @@ void APlayerCameraManager::ApplyTopDownView(FMinimalViewInfo& POV)
 
 	// 초점
 	FVector Focus = POV.Location + RealForward * 10.0f;
-	if (S.FocusActor && IsActorAlive(S.FocusActor, S.FocusActorUUID))
-		Focus = S.FocusActor->GetActorLocation();
+	if (AActor* FocusActor = S.FocusActor.Get())
+		Focus = FocusActor->GetActorLocation();
 	else if (S.bHasFocusLocation)
 		Focus = S.FocusLocation;
 	else if (PlayerControllerOwner && PlayerControllerOwner->GetPawn())
 		Focus = PlayerControllerOwner->GetPawn()->GetActorLocation();
-	if (S.FocusActor && !IsActorAlive(S.FocusActor, S.FocusActorUUID))
-		S.FocusActor = nullptr;
 
 	const float Yaw = S.bHasYaw ? S.Yaw : POV.Rotation.Yaw;
 	S.LastYaw = Yaw;
@@ -293,21 +291,11 @@ void APlayerCameraManager::ApplyTopDownView(FMinimalViewInfo& POV)
 	POV.FarClip = std::max(POV.FarClip, Distance * 2.0f);
 }
 
-bool APlayerCameraManager::IsActorAlive(AActor* Actor, uint32 UUID) const
-{
-	// 1. 레벨에 같은 주소가 있고 UUID가 같으면 살아 있음
-	UWorld* World = GetWorld();
-	if (!World || !Actor) return false;
-	for (ULevel* Level : World->GetLevels())
-		for (AActor* A : Level->GetActors())
-			if (A == Actor) return A->GetUUID() == UUID;
-	return false;
-}
 
 void APlayerCameraManager::CheckViewTarget(FViewTarget& VT)
 {
 	// 1. 살아 있으면 그대로
-	if (IsActorAlive(VT.Target, VT.TargetUUID)) return;
+	if (VT.Target.IsValid()) return;
 	// 2. Pawn → PC 순서로 대체
 	AActor* Fallback = nullptr;
 	if (PlayerControllerOwner) Fallback = PlayerControllerOwner->GetPawn()
@@ -317,7 +305,7 @@ void APlayerCameraManager::CheckViewTarget(FViewTarget& VT)
 
 void APlayerCameraManager::UpdateViewTarget(FViewTarget& OutVT, float DeltaTime)
 {
-	if (OutVT.Target) OutVT.Target->CalcCamera(DeltaTime, OutVT.POV);
+	if (AActor* Target = OutVT.Target.Get()) Target->CalcCamera(DeltaTime, OutVT.POV);
 }
 
 void APlayerCameraManager::ApplyCameraModifiers(float DeltaTime, FMinimalViewInfo& InOutPOV)

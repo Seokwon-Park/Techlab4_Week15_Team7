@@ -10,13 +10,12 @@
 
 
 
-TArray<UObject*> GUObjectArray;
+FUObjectArray GUObjectArray;
 
 UObject::UObject()
 {
 	ObjectUUID = FEngineStatics::GetUUID();
-	InternalIndex = GUObjectArray.Num();
-	GUObjectArray.Add(this);
+	InternalIndex = GUObjectArray.AllocateIndex(this);
 	// 실제 클래스 등록 전에도 조회 가능한 생존 주소 등록
 	HashObject(this, nullptr);
 }
@@ -35,14 +34,9 @@ UObject::~UObject()
 		{
 			UnhashObject(this, GetClass());
 		}
-		int32 LastIndex = GUObjectArray.Num() - 1;
-		if (InternalIndex != LastIndex)
-		{
-			UObject* MovedObject = GUObjectArray[LastIndex];
-			GUObjectArray[InternalIndex] = MovedObject;
-			MovedObject->InternalIndex = InternalIndex; // 옮겨간 오브젝트 인덱스 갱신
-		}
-		GUObjectArray.RemoveLast();
+		// 슬롯을 비우고 세대를 올린다. 다른 오브젝트의 슬롯 번호는 그대로다.
+		GUObjectArray.FreeIndex(InternalIndex);
+		InternalIndex = -1;
 	}
 }
 

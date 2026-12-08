@@ -6,6 +6,7 @@
 #include "UObject/ObjectMacros.h"
 #include "UObject/UObjectHash.h"
 #include "UObject/UObjectGlobals.h"
+#include "UObject/UObjectArray.h"
 #include "Serialization/Archive.h"
 #include "Serialization/StructuredArchive.h"
 #include "Serialization/StructuredArchiveSlots.h"
@@ -112,6 +113,8 @@ public:
 	bool IsA(const UClass* const Class) const;
 
 	uint32 GetUUID() const { return ObjectUUID; }
+	// GUObjectArray 안의 슬롯 번호. 살아 있는 동안 바뀌지 않는다. 등록하지 않은 오브젝트는 -1.
+	int32 GetInternalIndex() const { return InternalIndex; }
 	void SetUUID(uint32 Uid) { ObjectUUID = Uid; }
 
 	inline static void RegisterProperties(UClass* InClass) {};
@@ -158,13 +161,13 @@ private:
 	void SerializeScriptProperties(FStructuredArchive::FSlot Slot);
 
 	uint32 ObjectUUID;
-	uint32 InternalIndex;
+	int32 InternalIndex = -1;
 
 	bool bIsRegistered = true;
 };
 
-extern TArray<UObject*> GUObjectArray;
-
+// nullptr만 걸러낸다. 이미 지워진 오브젝트의 주소는 알아낼 수 없으므로,
+// 다른 오브젝트가 지울 수 있는 대상을 오래 들고 있을 때는 TWeakObjectPtr를 쓴다.
 inline bool IsValid(const UObject* Test)
 {
 	return Test != nullptr;

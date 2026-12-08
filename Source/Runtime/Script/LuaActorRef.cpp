@@ -16,6 +16,7 @@ FLuaActorRef FLuaActorRef::Make(AActor* Actor)
 	{
 		Ref.World = Actor->GetWorld();
 		Ref.Ptr = Actor;
+		Ref.Weak = Actor;
 		Ref.UUID = Actor->GetUUID();
 	}
 	return Ref;
@@ -23,23 +24,8 @@ FLuaActorRef FLuaActorRef::Make(AActor* Actor)
 
 AActor* FLuaActorRef::Get() const
 {
-	if (!World || !Ptr)
-	{
-		return nullptr;
-	}
-
-	for (ULevel* Level : World->GetLevels())
-	{
-		for (AActor* Actor : Level->GetActors())
-		{
-			if (Actor == Ptr)
-			{
-				return Actor->GetUUID() == UUID ? Actor : nullptr;
-			}
-		}
-	}
-
-	return nullptr;
+	// 슬롯 번호와 세대로 바로 찾는다. 지워졌으면 nullptr
+	return Cast<AActor>(Weak.Get());
 }
 
 AActor& Deref(const FLuaActorRef& Ref)
@@ -60,6 +46,7 @@ FLuaComponentRef FLuaComponentRef::Make(UActorComponent* Component)
 		Ref.Owner = Component->GetOwner();
 		Ref.World = Ref.Owner ? Ref.Owner->GetWorld() : nullptr;
 		Ref.Ptr = Component;
+		Ref.Weak = Component;
 		Ref.UUID = Component->GetUUID();
 	}
 	return Ref;
@@ -67,27 +54,7 @@ FLuaComponentRef FLuaComponentRef::Make(UActorComponent* Component)
 
 UActorComponent* FLuaComponentRef::Get() const
 {
-	if (!World || !Ptr)
-	{
-		return nullptr;
-	}
-	for (ULevel* Level : World->GetLevels())
-	{
-		for (AActor* Actor : Level->GetActors())
-		{
-			if (Actor == Owner)
-			{
-				for (UActorComponent* Component : Actor->GetComponents())
-				{
-					if (Component == Ptr)
-					{
-						return Component->GetUUID() == UUID ? Component : nullptr;
-					}
-				}
-			}
-		}
-	}
-	return nullptr;
+	return Cast<UActorComponent>(Weak.Get());
 }
 
 UActorComponent& Deref(const FLuaComponentRef& Ref)

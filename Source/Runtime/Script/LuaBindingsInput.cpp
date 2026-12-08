@@ -486,20 +486,18 @@ namespace LuaBindingsDetail
 				sol::object Focus = Params["Focus"];
 				if (Focus.is<FLuaActorRef>())
 				{
-					AActor* Actor = Focus.as<FLuaActorRef>().Get();
-					S.FocusActor = Actor;
-					S.FocusActorUUID = Actor ? Actor->GetUUID() : 0;
+					S.FocusActor = Focus.as<FLuaActorRef>().Get();
 					S.bHasFocusLocation = false;
 				}
 				else if (Focus.is<FVector>())
 				{
-					S.FocusActor = nullptr;
+					S.FocusActor.Reset();
 					S.bHasFocusLocation = true;
 					S.FocusLocation = Focus.as<FVector>();
 				}
 				else if (Focus.is<bool>() && !Focus.as<bool>())
 				{
-					S.FocusActor = nullptr;
+					S.FocusActor.Reset();
 					S.bHasFocusLocation = false;
 				}
 				return true;
