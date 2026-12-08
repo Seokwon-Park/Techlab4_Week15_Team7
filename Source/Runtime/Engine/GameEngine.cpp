@@ -8,6 +8,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Input/InputSystem.h"
+#include "GameFramework/PlayerController.h"
 #include "Render/RenderCommand.h"
 #include "Render/Renderer.h"
 #include "Render/SceneRenderer.h"
@@ -133,14 +134,69 @@ bool UGameEngine::OpenStartupMap(const FString& MapPath)
 	return true;
 }
 
+bool UGameEngine::ShouldShowMouseCursor() const
+{
+	FWorldContext* Context = const_cast<UGameEngine*>(this)->GetWorldContextFromType(EWorldType::Game);
+	UWorld* World = Context ? Context->World() : nullptr;
+	const APlayerController* Controller = World ? World->GetPlayerController() : nullptr;
+	return Controller && Controller->bShowMouseCursor;
+}
+
+void UGameEngine::ReleaseMouseCapture()
+{
+	if (!bMouseCaptured) return;
+	bMouseCaptured = false;
+	::ClipCursor(nullptr);
+	if (bCursorHidden)
+	{
+		::ShowCursor(TRUE);
+		bCursorHidden = false;
+	}
+}
+
+// 이번 프레임에 캡처를 새로 시작했으면 true (그 클릭과 이동량은 게임에 넘기지 않는다)
+bool UGameEngine::UpdateMouseCapture(bool bClickPressed)
+{
+	HWND Window = GetEngineLoop().GetMainWindow()->GetHandle();
+	bool bStartedThisFrame = false;
+	if (!bMouseCaptured && (bPendingMouseCapture || bClickPressed))
+	{
+		bPendingMouseCapture = false;
+		bMouseCaptured = true;
+		bStartedThisFrame = true;
+	}
+	if (!bMouseCaptured) return false;
+
+	// 창 이동·크기 변경을 따라가도록 매 프레임 클라이언트 영역에 다시 가둔다
+	RECT Client{};
+	POINT TopLeft{ 0, 0 };
+	if (!::GetClientRect(Window, &Client) || !::ClientToScreen(Window, &TopLeft)) return bStartedThisFrame;
+	const RECT Clip{ TopLeft.x, TopLeft.y, TopLeft.x + Client.right, TopLeft.y + Client.bottom };
+	::ClipCursor(&Clip);
+	CaptureCenterX = (Clip.left + Clip.right) / 2;
+	CaptureCenterY = (Clip.top + Clip.bottom) / 2;
+
+	// 커서 모드(타이틀·메뉴 등 컨트롤러가 bShowMouseCursor)는 보이게 두고, 아니면 숨긴다. Lua가 도중에 바꿀 수 있다
+	const bool bWantHidden = !ShouldShowMouseCursor();
+	if (bWantHidden && !bCursorHidden) { ::ShowCursor(FALSE); bCursorHidden = true; bStartedThisFrame = true; }
+	if (!bWantHidden && bCursorHidden) { ::ShowCursor(TRUE); bCursorHidden = false; }
+	if (bCursorHidden && bStartedThisFrame) ::SetCursorPos(CaptureCenterX, CaptureCenterY);
+	return bStartedThisFrame;
+}
+
 void UGameEngine::DispatchInput(FGameViewportClient& Viewport, float DeltaTime)
 {
-	// 다른 창이 앞에 있으면 눌린 키를 모두 놓은 것으로 처리한다.
+	// 다른 창이 앞에 있으면 눌린 키를 모두 놓은 것으로 처리하고 마우스를 풀어 준다.
 	if (::GetForegroundWindow() != GetEngineLoop().GetMainWindow()->GetHandle())
 	{
+		ReleaseMouseCapture();
 		Viewport.LostFocus();
 		return;
 	}
+
+	const bool bClickPressed =
+		FInputSystem::IsMousePressed(EMouseButton::Left) || FInputSystem::IsMousePressed(EMouseButton::Right);
+	const bool bCaptureStartedThisFrame = UpdateMouseCapture(bClickPressed);
 
 	// Enhanced Input Context가 어떤 키든 매핑할 수 있도록 키보드 전체를 넘긴다.
 	// 마우스 버튼 가상 키(VK_LBUTTON 등)는 아래 마우스 루프가 넘긴다.
@@ -159,12 +215,27 @@ void UGameEngine::DispatchInput(FGameViewportClient& Viewport, float DeltaTime)
 	for (EMouseButton Button : MouseButtons)
 	{
 		const int32 Key = FInputSystem::MouseButtonToVirtualKey(Button);
-		if (FInputSystem::IsMousePressed(Button))  Viewport.InputKey(nullptr, Key, true);
+		// 캡처를 시작한 클릭(다른 창에서 돌아오며 누른 클릭)은 게임에 넘기지 않는다
+		if (FInputSystem::IsMousePressed(Button) && !bCaptureStartedThisFrame)  Viewport.InputKey(nullptr, Key, true);
 		if (FInputSystem::IsMouseReleased(Button)) Viewport.InputKey(nullptr, Key, false);
 	}
 
-	Viewport.InputAxis(nullptr, 0, EGameInputAxis::MouseX, static_cast<float>(FInputSystem::GetMouseDeltaX()), DeltaTime);
-	Viewport.InputAxis(nullptr, 0, EGameInputAxis::MouseY, static_cast<float>(FInputSystem::GetMouseDeltaY()), DeltaTime);
+	float MouseX = static_cast<float>(FInputSystem::GetMouseDeltaX());
+	float MouseY = static_cast<float>(FInputSystem::GetMouseDeltaY());
+	if (bCursorHidden)
+	{
+		// 숨긴 커서는 매 프레임 중앙으로 되돌린다. 이동량은 "중앙에서 얼마나 움직였나"로 재서 화면 가장자리에서 멈추지 않는다
+		POINT Cursor{};
+		if (::GetCursorPos(&Cursor))
+		{
+			MouseX = static_cast<float>(Cursor.x - CaptureCenterX);
+			MouseY = static_cast<float>(Cursor.y - CaptureCenterY);
+		}
+		::SetCursorPos(CaptureCenterX, CaptureCenterY);
+	}
+	if (bCaptureStartedThisFrame) MouseX = MouseY = 0.0f;
+	Viewport.InputAxis(nullptr, 0, EGameInputAxis::MouseX, MouseX, DeltaTime);
+	Viewport.InputAxis(nullptr, 0, EGameInputAxis::MouseY, MouseY, DeltaTime);
 
 	// XInput 게임패드 버튼 및 축 전달
 	constexpr int32 PadCount = static_cast<int32>(EGamepadButton::Count);
@@ -224,6 +295,7 @@ void UGameEngine::RedrawViewports(FGameViewportClient& GameViewport)
 // UObject 일괄 삭제와 Device 해제 전에 월드와 GPU 자원을 먼저 정리한다.
 void UGameEngine::PreExit()
 {
+	ReleaseMouseCapture();
 	if (FWorldContext* Context = GetWorldContextFromType(EWorldType::Game))
 		DestroyWorldContext(Context->World());
 	// 뷰포트의 텍스처는 Device보다 먼저 놓아야 한다. 클라이언트는 위에서 월드 컨텍스트와 함께 사라졌다.
