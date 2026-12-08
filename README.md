@@ -1,7 +1,7 @@
 # Techlab4_Week15_Team7 — 게임잼: 엔진이 진화하는 턴제 RPG
 
 > 크래프톤 정글 게임테크랩 4기 · 15주차 (2026-12-03 ~ 2026-12-07) · 7팀
-> 14주차 엔진을 옮겨와서 시작했습니다 (`Seokwon-Park/Techlab4_Week14_Team8@88a53f3`).
+> 14주차 엔진을 옮겨와서 시작했습니다 (`Seokwon-Park/Techlab4_Week14_Team8@6d6950f`).
 
 ## 개요
 
