@@ -94,7 +94,6 @@ namespace
 // 툴바 Add / Cinematics 메뉴로 만드는 액터들
 #include "GameFramework/Actor/ParticleActor.h"
 #include "GameFramework/Actor/StaticMeshActor.h"
-#include "GameFramework/Actor/VehiclePawn.h"
 #include "GameFramework/Actor/DirectionalLightActor.h"
 #include "GameFramework/Actor/SkyLightActor.h"
 #include "GameFramework/Actor/DecalActor.h"

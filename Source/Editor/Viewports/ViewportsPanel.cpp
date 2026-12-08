@@ -28,7 +28,6 @@
 #include "Editor/HitoriEd/EditorEngine.h"
 #include "Editor/Settings/SettingsPanel.h"
 #include "Input/InputSystem.h"
-#include "GameFramework/Actor/VehiclePawn.h"
 #include "Landscape/Landscape.h"
 #include "Landscape/LandscapeSubsystem.h"
 #include <cmath>
@@ -288,11 +287,6 @@ void FViewportsPanel::OnRender() {
 			continue;
 
 		DrawList->AddImage(DisplayTarget->GetSRV(), ViewMin, ViewMax);
-
-		if (bGameViewport)
-		{
-			// Vehicle HUD (Speedometer, 3-2-1-GO! Countdown, Minimap) is now rendered natively via Runtime UUserWidget!
-		}
 
 		// 마우스 클릭 시 활성 뷰포트 설정
 		const bool bViewHovered = bHovered && ImGui::IsMouseHoveringRect(ViewMin, ViewMax);
